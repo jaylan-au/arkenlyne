@@ -1,0 +1,27 @@
+{
+  "name": "pattern-cad",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@svgdotjs/svg.js": "^3.2.8",
+    "mathjs": "^15.2.0",
+    "mitt": "^3.0.1",
+    "preact": "^10.25.3"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.9.3",
+    "sass-embedded": "^1.104.1",
+    "typescript": "^7.0.2",
+    "vite": "^6.0.4",
+    "vitest": "^5.0.1"
+  }
+}

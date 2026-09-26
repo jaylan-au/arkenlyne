@@ -1,0 +1,917 @@
+import mitt from "mitt";
+import { Point2D, BoundingBox2D } from "./geometry";
+import { ReferencePoint2D, Shape2D } from "./shapes";
+import { ValueExpression } from "./value-expression";       
+import { PatternEngine } from "./engine";
+
+
+export class DesignLayer {
+    layerName!: string;
+    visible: boolean = true;
+    constructor(init?: Partial<DesignLayer>) {
+        Object.assign(this, init);
+    }
+}
+
+export class LineStyleDescriptor {
+    //Some sensible defaults for line style
+    lineWidth: number = 1;
+    lineColor: string = "#000000";
+    dashStyle: string = "";
+    constructor(init?: Partial<LineStyleDescriptor>) {
+        Object.assign(this, init);
+    }
+}
+
+export class DesignStyle {
+    styleName!: string;
+    styleDescriptor: LineStyleDescriptor = new LineStyleDescriptor();
+
+    constructor(init?: Partial<DesignStyle>) {
+        Object.assign(this, init);
+    }   
+}
+
+
+export class IdGenerator {
+    private idPrefix: string;
+    private currentId: number = 1;
+
+    constructor(idPrefix: string) {
+        this.idPrefix = idPrefix;
+    }
+
+    public generateId(): string {
+        return `${this.idPrefix}-${this.currentId++}`;
+    }
+
+    public reset(): void {
+        this.currentId = 0;
+    }
+
+    public setIdPrefix(idPrefix: string): void {
+        this.idPrefix = idPrefix;
+    }
+
+    public getIdPrefix(): string {
+        return this.idPrefix;
+    }
+
+    public setNextId(nextId: number): void {
+        this.currentId = nextId;
+    }
+
+    public peekNextId(): number {
+        return this.currentId;
+    }
+
+    
+    public calculateNextId(existingIds: string[]): void {
+        if (existingIds.length === 0) {
+            this.currentId = 0;
+            return;
+        }
+        const maxId = existingIds
+            .map(id => parseInt(id.replace(`${this.idPrefix}-`, ""), 10))
+            .reduce((max, id) => Math.max(max, id), 0);
+        this.currentId = maxId + 1;
+    }
+
+
+    public calculateNextIdFromElements(designElements: DesignElement[]): void {
+        const existingIds = designElements.map(el => el.id);
+        this.calculateNextId(existingIds);
+    }
+
+    //TODO Come back here and update the function signature once the DesignElement object is created
+    public updateNextIdFromElement(designElement: DesignElement): void {
+        const id = designElement.id;
+        if (!id) return;
+        //TODO Come back and check here once the DesignElement objcet is created and Update here if the id format changes
+        const numericId = parseInt(id.replace(`${this.idPrefix}-`, ""), 10);
+        if (!isNaN(numericId) && numericId >= this.currentId) {
+            this.currentId = numericId + 1;
+        }
+    }
+
+}
+
+
+/**
+ *  The IDPrefixGenerator is responsible for generating sequential ID prefixes.
+ *  It maintains the current prefix and provides methods to get and set the prefix.
+ *  Prefixs are alphabetic characters that increment sequentially, wrapping around from 'Z' to 'A'.
+ */
+export class IdPrefixGenerator {
+    private currentPrefix = "A";
+
+    public generatePrefix(): string {
+        const prefix = this.currentPrefix;
+        this.currentPrefix = this.incrementPrefix(this.currentPrefix);
+        return prefix;
+    }
+
+    private incrementPrefix(prefix: string): string {
+        if (prefix === "Z") {
+            this.currentPrefix = "A";
+            return "A";
+        }
+        return String.fromCharCode(prefix.charCodeAt(0) + 1);
+    }
+
+    public peekCurrentPrefix(): string {
+        return this.currentPrefix;
+    }
+
+    public setCurrentPrefix(prefix: string): void {
+        this.currentPrefix = prefix;
+    }
+
+    public resetPrefix(): void {
+        this.currentPrefix = "A";
+    }
+
+    public calculateNextPrefix(existingPrefixes: string[]): string {
+        if (existingPrefixes.length === 0) {
+            this.currentPrefix = "A";
+            return this.currentPrefix;
+        }
+        const maxPrefix = existingPrefixes
+            .map(prefix => prefix.charCodeAt(0))
+            .reduce((max, code) => Math.max(max, code), "A".charCodeAt(0));
+        this.currentPrefix = String.fromCharCode(maxPrefix + 1);
+        if (this.currentPrefix > "Z") {
+            this.currentPrefix = "A";
+        }
+        return this.currentPrefix;
+    }
+}
+
+ export const ToolInputParameterType = {
+    REFERENCEPOINT: "REFERENCEPOINT",
+    NUMBER: "NUMBER",
+    STRING: "STRING",
+    SELECT: "SELECT"
+ } as const
+
+export class DrawingToolParameter {
+    id!: string;
+    name!: string;
+    inputType!: string;
+    required: boolean = false;
+    defaultValue?: any;
+    description?: string;
+    acceptsExpression: boolean = true;
+    options?: any[] | null = [];
+
+    constructor(init?: Partial<DrawingToolParameter>) {
+        Object.assign(this, init);
+    }
+}
+
+export class DesignElementGraph {
+    dependancies: Map<string, DesignElement[]>;
+    dependants: Map<string, DesignElement[]>;
+    constructor() {
+        this.dependancies = new Map<string, DesignElement[]>();
+        this.dependants = new Map<string, DesignElement[]>();
+    }
+
+    public addDependency(elementId: string, dependency: DesignElement): void {
+        if (!this.dependancies.has(elementId)) {
+            this.dependancies.set(elementId, []);
+        }
+        this.dependancies.get(elementId)!.push(dependency);
+        //also add this element as a dependant of the dependency
+        if (!this.dependants.has(dependency.id)) {
+            this.dependants.set(dependency.id, []);
+        }
+        this.dependants.get(dependency.id)!.push({ id: elementId } as DesignElement);
+    }
+
+    public addDependant(elementId: string, dependant: DesignElement): void {
+        if (!this.dependants.has(elementId)) {
+            this.dependants.set(elementId, []);
+        }
+        this.dependants.get(elementId)!.push(dependant);
+        //also add this element as a dependency of the dependant
+        if (!this.dependancies.has(dependant.id)) {
+            this.dependancies.set(dependant.id, []);
+        }
+        this.dependancies.get(dependant.id)!.push({ id: elementId } as DesignElement);
+    }
+
+    public getDependencies(elementId: string): DesignElement[] {
+        return this.dependancies.get(elementId) || [];
+    }
+
+    public getDependants(elementId: string): DesignElement[] {
+        return this.dependants.get(elementId) || [];
+    }
+
+    public clearDependencies(elementId: string): void {
+        this.dependancies.set(elementId, []);
+        //also remove this element as a dependant from all its dependencies
+        for (const [depId, dependants] of this.dependants) {
+            this.dependants.set(
+                depId,
+                dependants.filter(d => d.id !== elementId)
+            );
+        }
+    }
+
+    public clearDependants(elementId: string): void {
+        this.dependants.set(elementId, []);
+        //also remove this element as a dependency from all its dependants
+        for (const [depId, dependencies] of this.dependancies) {
+            this.dependancies.set(
+                depId,
+                dependencies.filter(d => d.id !== elementId)
+            );
+        }
+    }
+
+    public clearElement(elementId: string): void {
+        this.clearDependencies(elementId);
+        this.clearDependants(elementId);
+    }
+
+    public removeDependency(elementId: string, dependency: DesignElement): void {
+        if (this.dependancies.has(elementId)) {
+            this.dependancies.set(
+                elementId,
+                this.dependancies.get(elementId)!.filter(d => d !== dependency)
+            );
+        }
+        //also remove this element as a dependant from the dependency
+        if (this.dependants.has(dependency.id)) {
+            this.dependants.set(
+                dependency.id,
+                this.dependants.get(dependency.id)!.filter(d => d.id !== elementId)
+            );
+        }
+    }
+    
+    public removeDependant(elementId: string, dependant: DesignElement): void {
+        if (this.dependants.has(elementId)) {
+            this.dependants.set(
+                elementId,
+                this.dependants.get(elementId)!.filter(d => d !== dependant)
+            );
+        }
+        //also remove this element as a dependency from the dependant
+        if (this.dependancies.has(dependant.id)) {
+            this.dependancies.set(
+                dependant.id,
+                this.dependancies.get(dependant.id)!.filter(d => d.id !== elementId)
+            );
+        }
+    }
+
+    public getOrderedUpdateListForId(elementId: string, designElements: DesignElement[] = []): DesignElement[] {
+        const visited = new Set<string>();
+        const result: DesignElement[] = [];
+        const elementsById = new Map(designElements.map(element => [element.id, element]));
+
+        const visit = (id: string) => {
+            if (visited.has(id)) return;
+            visited.add(id);
+
+            const element = elementsById.get(id);
+            if (element) result.push(element);
+
+            for (const dependant of this.getDependants(id)) {
+                visit(dependant.id);
+            }
+        };
+
+        visit(elementId);
+        return result;
+    }
+
+    public getOrderedUpdateListForElement(designElement: DesignElement, designElements: DesignElement[] = []): DesignElement[] {
+        return this.getOrderedUpdateListForId(designElement.id, [designElement, ...designElements]);
+    }
+}
+
+
+/**
+ * Resolves the available scope for a given design element within the design environment.
+ * 
+ * TODO Implement the ScopeResolver class to handle the resolution of variable scopes within the design environment.
+ * 
+ * TODO Somehow this needs to see the list of all design parameters and design elements and boards to resolve scope
+ * 
+ */
+export class ScopeResolver {
+    designElements: DesignElement[];
+
+    constructor(init?: Partial<ScopeResolver>) {
+        this.designElements = init?.designElements ?? [];
+    }
+    
+    /**
+     * Determines the available scope for the specified design element based on its position in the design elements array and its associated design board.
+     * 
+     * This uses the logic that any designElement earlier in the array and on the same design board (or with no design board) is considered within the available scope.
+     * 
+     * TODO Validate the assumption that the designElement array will always be in the order we need.
+     * 
+     * @param elementId The ID of the design element for which to determine the available scope.
+     * @returns An array of design elements that are within the available scope for the specified element.
+     */
+    private getRawScopeForElementId(elementId: string): DesignElement[] {
+        let result: DesignElement[] = [];
+        const elementIndex = this.designElements.findIndex(e => e.id === elementId);
+        if (elementIndex > -1) {
+            // Element must exist           
+            let element = this.designElements.find(e => e.id === elementId);
+            if (element) {
+                //Filter for all elements earlier in the designElements array than the current element AND have the same design board or no design board assigned.
+                result = this.designElements.filter((e, index) => index < elementIndex && (!e.designBoard || e.designBoard === element.designBoard));
+
+                //TODO Update this to account for the output values from elements e.g. the reference value, other emitted values, and ParamterValues that emit only a value
+            }           
+        }
+        return result;
+    }
+
+    
+    public getElementsInScopeForElementId(elementId: string): DesignElement[] {
+        return this.getRawScopeForElementId(elementId);
+    }
+
+    public getReferencePointsInScopeForElementId(elementId: string): any[] {
+        //Only DrawnDesignElements have reference points 
+
+        let result = this.getRawScopeForElementId(elementId).filter(e => e instanceof DrawnDesignElement);
+
+        //TODO add additional filtering or mapping to actually return referencable points and objects (check if the design element does emit a valid reference or more than one)
+
+        return result;
+    }
+
+    public getValuesInScopeForElementId(elementId: string): any[] {
+        return this.getRawScopeForElementId(elementId)
+            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement)
+            .map(element => {
+                const value = element.getValue();
+                const values: Record<string, any> = {};
+                if (element.name) values[element.name] = value;
+                if (element.id) values[element.id] = value;
+                return values;
+            });
+    }
+}
+
+export type DesignServicesEvents = {
+  'DesignElement:DataUpdate': DesignElement;
+    'User:ElementClicked': { e: MouseEvent; designElement: DrawnDesignElement };
+};
+
+
+/**
+ * Container for various design-related services, including the design element graph and scope resolver.
+ * Ensures that these services are initialized once and reused throughout the design environment.
+ * 
+ * 
+ */
+export class DesignServicesContainer {
+    designElementGraph: DesignElementGraph;
+    scopeResolver: ScopeResolver;
+    designElements: DesignElement[];
+    toolLibrary: DrawingTool[];
+
+    //TODO Add a mathjs reference here so we only create it once and reuse it throughout the design environment.
+    //TODO add the event emitter here for handling updates etc
+    emitter: ReturnType<typeof mitt<DesignServicesEvents>> = mitt<DesignServicesEvents>();
+
+    constructor(init?: Partial<DesignServicesContainer>) {
+        this.designElements = init?.designElements ?? [];
+        this.toolLibrary = init?.toolLibrary ?? [];
+        this.designElementGraph = new DesignElementGraph();
+        this.scopeResolver = new ScopeResolver({ designElements: this.designElements });
+    }
+
+    public getElementsInScopeForElementId(elementId: string): DesignElement[] {
+        return this.scopeResolver.getElementsInScopeForElementId(elementId);
+    }
+
+    public getReferencePointsInScopeForElementId(elementId: string): any[] {
+        return this.scopeResolver.getReferencePointsInScopeForElementId(elementId);
+    }
+
+    public getValuesInScopeForElementId(elementId: string): any[] {
+        return this.scopeResolver.getValuesInScopeForElementId(elementId);
+    }
+
+    public getOrderedUpdateListForElement(designElement: DesignElement): DesignElement[] {
+        return this.designElementGraph.getOrderedUpdateListForElement(designElement, this.designElements);
+    }
+}
+
+
+/**
+ * Represents a generic drawing tool that can be executed on design elements within the design environment.
+ * Provides the base structure and functionality for all drawing tools, including parameter management and execution logic.
+ * 
+ * Drawing Tools are stateless executable stores.
+ * DrawnDesignElements call their associated drawing tools to perform operations and generate shapes.
+ */
+export abstract class DrawingTool {
+    id: string;
+    name!: string;
+    description!: string;
+    icon!: string;
+    category!: string;
+    toolParameters!: DrawingToolParameter[];
+    designServices!: DesignServicesContainer;
+
+
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        this.id = id;
+        Object.assign(this, init);
+    }
+
+    resolveInputParameterValue(inputParameter: any, toolParameterId: string, elementId: string): any {
+        // Find the tool parameter definition to check its type and expression support
+        const toolParam = this.toolParameters?.find(p => p.id === toolParameterId);
+        
+        if (!toolParam) {
+            return inputParameter;
+        }
+
+        // Only evaluate expressions for NUMBER type parameters that accept expressions
+        if (toolParam.inputType === ToolInputParameterType.NUMBER && toolParam.acceptsExpression) {
+            // If the input is a ValueExpression, evaluate it with the current scope
+            if (inputParameter instanceof ValueExpression) {
+                const scope = this.designServices?.getValuesInScopeForElementId(elementId) || [];
+                return inputParameter.evaluate(scope);
+            }
+            // If the input is a string, it might be an expression - try to evaluate it
+            else if (typeof inputParameter === 'string' && ValueExpression.isExpressionString(inputParameter)) {
+                try {
+                    const scope = this.designServices?.getValuesInScopeForElementId(elementId) || [];
+                    const tempExpression = ValueExpression.fromInputString(inputParameter, { designServices: this.designServices });
+                    return tempExpression.evaluate(scope);
+                } catch {
+                    return undefined;
+                }
+            }
+            else if (typeof inputParameter === 'string') {
+                const numericValue = Number(inputParameter);
+                return Number.isFinite(numericValue) ? numericValue : inputParameter;
+            }
+            // For numeric inputs, return as-is
+            return inputParameter;
+        }
+
+        // For non-NUMBER parameters, return as-is (no expression evaluation)
+        return inputParameter;
+    }
+
+    addReferencePointParameter(id: string = "ReferencePoint", name: string = "Reference Point"): void {
+        if (!this.toolParameters) {
+            this.toolParameters = [];
+        }
+        this.toolParameters.push(new DrawingToolParameter({
+            id: id,
+            name: name,
+            inputType: ToolInputParameterType.REFERENCEPOINT,
+            required: true,
+            description: "Reference point for the drawing tool",
+        }));
+    }
+
+    addDrawingToolParameter(drawingToolParameter: DrawingToolParameter): void {
+        if (!this.toolParameters) {
+            this.toolParameters = [];
+        }
+        this.toolParameters.push(drawingToolParameter);
+    }
+
+    public getToolParameters(): DrawingToolParameter[] {
+        return this.toolParameters;
+    }
+
+    /**
+     * Executes the drawing tool on the specified design element using the provided input parameters and design services. Returns the resulting Shape2D object.
+     * 
+     * TODO Implement pre-execution validation and setup logic for the input parameters and design services. Pre-parse or update all the parameters as needed before executing the tool.
+     * 
+     * @param designElement The design element on which the tool is being executed.
+     * @param inputParameters The input parameters provided for the tool execution.
+     * @param designServices The design services container providing necessary services for the tool execution.
+     */
+    public abstract execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D;
+
+    /**
+     * Initializes the input parameters required by the drawing tool. Returns an array of DesignInputParameter objects, with default values if applicable.
+     * Override this method in derived classes if custom initialization of input parameters is needed.
+     * @returns An array of DesignInputParameter objects representing the initialized input parameters for the drawing tool.
+     */ 
+    public initializeInputParameters(): DesignInputParameter[] {
+        // TODO Check if this works with the referencepoint parameter having no default value
+        return this.toolParameters.filter(param => param.required || param.defaultValue !== undefined).map(param => ({
+            id: param.id,
+            value: param.defaultValue
+        }));
+    }
+
+    public createNewDesignElement(onBoard: DesignBoard): DrawnDesignElement {
+        // TODO Implement the creation of a new drawn design element based on the current drawing tool and its input parameters.
+        const newElement = new DrawnDesignElement();
+        newElement.designBoard = onBoard;
+        newElement.id = onBoard.getNextElementId();
+        newElement.drawingToolId = this.id;
+        newElement.drawingTool = this;
+        newElement.designServices = this.designServices;
+        newElement.inputParameters = this.initializeInputParameters();
+        
+        // Execute the tool to generate the initial output shape
+        newElement.executeOrderedUpdate();
+        return newElement;
+    }
+
+}
+
+export abstract class DesignElement {
+    id!: string;
+    name!: string;
+    description!: string;
+    designServices!: DesignServicesContainer;
+    designBoard?: DesignBoard | null = null;
+    /**
+     * The order in which this design element should be updated relative to other elements.
+     * Lower values indicate earlier updates, while higher values indicate later updates.
+     * 
+     * TODO This is only for saving and re-importing design elements in the correct order.
+     */
+    updateOrderIndex!: number;
+    constructor(init?: Partial<DesignElement>) {
+        Object.assign(this, init);
+    }
+
+    //TODO Consider how to get dependancies out of the deisgn element and into the dependency graph or other management system.
+
+    // TODO Design elements need a specific command to trigger updating based on dependancies - without triggering more updates (since we alreayd know the list)
+
+    public abstract executeOrderedUpdate(sendEvents: boolean): void;
+}
+
+export type DesignInputParameter = Record<string, any>;
+
+export class DrawnDesignElement extends DesignElement {
+    // Additional properties and methods specific to drawn design elements can be added here
+    drawingToolId!: string;
+    drawingTool: DrawingTool | undefined;
+    inputParameters!: DesignInputParameter[];
+    referencePoint!: Point2D;
+    designStyle: DesignStyle | undefined;
+    designLayers: DesignLayer[] | undefined;
+    localStyle: LineStyleDescriptor;
+    outputShape: Shape2D | undefined;
+    outputShapeChanged: boolean = false;
+    //TODO Consider adding references to the associated layer and style if needed
+
+    constructor(init?: Partial<DrawnDesignElement>) {
+        super(init);
+        this.drawingToolId = init?.drawingToolId ?? "";
+        this.drawingTool = init?.drawingTool;
+        this.inputParameters = init?.inputParameters ?? [];
+        this.designStyle = init?.designStyle;
+        this.designLayers = init?.designLayers;
+        this.localStyle = init?.localStyle ?? new LineStyleDescriptor({
+            lineWidth: 1,
+            lineColor: "#000000",
+            dashStyle: ""
+        });
+
+        //NB Output shapes are not immediately calculated upon construction, they should be computed based on the drawing tool and input parameters when needed.
+
+        // TODO Initialize the output shape based on the drawing tool and input parameters if possible (using the tool)
+
+        // TODO Calculate the reference point based on the drawing tool and input parameters.
+    }
+
+    public setReferencePoint(point: Point2D) {
+        this.referencePoint = point;
+    };
+
+    public getReferencePoint(): Point2D {
+        return this.referencePoint;
+    };
+
+    public getBoundingBox(): BoundingBox2D {
+        // TODO Implement the logic to calculate and return the bounding box of the drawn design element
+        return new BoundingBox2D(new Point2D(0, 0), new Point2D(0, 0));
+    }
+
+    public getCenterPoint(): Point2D {
+        // TODO Implement the logic to calculate and return the center point of the drawn design element
+        return new Point2D(0, 0);
+    }
+
+    public  getDrawnComponents(): any[] {
+        // TODO Implement the logic to return the drawn components of the design element
+        return [];
+    }
+
+    public setInputParameterValue(parameterId: string, value: any, executeUpdate: boolean = true): void {
+        const parameter = this.inputParameters.find(input => input.id === parameterId);
+        if (parameter) {
+            parameter.value = value;
+        } else {
+            this.inputParameters.push({ id: parameterId, value });
+        }
+        if (executeUpdate) {
+            this.executeOrderedUpdate();
+        }
+    }
+
+    public updateInputParameters(inputParameters?: DesignInputParameter[]): void {
+        if (inputParameters) {
+            this.inputParameters = inputParameters;
+        }
+        if (this.drawingTool && this.designServices) {
+            this.drawingTool.designServices = this.designServices;
+        }
+
+        const dependencies = new Map<string, DesignElement>();
+        const scopeElements = this.designServices?.getElementsInScopeForElementId(this.id) ?? [];
+        const designParameters = scopeElements.filter(
+            (element): element is DesignParameterElement => element instanceof DesignParameterElement
+        );
+        const valueScope = this.designServices?.getValuesInScopeForElementId(this.id) ?? [];
+
+        for (const input of this.inputParameters) {
+            const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id);
+            if (typeof input.value === "string" && ValueExpression.isExpressionString(input.value)) {
+                input.value = ValueExpression.fromInputString(input.value, { designServices: this.designServices });
+            } else if (
+                typeof input.value === "string" &&
+                toolParameter?.inputType === ToolInputParameterType.NUMBER &&
+                input.value.trim() !== ""
+            ) {
+                const numericValue = Number(input.value);
+                if (Number.isFinite(numericValue)) input.value = numericValue;
+            }
+
+            const value = input.value;
+
+            if (value instanceof ValueExpression) {
+                value.designServices = this.designServices;
+                value.evaluate(valueScope);
+                for (const variable of value.dependsOnElements()) {
+                    const dependency = designParameters.find(parameter => parameter.id === variable || parameter.name === variable);
+                    if (dependency) dependencies.set(dependency.id, dependency);
+                }
+            } else if (toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT) {
+                const ownerId = value instanceof ReferencePoint2D ? value.label : undefined;
+                const dependency = scopeElements.find(element =>
+                    element.id === ownerId || element === value ||
+                    (value instanceof ReferencePoint2D && element instanceof DrawnDesignElement && element.outputShape === value)
+                );
+                if (dependency) dependencies.set(dependency.id, dependency);
+            }
+        }
+
+        const graph = this.designServices?.designElementGraph;
+        if (graph) {
+            graph.clearDependencies(this.id);
+            for (const dependency of dependencies.values()) {
+                graph.addDependency(this.id, dependency);
+            }
+        }
+    }
+
+    public executeOrderedUpdate(sendEvents: boolean = false): void {
+        if (this.drawingTool) {
+            this.updateInputParameters();
+            //TODO implement some property logic to determine if the output shape has actually changed before updating it
+            // Convert inputParameters from array format [{id, value}] to Record format {id: value} for tool execution
+            const paramsAsRecord = this.convertInputParametersToRecord();
+            const newOutputShape = this.drawingTool.execute(this, paramsAsRecord);
+            this.outputShape  = newOutputShape;
+            this.outputShapeChanged = true;
+            //TODO check if we need to send events and if so send them
+        }
+    }
+
+    private convertInputParametersToRecord(): Record<string, any> {
+        const result: Record<string, any> = {};
+        if (Array.isArray(this.inputParameters)) {
+            for (const param of this.inputParameters) {
+                if (param && (param as any).id) {
+                    result[(param as any).id] = (param as any).value;
+                }
+            }
+        }
+        return result;
+    }
+}
+
+/**
+ *  Represents a design parameter within the design.
+ *  Inherits from DesignElement and specifically surfaces an expression that defines its value.
+ */
+export class DesignParameterElement extends DesignElement{
+    valueExpression!: ValueExpression;
+
+    constructor(init?: Partial<DesignParameterElement>) {
+        super(init);
+        if (this.valueExpression === undefined) {
+            this.valueExpression = new ValueExpression("", { designServices: this.designServices });
+        }
+    }
+
+    public getValue() {
+        return this.valueExpression.getValue();
+    }
+
+    public setExpressionString(expressionString: string): void {
+        // TODO Add dependancies from the new expression string to the design element
+        this.valueExpression.setExpressionString(expressionString);
+    }
+
+    public getExpressionString(): string {
+        return this.valueExpression.getExpressionString();
+    }
+
+    public executeOrderedUpdate(sendEvents: boolean = false): void {
+        // TODO validate this works lol
+        this.valueExpression.evaluate(this.designServices.getValuesInScopeForElementId(this.id));
+    }
+
+}
+
+
+export class DesignBoard {
+    boardName!: string;
+    idPrefix!: string;
+    idGenerator: IdGenerator;
+
+    constructor(init?: Partial<DesignBoard>) {
+        Object.assign(this, init);
+        this.idGenerator = new IdGenerator(this.idPrefix);
+       
+        // TODO initialise the idGenerator with the correct nextId (based on the existing design elements)
+    }
+
+    public getNextElementId(): string {
+        return this.idGenerator.generateId();
+    }
+}
+
+/**
+ *  The design file representation in the application.
+ *  This is the outer object for the user's design
+ *  It may contain multiple design elements, layers, and metadata related to the user's project configuration.
+ */
+export class DesignFile {
+    designName!: string;
+    layers!: DesignLayer[];
+    styles!: DesignStyle[];
+    designBoards!: DesignBoard[];
+    designElements!: DesignElement[];
+    designServices!: DesignServicesContainer;
+    boardPrefixGenerator: IdPrefixGenerator;
+
+    constructor(init?: Partial<DesignFile>) {
+        //Initialize with any provided values from the init object
+        Object.assign(this, init);
+        //setup the id generator
+        this.boardPrefixGenerator = new IdPrefixGenerator();
+
+        //if not provided then initialise these as empty arrays or new instances
+        // TODO fix this so it checks if the arrays are already initialized before assigning new instances - this current approach is naive and may overwrite existing data
+        this.designServices = this.designServices ?? new DesignServicesContainer();
+        this.layers = this.layers ?? new Array<DesignLayer>();
+        this.styles = this.styles ?? new Array<DesignStyle>();
+        this.designBoards = this.designBoards ?? new Array<DesignBoard>();
+        this.designElements = this.designElements ?? new Array<DesignElement>();
+        this.designServices.designElements = this.designElements;
+        this.designServices.scopeResolver.designElements = this.designElements;
+        //Design Parameters are just DesignElements that don't have a board 
+
+        //Do not reset design services here - this is done by the PatternEngine when creating a new design file - otherwise we lose the tool library and other important state
+    
+
+        //Reset the boardPrefixGenerator based on the current design boards
+        this.boardPrefixGenerator.calculateNextPrefix(this.designBoards.map(board => board.idPrefix));
+
+        // Initialize the design content, ensuring at least one design board exists
+        this.initializeDesignContent();
+    }
+
+    private initializeDesignContent(): void {
+        // Add atleast 1 board
+        console.log('INI',this);
+        if (this.designBoards.length < 1) {
+            this.newDesignBoard("Board 1");
+        }
+    }
+
+    public getLayers(): DesignLayer[] {
+        return this.layers;
+    }
+
+    public updateLayers(layers: DesignLayer[]): void {
+        this.layers = layers;
+    }
+
+    public addLayer(layer: DesignLayer): void {
+        this.layers.push(layer);
+    }
+
+    public deleteLayer(layerName: string): void {
+        //TODO Consider handling cases where the layer is in use by design elements before deletion
+        this.layers = this.layers.filter(layer => layer.layerName !== layerName);
+    }
+
+    public getStyles(): DesignStyle[] {
+        return this.styles;
+    }
+
+    public updateStyles(styles: DesignStyle[]): void {
+        this.styles = styles;
+    }
+    
+    public addStyle(style: DesignStyle): void {
+        this.styles.push(style);
+    }
+
+    public deleteStyle(styleName: string): void {
+        //TODO Consider handling cases where the style is in use by design elements before deletion
+        this.styles = this.styles.filter(style => style.styleName !== styleName);
+    }
+    
+    public getDesignBoards(): DesignBoard[] {
+        return this.designBoards;
+    }
+    
+    public addDesignBoard(designBoard: DesignBoard): void {
+        this.designBoards.push(designBoard);
+        this.boardPrefixGenerator.calculateNextPrefix(this.designBoards.map(board => board.idPrefix));
+    }
+
+    public deleteDesignBoard(designBoardName: string): void {
+        this.designBoards = this.designBoards.filter(board => board.boardName !== designBoardName);
+        //Update the boardPrefixGenerator after deletion
+        this.boardPrefixGenerator.calculateNextPrefix(this.designBoards.map(board => board.idPrefix));
+    }
+
+
+    public newDesignBoard(name: string): DesignBoard {
+        let prefix = this.boardPrefixGenerator.generatePrefix();
+        const newBoard = new DesignBoard({ boardName: name, idPrefix: prefix });
+        this.addDesignBoard(newBoard);
+        // TODO Add a Absolute point to serve as an initial reference point 
+        let tpaTool = this.designServices.toolLibrary.find(tool => tool.id === 'TPA');
+        if (tpaTool) {
+            this.addNewDrawnDesignElement(tpaTool, newBoard);
+        } else {
+            console.log(this.designServices);
+            throw new Error("TPA tool not found in the tool library.");
+        }
+        return newBoard;
+    }
+
+    public getDesignParameters(): DesignParameterElement[] {
+        // NB need to hint to TypeScript that the filtered elements are of type DesignParameterElement
+        return this.designElements.filter(element => !element.designBoard && element instanceof DesignParameterElement) as DesignParameterElement[];
+    }
+
+    //TODO Add in function to add/remove/create design elements
+    public addNewDrawnDesignElement(withDrawingTool: DrawingTool, onBoard: DesignBoard): DesignElement { 
+        // TODO consider if this needs to be done in the design file instead
+        const designElement = withDrawingTool.createNewDesignElement(onBoard);
+        this.addDesignElement(designElement);
+        return designElement;
+    }
+
+    public toJSONForSave(): string {
+        // Convert the design file to a JSON string for saving
+        // through each design board, layer, and style to construct the JSON representation
+        return JSON.stringify({
+            designName: this.designName,
+            layers: this.layers,
+            styles: this.styles,
+            designBoards: this.designBoards,
+            designServices: this.designServices
+        });
+    }
+
+    public addDesignElement(designElement: DesignElement): void {
+        // TODO Consider what else needs to happen here
+        // TODO Add in assignment of the design element's ID based on its design board (if not already done)
+        // TODO if we assign an ID update the board's next element ID accordingly
+        if (designElement) {
+            if (!this.designElements.includes(designElement)) {
+                this.designElements.push(designElement);
+            }
+        }
+        
+    }
+
+}

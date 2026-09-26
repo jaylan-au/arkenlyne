@@ -1,0 +1,277 @@
+import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
+import { DesignBoard, DesignElement, DesignFile, DesignServicesContainer, DrawnDesignElement } from "./model";
+import { DrawingTool } from "./model";
+import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointDistanceAlongLine } from "./tools";
+import { ReferencePoint2D } from "./shapes";
+
+export interface PatternEngineOptions {
+    defaultViewBox?: { x: number; y: number; width: number; height: number };
+    zoomFactor?: number;
+    minZoom?: number;
+    maxZoom?: number;
+}
+
+export const A4_VIEW_BOX = { x: 0, y: 0, width: 210, height: 297 };
+
+
+
+/**
+ * There pattern engine handles the core logic and operations related to pattern design within the application.
+ * It is also the main interface from the rest of the application to interact with the pattern design logic.
+ */
+export class PatternEngine {
+    designServices!: DesignServicesContainer
+    displayElementId: string;
+    displayElement: HTMLElement; 
+    canvas!: Svg;
+    primaryGroup!: G;
+    currentDesignFile: DesignFile | undefined;
+    currentDesignBoard: DesignBoard | undefined;
+    selectedDesignElement: DrawnDesignElement | undefined;
+    private renderedElementGroups = new Map<string, G>();
+    private hoveredDesignElementId: string | undefined;
+    defaultViewBox: { x: number; y: number; width: number; height: number };
+    zoomFactor: number;
+    minZoom: number;
+    maxZoom: number;
+
+    //TODO Add some default layers and styles for new design files
+
+    constructor(displayElementId: string, options: PatternEngineOptions = {}) {
+        // Decide if i need this here as the designfile current creates its own...
+        this.resetDesignServices();
+        this.displayElementId = displayElementId;
+        this.displayElement = document.getElementById(displayElementId) as HTMLElement;
+        this.defaultViewBox = { ...A4_VIEW_BOX, ...options.defaultViewBox };
+        if (this.defaultViewBox.width <= 0 || this.defaultViewBox.height <= 0) {
+            throw new Error("The default SVG viewBox width and height must be positive.");
+        }
+        this.zoomFactor = Math.max(1.01, options.zoomFactor ?? 1.15);
+        this.minZoom = Math.max(0.01, options.minZoom ?? 0.1);
+        this.maxZoom = Math.max(this.minZoom, options.maxZoom ?? 20);
+
+        this.initalizeDisplayElement();
+    }   
+
+    public initalizeDisplayElement(): void {
+        this.displayElement = document.getElementById(this.displayElementId) as HTMLElement;
+        this.displayElement.replaceChildren();
+
+        this.canvas = SVG()
+            .addTo(this.displayElement)
+            .size("100%", "100%")
+            .viewbox(this.defaultViewBox);
+        this.primaryGroup = this.canvas.group().id("primaryGroup");
+
+        this.enableCanvasNavigation();
+    }
+
+    private enableCanvasNavigation(): void {
+        const svgElement = this.canvas.node;
+        let lastPointer: { x: number; y: number } | undefined;
+
+        svgElement.addEventListener("pointerdown", (event: PointerEvent) => {
+            if (event.button !== 0) return;
+            const target = event.target as Element | null;
+            if (target?.closest?.("[data-design-element-id]")) return;
+            lastPointer = { x: event.clientX, y: event.clientY };
+            svgElement.setPointerCapture(event.pointerId);
+            svgElement.style.cursor = "grabbing";
+        });
+
+        svgElement.addEventListener("pointermove", (event: PointerEvent) => {
+            if (!lastPointer) return;
+
+            const bounds = svgElement.getBoundingClientRect();
+            const viewBox = this.canvas.viewbox();
+            const deltaX = (event.clientX - lastPointer.x) * viewBox.width / bounds.width;
+            const deltaY = (event.clientY - lastPointer.y) * viewBox.height / bounds.height;
+            this.canvas.viewbox(viewBox.x - deltaX, viewBox.y - deltaY, viewBox.width, viewBox.height);
+            lastPointer = { x: event.clientX, y: event.clientY };
+        });
+
+        const stopPanning = (event: PointerEvent) => {
+            if (!lastPointer) return;
+            lastPointer = undefined;
+            if (svgElement.hasPointerCapture(event.pointerId)) {
+                svgElement.releasePointerCapture(event.pointerId);
+            }
+            svgElement.style.cursor = "grab";
+        };
+        svgElement.addEventListener("pointerup", stopPanning);
+        svgElement.addEventListener("pointercancel", stopPanning);
+        svgElement.addEventListener("lostpointercapture", () => {
+            lastPointer = undefined;
+            svgElement.style.cursor = "grab";
+        });
+
+        svgElement.addEventListener("wheel", (event: WheelEvent) => {
+            event.preventDefault();
+
+            const bounds = svgElement.getBoundingClientRect();
+            const fractionX = (event.clientX - bounds.left) / bounds.width;
+            const fractionY = (event.clientY - bounds.top) / bounds.height;
+            const viewBox = this.canvas.viewbox();
+            const zoom = this.defaultViewBox.width / viewBox.width;
+            const nextZoom = Math.min(
+                this.maxZoom,
+                Math.max(this.minZoom, zoom * (event.deltaY < 0 ? this.zoomFactor : 1 / this.zoomFactor))
+            );
+            const nextWidth = this.defaultViewBox.width / nextZoom;
+            const nextHeight = viewBox.height * nextWidth / viewBox.width;
+            const anchorX = viewBox.x + fractionX * viewBox.width;
+            const anchorY = viewBox.y + fractionY * viewBox.height;
+
+            this.canvas.viewbox(
+                anchorX - fractionX * nextWidth,
+                anchorY - fractionY * nextHeight,
+                nextWidth,
+                nextHeight
+            );
+        }, { passive: false });
+
+        svgElement.addEventListener("click", (event: MouseEvent) => this.designElementClick(event));
+        svgElement.addEventListener("pointerover", (event: PointerEvent) => this.designElementHover(event, true));
+        svgElement.addEventListener("pointerout", (event: PointerEvent) => this.designElementHover(event, false));
+        svgElement.style.cursor = "grab";
+    }
+
+    public applyDataChange(updatedDesignElement: DesignElement): void {
+        const orderedUpdateList = this.designServices.getOrderedUpdateListForElement(updatedDesignElement);
+
+        for (const element of orderedUpdateList) {
+            element.executeOrderedUpdate(false);
+            this.renderDesignElement(element);
+        }
+    }   
+
+    public designElementClick(e : MouseEvent): void {
+        const target = e.target as Element | null;
+        const elementGroup = target?.closest?.("[data-design-element-id]");
+        const elementId = elementGroup?.getAttribute("data-design-element-id");
+        if (!elementId) return;
+
+        const designElement = this.designServices.designElements.find(
+            element => element.id === elementId
+        );
+        if (!(designElement instanceof DrawnDesignElement) || !(designElement.outputShape instanceof ReferencePoint2D)) {
+            return;
+        }
+
+        if (this.selectedDesignElement) {
+            this.renderedElementGroups.get(this.selectedDesignElement.id)?.removeClass("design-element-selected");
+        }
+        this.selectedDesignElement = designElement;
+        this.renderedElementGroups.get(designElement.id)?.addClass("design-element-selected");
+        this.designServices.emitter.emit("User:ElementClicked", { e, designElement });
+    }
+
+    public designElementHover(e: PointerEvent, entering: boolean): void {
+        const target = e.target as Element | null;
+        const relatedTarget = e.relatedTarget as Element | null;
+        const elementGroup = target?.closest?.("[data-design-element-id]");
+        const relatedGroup = relatedTarget?.closest?.("[data-design-element-id]");
+        const elementId = elementGroup?.getAttribute("data-design-element-id");
+        const relatedElementId = relatedGroup?.getAttribute("data-design-element-id");
+        if (!elementId || elementId === relatedElementId) return;
+
+        if (entering) {
+            if (this.hoveredDesignElementId) {
+                this.renderedElementGroups.get(this.hoveredDesignElementId)?.removeClass("design-element-hovered");
+            }
+            this.hoveredDesignElementId = elementId;
+            this.renderedElementGroups.get(elementId)?.addClass("design-element-hovered");
+        } else if (this.hoveredDesignElementId === elementId) {
+            this.renderedElementGroups.get(elementId)?.removeClass("design-element-hovered");
+            this.hoveredDesignElementId = undefined;
+        }
+    }
+
+    public setCurrentDesignFile(designFile: DesignFile): void {
+        this.currentDesignFile = designFile; 
+    }
+
+    public getCurrentDesignFile(): DesignFile | undefined {
+        return this.currentDesignFile;
+    }   
+
+    private resetDesignServices(): void {
+        //snapshot the tool library before resetting the design services
+        const toolLibrarySnapshot = this.designServices ? [...this.designServices.toolLibrary] : undefined;
+        const emitter = this.designServices?.emitter;
+        this.designServices = new DesignServicesContainer();
+        if (toolLibrarySnapshot) {
+            this.designServices.toolLibrary = toolLibrarySnapshot;
+        }
+        if (emitter) {
+            this.designServices.emitter = emitter;
+        }
+    }
+
+    public newDesignFile(): DesignFile {
+        this.resetDesignServices();
+        const designFile = new DesignFile({
+            designServices: this.designServices
+        });
+        this.currentDesignFile = designFile;
+        this.selectedDesignElement = undefined;
+        this.hoveredDesignElementId = undefined;
+        //Default to the first design board in the new design file (which by default is created)
+        this.currentDesignBoard = designFile.designBoards[0];
+
+        this.primaryGroup.clear();
+        this.renderedElementGroups.clear();
+        for (const element of designFile.designElements) {
+            element.executeOrderedUpdate(false);
+            this.renderDesignElement(element);
+        }
+
+        return designFile;
+    }
+
+    private renderDesignElement(element: DesignElement): void {
+        if (!(element instanceof DrawnDesignElement)) return;
+
+        this.renderedElementGroups.get(element.id)?.remove();
+        const elementGroup = this.primaryGroup.group()
+            .attr("data-design-element-id", element.id);
+        elementGroup.addClass("design-element");
+        if (this.selectedDesignElement?.id === element.id) {
+            elementGroup.addClass("design-element-selected");
+        }
+        if (this.hoveredDesignElementId === element.id) {
+            elementGroup.addClass("design-element-hovered");
+        }
+        this.renderedElementGroups.set(element.id, elementGroup);
+        if (element.drawingTool instanceof ToolPointAbsolute) {
+            elementGroup.add(element.drawingTool.createSvgOutput(element));
+        } else if (element.outputShape) {
+            elementGroup.svg(element.outputShape.getMarkup());
+        }
+    }
+
+    public addToolToLibrary(tool: DrawingTool): void {
+        this.designServices.toolLibrary.push(tool);
+    }
+
+    public getToolLibrary(): DrawingTool[] {
+        return this.designServices.toolLibrary;
+    }
+
+    public startNewDesignElement(withDrawingTool: DrawingTool, onBoard: DesignBoard | undefined): DesignElement { 
+        if (!this.currentDesignFile) {
+            throw new Error("No current design file set.");
+        }
+        if (!onBoard) {
+            onBoard = this.currentDesignBoard;
+        }
+        return this.currentDesignFile.addNewDrawnDesignElement(withDrawingTool, onBoard!);
+    }
+
+    // TODO Re=write this properly to load tools from the default module or configuration file plugin style
+    public loadTools(): void {
+        this.addToolToLibrary(new ToolPointAbsolute('TPA'));
+        this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
+        this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));
+    }
+}

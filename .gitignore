@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+*.log
+
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.cert
+*.crt
+secrets/
+.DS_Store
+
+AGENTS.md
