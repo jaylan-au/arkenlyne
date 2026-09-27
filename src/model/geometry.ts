@@ -36,18 +36,45 @@ export class BoundingBox2D {
     
 }
 
-export class Arc2D {
+export class ArcTypeR2D {
     center: Point2D;
     radius: number;
-    startAngle: number;
-    endAngle: number;
+    startAngleR: number;
+    endAngleR: number;
 
-    constructor(center: Point2D, radius: number, startAngle: number, endAngle: number) {
+    constructor(center: Point2D, radius: number, startAngleR: number, endAngleR: number) {
         this.center = center;
         this.radius = radius;
-        this.startAngle = startAngle;
-        this.endAngle = endAngle;
+        this.startAngleR = startAngleR;
+        this.endAngleR = endAngleR;
     }
+
+    public static fromArc2D(arc: ArcTypeR2D): ArcTypeR2D {
+        return new ArcTypeR2D(Point2D.fromPoint2D(arc.center), arc.radius, arc.startAngleR, arc.endAngleR);
+    }       
+
+     public getSVGPathData(): string {
+        const startAngleR = this.startAngleR;
+        const endAngleR = this.endAngleR;
+        const startX = this.center.x + this.radius * Math.cos(startAngleR);
+        const startY = this.center.y + this.radius * Math.sin(startAngleR);
+        const endX = this.center.x + this.radius * Math.cos(endAngleR);
+        const endY = this.center.y + this.radius * Math.sin(endAngleR);
+        const rawSweepD = (this.endAngleR - this.startAngleR) * (180 / Math.PI);
+        const sweepD = ((rawSweepD % 360) + 360) % 360;
+        const isFullCircle = rawSweepD !== 0 && sweepD === 0;
+        const largeArcFlag = sweepD > 180 ? "1" : "0";
+        const sweepFlag = "1";
+
+        if (isFullCircle) {
+            const middleX = this.center.x - this.radius * Math.cos(startAngleR);
+            const middleY = this.center.y - this.radius * Math.sin(startAngleR);
+            return `M ${startX} ${startY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${middleX} ${middleY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${startX} ${startY}`;
+        }
+
+        return `M ${startX} ${startY} A ${this.radius} ${this.radius} 0 ${largeArcFlag} ${sweepFlag} ${endX} ${endY}`;
+    }
+
 }
 
 export class GeometryUtils {
@@ -97,6 +124,16 @@ export class GeometryUtils {
         return GeometryUtils.angleRBetweenPoints(pointA, pointB) * (180 / Math.PI);
     }
 
+    public static angleRBisector(pointA: Point2D, pointB: Point2D, pointC: Point2D): number {
+        const angleAB = GeometryUtils.angleRBetweenPoints(pointB, pointA);
+        const angleCB = GeometryUtils.angleRBetweenPoints(pointB, pointC);
+        return (angleAB + angleCB) / 2;
+    }
+
+    public static angleDBisector(pointA: Point2D, pointB: Point2D, pointC: Point2D): number {
+        return GeometryUtils.angleRBisector(pointA, pointB, pointC) * (180 / Math.PI);
+    }
+
     public static midpointBetweenPoints(pointA: Point2D, pointB: Point2D): Point2D {
         const midX = (pointA.x + pointB.x) / 2;
         const midY = (pointA.y + pointB.y) / 2;
@@ -126,5 +163,54 @@ export class GeometryUtils {
     public static pointAtAngleDAndDistanceFromLine(pointA: Point2D, pointB: Point2D, angleD: number, distance: number): Point2D {
         const angleR = angleD * (Math.PI / 180);
         return GeometryUtils.pointAtAngleRAndDistanceFromLine(pointA, pointB, angleR, distance);
+    }
+
+    public static arcFromCenterRadiusAnglesD(center: Point2D, radius: number, startAngleD: number, endAngleD: number): ArcTypeR2D {
+        const startAngleR = startAngleD * (Math.PI / 180);
+        const endAngleR = endAngleD * (Math.PI / 180);
+        return new ArcTypeR2D(center, radius, startAngleR, endAngleR);
+    }
+
+    public static pointAtIntersectionOfLines(pointA1: Point2D, pointA2: Point2D, pointB1: Point2D, pointB2: Point2D): Point2D | null {
+        const a1 = pointA2.y - pointA1.y;
+        const b1 = pointA1.x - pointA2.x;
+        const c1 = a1 * pointA1.x + b1 * pointA1.y;
+
+        const a2 = pointB2.y - pointB1.y;
+        const b2 = pointB1.x - pointB2.x;
+        const c2 = a2 * pointB1.x + b2 * pointB1.y;
+
+        const determinant = a1 * b2 - a2 * b1;
+
+        if (determinant === 0) {
+            return null; // Lines are parallel
+        }
+
+        const x = (b2 * c1 - b1 * c2) / determinant;
+        const y = (a1 * c2 - a2 * c1) / determinant;
+        return new Point2D(x, y);
+    }
+
+
+    /**
+     * Creates an arc between two points with a specified height, always starting from point A and moving clockwise towards point B.
+     * @param pointA The starting point of the arc.
+     * @param pointB The ending point of the arc.
+     * @param height The height of the arc from the chord connecting pointA and pointB.
+     * @returns An Arc2D object representing the arc between pointA and pointB with the specified height.
+     */
+    public static arcBetweenPointsWithHeight(pointA: Point2D, pointB: Point2D, height: number): ArcTypeR2D {
+        const midPoint = GeometryUtils.midpointBetweenPoints(pointA, pointB);
+        const dx = pointB.x - pointA.x;
+        const dy = pointB.y - pointA.y;
+        const q = Math.sqrt(dx * dx + dy * dy);
+        const r = (q * q) / (8 * height) + height / 2;
+        const angle = Math.atan2(dy, dx);
+        const centerX = midPoint.x - (r - height) * Math.sin(angle);
+        const centerY = midPoint.y + (r - height) * Math.cos(angle);
+        const center = new Point2D(centerX, centerY);
+        const startAngle = Math.atan2(pointA.y - centerY, pointA.x - centerX);
+        const endAngle = Math.atan2(pointB.y - centerY, pointB.x - centerX);
+        return new ArcTypeR2D(center, r, startAngle, endAngle);
     }
 }

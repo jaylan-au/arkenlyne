@@ -54,7 +54,7 @@ export class ValueExpression {
             : undefined;
     }
 
-    public static isExpressionString(value: unknown): value is string {
+    public static isExpressionString(value: unknown): boolean {
         return typeof value === "string" && value.startsWith(this.expressionIdentifier);
     }
 

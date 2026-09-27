@@ -2,11 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
 import { Point2D } from './geometry';
-import { ReferencePoint2D } from './shapes';
-import { ToolPointAbsolute } from './tools';
+import { Arc2D, ReferencePoint2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
+    it('registers every available point and arc tool', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+
+        engine.loadTools();
+
+        expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
+            'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA'
+        ]);
+        expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
+    });
+
     it('preserves event listeners when design services are reset', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         const tool = new ToolPointAbsolute('TPA');
@@ -46,6 +58,30 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.selectedDesignElement).toBe(element);
         expect(classes.has('design-element-selected')).toBe(true);
         expect(emittedPayload).toEqual({ e: event, designElement: element });
+    });
+
+    it('selects and emits clicks for drawn elements with non-reference-point shapes', () => {
+        const element = new DrawnDesignElement({ id: 'arc-1' });
+        element.outputShape = new Arc2D(new Point2D(0, 0), 10, 0, 90);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        const classes = new Set<string>();
+        const renderedGroup = {
+            addClass: (className: string) => classes.add(className),
+            removeClass: (className: string) => classes.delete(className)
+        };
+        (engine as any).renderedElementGroups = new Map([[element.id, renderedGroup]]);
+        let selected: DrawnDesignElement | undefined;
+        engine.designServices.emitter.on('User:ElementClicked', payload => { selected = payload.designElement; });
+        const event = {
+            target: { closest: () => ({ getAttribute: () => element.id }) }
+        } as unknown as MouseEvent;
+
+        engine.designElementClick(event);
+
+        expect(engine.selectedDesignElement).toBe(element);
+        expect(classes.has('design-element-selected')).toBe(true);
+        expect(selected).toBe(element);
     });
 
     it('only completes reference-point selection when an existing reference point is clicked', () => {

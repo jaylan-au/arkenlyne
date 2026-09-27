@@ -1,11 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, ToolInputParameterType } from './model';
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
-import { ReferencePoint2D } from './shapes';
+import { Arc2D, ReferencePoint2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles } from './tools';
 
 describe('DrawnDesignElement input updates', () => {
+    it('creates an arc from the selected center design element reference point', () => {
+        const designServices = new DesignServicesContainer();
+        const center = new DrawnDesignElement({ id: 'center', designServices });
+        center.setReferencePoint(new Point2D(12, 18));
+        center.outputShape = new ReferencePoint2D(center.referencePoint, center.id);
+        designServices.designElements.push(center);
+
+        const element = new DrawnDesignElement({
+            id: 'arc',
+            designServices,
+            drawingTool: new ToolArcFromCenterRadiusAngles('TACRA', { designServices }),
+            inputParameters: [
+                { id: 'Center', value: center },
+                { id: 'Radius', value: 10 },
+                { id: 'StartAngle', value: 0 },
+                { id: 'EndAngle', value: 90 }
+            ]
+        });
+        designServices.designElements.push(element);
+        element.executeOrderedUpdate();
+
+        expect(element.outputShape).toBeInstanceOf(Arc2D);
+        expect((element.outputShape as Arc2D).center).toEqual(center.referencePoint);
+    });
+
     it('defers tool execution until required reference-point inputs are supplied', () => {
         const tool = new ToolPointAtAngleAndDistance('TPAAD');
         const element = tool.createNewDesignElement(new DesignBoard({ idPrefix: 'A' }));
@@ -181,6 +207,12 @@ describe('DesignFile JSON persistence', () => {
     it('round-trips ordered elements, expressions, boards, and flattened element references', () => {
         const designServices = new DesignServicesContainer();
         const pointTool = new ToolPointAbsolute('TPA', { designServices });
+        pointTool.addDrawingToolParameter(new DrawingToolParameter({
+            id: 'visible',
+            name: 'Visible',
+            inputType: ToolInputParameterType.BOOLEAN,
+            defaultValue: false
+        }));
         const offsetTool = new ToolPointAtAngleAndDistance('TPAAD', { designServices });
         designServices.toolLibrary.push(pointTool, offsetTool);
         const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
@@ -200,6 +232,7 @@ describe('DesignFile JSON persistence', () => {
         origin.name = 'Origin';
         origin.setInputParameterValue('X', new ValueExpression('$width / 4', { designServices }), false);
         origin.setInputParameterValue('Y', 12, false);
+        origin.setInputParameterValue('visible', true, false);
         origin.executeOrderedUpdate();
 
         const offset = file.addNewDrawnDesignElement(offsetTool, board) as DrawnDesignElement;
@@ -220,6 +253,11 @@ describe('DesignFile JSON persistence', () => {
             type: 'design-element-reference',
             id: origin.id
         });
+        expect(saved.designElements[1].inputParameters.find((input: any) => input.id === 'visible')).toMatchObject({
+            id: 'visible',
+            inputType: ToolInputParameterType.BOOLEAN,
+            value: true
+        });
         expect(json).not.toContain('designServices');
 
         const restoredServices = new DesignServicesContainer({ toolLibrary: [pointTool, offsetTool] });
@@ -233,6 +271,9 @@ describe('DesignFile JSON persistence', () => {
 
         expect(restoredFile.designBoards[0]).toMatchObject({ boardName: 'Main', idPrefix: 'A' });
         expect(restoredOrigin.inputParameters[0].value).toBeInstanceOf(ValueExpression);
+        const visibleInput = restoredOrigin.inputParameters.find(input => input.id === 'visible');
+        expect(visibleInput?.inputType).toBe(ToolInputParameterType.BOOLEAN);
+        expect(visibleInput?.value).toBe(true);
         expect(restoredExpression.orderInDesign).toBe(1);
         expect(restoredOffset.inputParameters.find(input => input.id === 'From')?.value).toBe(restoredOrigin);
         expect(restoredOrigin.referencePoint.x).toBe(24);

@@ -736,6 +736,21 @@ body.parameters-page-active #app {
     }
 }
 
+.boolean-parameter-control {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    gap: 8px;
+
+    input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        accent-color: #6ed0bb;
+        cursor: pointer;
+    }
+}
+
 .param-hint {
     font-size: 9px;
     color: #666;

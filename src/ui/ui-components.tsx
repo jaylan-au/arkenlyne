@@ -5,6 +5,12 @@ import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
 import pointAngleDistanceIcon from '../assets/icon-point-angle-distance.svg';
 import pointDistanceAlongLineIcon from '../assets/icon-point-distance-along-line.svg';
+import pointFractionOfLineIcon from '../assets/icon-point-fraction-of-line.svg';
+import pointBisectorIcon from '../assets/icon-point-bisector.svg';
+import pointAngleDistanceFromLineIcon from '../assets/icon-point-angle-distance-line.svg';
+import pointIntersectionXYIcon from '../assets/icon-point-intersection-xy.svg';
+import pointIntersectionOfLinesIcon from '../assets/icon-point-intersection-lines.svg';
+import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
 
 export type ToastType = 'info' | 'success' | 'error';
 
@@ -28,6 +34,12 @@ const toolIcons: Record<string, string> = {
     'icon-point-absolute': pointAbsoluteIcon,
     'icon-point-angle-distance': pointAngleDistanceIcon,
     'icon-point-distance-along-line': pointDistanceAlongLineIcon,
+    'icon-point-fraction-of-line': pointFractionOfLineIcon,
+    'icon-point-bisector': pointBisectorIcon,
+    'icon-point-angle-distance-line': pointAngleDistanceFromLineIcon,
+    'icon-point-intersection': pointIntersectionXYIcon,
+    'icon-point-intersection-lines': pointIntersectionOfLinesIcon,
+    'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
 };
 
 /**
@@ -230,6 +242,8 @@ export class PropertyInspector extends Component<{
                 return 'Enter a valid number.';
             case ToolInputParameterType.STRING:
                 return typeof value === 'string' ? undefined : 'Enter text.';
+            case ToolInputParameterType.BOOLEAN:
+                return typeof value === 'boolean' ? undefined : 'Choose true or false.';
             case ToolInputParameterType.SELECT:
                 return param.options?.some(option => option === value) ? undefined : 'Choose a valid option.';
             case ToolInputParameterType.REFERENCEPOINT:
@@ -292,6 +306,19 @@ export class PropertyInspector extends Component<{
                             onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
                             onBlur={this.handleParameterCommit}
                             placeholder={param.description || 'Enter text'}
+                        />
+                        {error && this.renderErrorIcon(error)}
+                    </div>
+                );
+            case ToolInputParameterType.BOOLEAN:
+                return (
+                    <div class="boolean-parameter-control">
+                        <input
+                            type="checkbox"
+                            checked={value === true}
+                            aria-label={param.name}
+                            onChange={event => this.handleParameterInput(param.id, (event.currentTarget as HTMLInputElement).checked)}
+                            onBlur={this.handleParameterCommit}
                         />
                         {error && this.renderErrorIcon(error)}
                     </div>

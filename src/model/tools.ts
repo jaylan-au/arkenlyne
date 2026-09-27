@@ -1,5 +1,5 @@
 import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement } from "./model";
-import { Shape2D,ReferencePoint2D } from "./shapes";
+import { Shape2D,ReferencePoint2D, Arc2D } from "./shapes";
 import { Point2D, GeometryUtils } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
@@ -192,8 +192,301 @@ export class ToolPointDistanceAlongLine extends DrawingTool {
     }
 }
 
-export const AvailableTools = [
-    ToolPointAbsolute,
-    ToolPointAtAngleAndDistance,
-    ToolPointDistanceAlongLine
-]
+export class ToolPointFractionOfLine extends DrawingTool {
+
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id,init);
+        this.name = "Point Fraction of Line";
+        this.description = "Creates a point at a specified fraction along a line defined by two reference points.";
+        this.icon = "icon-point-fraction-of-line";
+        this.category = "Point";
+
+        //Initialize tool parameters
+        this.initializeParameters();
+    }
+
+    initializeParameters() {
+        this.addReferencePointParameter("PointA","Point A");
+        this.addReferencePointParameter("PointB","Point B");
+
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Fraction",
+            name: "Fraction",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0.5,
+            description: "Fraction along the line from Point A to Point B",
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        let pointA: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointA"], "PointA", designElement.id);
+        let pointB: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointB"], "PointB", designElement.id);
+        let fraction = this.resolveInputParameterValue(inputParameters["Fraction"], "Fraction", designElement.id);
+
+        if (pointA === undefined || pointB === undefined || fraction === undefined) {
+            throw new Error("Required input parameters 'PointA', 'PointB', and 'Fraction' must be specified.");
+        }
+
+        let calculatedPoint = GeometryUtils.pointAtRatioAlongLine(pointA.point, pointB.point, fraction);
+        let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
+
+        designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
+        designElement.outputShape = returnedShape;
+
+        return returnedShape;
+    }
+}   
+
+export class ToolPointBisector extends DrawingTool {
+
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id,init);
+        this.name = "Point Bisector";
+        this.description = "Creates a point at the bisector of the angle formed by three reference points.";
+        this.icon = "icon-point-bisector";
+        this.category = "Point";
+
+        //Initialize tool parameters
+        this.initializeParameters();
+    }
+
+    initializeParameters() {
+        this.addReferencePointParameter("PointA","Point A");
+        this.addReferencePointParameter("PointB","Point B");
+        this.addReferencePointParameter("PointC","Point C");
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        let pointA: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointA"], "PointA", designElement.id);
+        let pointB: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointB"], "PointB", designElement.id);
+        let pointC: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointC"], "PointC", designElement.id);
+
+        if (pointA === undefined || pointB === undefined || pointC === undefined) {
+            throw new Error("Required input parameters 'PointA', 'PointB', and 'PointC' must be specified.");
+        }
+
+        let calculatedAngle = GeometryUtils.angleDBisector(pointA.point, pointB.point, pointC.point);
+        // Calculate the point on the bisector line at a default distance (e.g., 1 unit) from pointB
+        let calculatedPoint = GeometryUtils.pointAtAngleDAndDistance(pointB.point, calculatedAngle, 1); 
+        let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
+
+        designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
+        designElement.outputShape = returnedShape;
+
+        return returnedShape;
+    }
+}
+
+export class ToolPointAtAngleAndDistanceFromLine extends DrawingTool {
+
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id,init);
+        this.name = "Point At Angle And Distance From Line";
+        this.description = "Creates a point at a specified angle and distance from a reference line defined by two points.";
+        this.icon = "icon-point-angle-distance-line";
+        this.category = "Point";
+
+        //Initialize tool parameters
+        this.initializeParameters();
+    }
+
+    initializeParameters() {
+        this.addReferencePointParameter("PointA","Point A");
+        this.addReferencePointParameter("PointB","Point B");
+
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "AngleD",
+            name: "Angle (Degrees)",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 90,
+            description: "Angle in degrees from the reference line defined by Point A and Point B",
+        }));
+
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Distance",
+            name: "Distance",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 1,
+            description: "Distance from the reference line defined by Point A and Point B",
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        let pointA: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointA"], "PointA", designElement.id);
+        let pointB: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointB"], "PointB", designElement.id);
+
+        let angleD = this.resolveInputParameterValue(inputParameters["AngleD"], "AngleD", designElement.id);
+        let distance: number = this.resolveInputParameterValue(inputParameters["Distance"], "Distance", designElement.id);
+
+        if (pointA === undefined || pointB === undefined || angleD === undefined || distance === undefined) {
+            throw new Error("Required input parameters 'PointA', 'PointB', 'AngleD', and 'Distance' must be specified.");
+        }
+
+        let calculatedPoint = GeometryUtils.pointAtAngleDAndDistanceFromLine(pointA.point, pointB.point, angleD, distance);
+        let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
+
+        designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
+        designElement.outputShape = returnedShape;
+
+        return returnedShape;
+    }
+}
+
+
+export class ToolPointIntersectionXY extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id,init);
+        
+
+        this.name = "Point Intersection XY";
+        this.description = "Creates a point at the intersection of the X and Y coordinates of two reference points.";
+        this.icon = "icon-point-intersection";
+        this.category = "Point";
+
+        this.initializeParameters();
+    }
+
+    initializeParameters() {
+        this.addReferencePointParameter("PointX","Point X");
+        this.addReferencePointParameter("PointY","Point Y");
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        let pointX: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointX"], "PointX", designElement.id);
+        let pointY: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointY"], "PointY", designElement.id);
+
+        if (pointX === undefined || pointY === undefined) {
+            throw new Error("Required input parameters 'PointX' and 'PointY' must be specified.");
+        }
+
+        let intersectionPoint = new Point2D(pointX.point.x, pointY.point.y);
+        let returnedShape = new ReferencePoint2D(intersectionPoint, designElement.id);
+
+        designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
+        designElement.outputShape = returnedShape;
+
+        return returnedShape;
+    }
+}
+
+//TODO create at ool that create a point at intersection of two lines
+export class ToolPointIntersectionOfLines extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+
+        this.name = "Point Intersection of Lines";
+        this.description = "Creates a point at the intersection of two lines defined by four reference points.";
+        this.icon = "icon-point-intersection-lines";
+        this.category = "Point";
+
+        this.initializeParameters();
+    }
+
+    initializeParameters() {
+        this.addReferencePointParameter("Line1Point1", "Line 1 Point 1");
+        this.addReferencePointParameter("Line1Point2", "Line 1 Point 2");
+        this.addReferencePointParameter("Line2Point1", "Line 2 Point 1");
+        this.addReferencePointParameter("Line2Point2", "Line 2 Point 2");
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        let line1Point1: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Line1Point1"], "Line1Point1", designElement.id);
+        let line1Point2: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Line1Point2"], "Line1Point2", designElement.id);
+        let line2Point1: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Line2Point1"], "Line2Point1", designElement.id);
+        let line2Point2: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Line2Point2"], "Line2Point2", designElement.id);
+
+        if (!line1Point1 || !line1Point2 || !line2Point1 || !line2Point2) {
+            throw new Error("Required input parameters for the lines must be specified.");
+        }
+
+        let intersectionPoint = GeometryUtils.pointAtIntersectionOfLines(
+            line1Point1.point,
+            line1Point2.point,
+            line2Point1.point,
+            line2Point2.point
+        );
+
+        if (!intersectionPoint) {
+            throw new Error("The lines are parallel and do not intersect.");
+        }
+
+        let returnedShape = new ReferencePoint2D(intersectionPoint, designElement.id);
+
+        designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
+        designElement.outputShape = returnedShape;
+
+        return returnedShape;
+    }
+}
+
+//TODO create a tool that creates an arc using center, radius and start/end angles 
+export class ToolArcFromCenterRadiusAngles extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {    
+        super(id, init);
+        this.name = "Arc from Center, Radius, and Angles";
+        this.description = "Creates an arc using a center point, radius, and start/end angles.";
+        this.icon = "icon-arc-center-radius-angles";
+        this.category = "Arc";
+
+        this.initializeParameters();
+    }
+
+    initializeParameters() {
+        this.addReferencePointParameter("Center", "Center Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Radius",
+            name: "Radius",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 90,
+            description: "Radius of the arc",
+        }));
+
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "StartAngle",
+            name: "Start Angle",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Start angle of the arc in degrees",
+        }));
+
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "EndAngle",
+            name: "End Angle",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 90,
+            description: "End angle of the arc in degrees",
+        }));
+    
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const center: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Center"], "Center", designElement.id);
+        const radius = inputParameters["Radius"];
+        const startAngle = inputParameters["StartAngle"];
+        const endAngle = inputParameters["EndAngle"];
+
+        if (center === undefined || radius === undefined || startAngle === undefined || endAngle === undefined) {
+            throw new Error("Missing required input parameters.");
+        }
+
+        const arc = new Arc2D(center.point, radius, startAngle, endAngle);
+        designElement.setReferencePoint(new Point2D(center.point.x, center.point.y));
+        designElement.outputShape = arc;
+
+        return arc;
+    }
+}
+//TODO create a tool that creates an arc using two points and a specified height
+
+
+// export const AvailableTools = [
+//     ToolPointAbsolute,
+//     ToolPointAtAngleAndDistance,
+//     ToolPointDistanceAlongLine
+// ]

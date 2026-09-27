@@ -1,10 +1,17 @@
-import { Point2D, BoundingBox2D, GeometryUtils } from "./geometry";
+import { Point2D, BoundingBox2D, GeometryUtils, ArcTypeR2D } from "./geometry";
+import { SVG, type G } from "@svgdotjs/svg.js";
+
+export type ShapeOutputStyle = {
+    lineColor?: string;
+    lineWidth?: number;
+    dashStyle?: string;
+};
 
 export abstract class Shape2D {
 
     public abstract getBoundingBox(): BoundingBox2D;
 
-    public abstract getMarkup(): string;
+    public abstract createSvgOutput(style?: ShapeOutputStyle): G;
 }
 
 export class Line2D extends Shape2D {
@@ -25,8 +32,10 @@ export class Line2D extends Shape2D {
         return new BoundingBox2D(new Point2D(minX, minY), new Point2D(maxX, maxY));
     }
 
-    public getMarkup(): string {
-        return `<line x1="${this.start.x}" y1="${this.start.y}" x2="${this.end.x}" y2="${this.end.y}" />`;
+    public createSvgOutput(): G {
+        const output = SVG().group();
+        output.line(this.start.x, this.start.y, this.end.x, this.end.y);
+        return output;
     }
 }
 
@@ -73,10 +82,10 @@ export class ShapeGroup2D extends Shape2D {
         return bbox!;
     }
 
-    public getMarkup(): string {
-        return `<g>
-            ${Array.from(this.shapes.values()).map(shape => shape.getMarkup()).join("\n")}
-            </g>`;
+    public createSvgOutput(): G {
+        const output = SVG().group();
+        for (const shape of this.shapes.values()) output.add(shape.createSvgOutput());
+        return output;
     }
 }
 
@@ -98,40 +107,75 @@ export class Circle2D extends Shape2D {
         return new BoundingBox2D(new Point2D(minX, minY), new Point2D(maxX, maxY));
     }
 
-    public getMarkup(): string {
-        return `<circle cx="${this.center.x}" cy="${this.center.y}" r="${this.radius}" />`;
+    public createSvgOutput(): G {
+        const output = SVG().group();
+        output.circle(this.radius * 2).center(this.center.x, this.center.y);
+        return output;
     }
 }
 
 export class Arc2D extends Shape2D {
     center: Point2D;
     radius: number;
-    startAngle: number;
-    endAngle: number;
+    startAngleD: number;
+    endAngleD: number;
 
-    constructor(center: Point2D, radius: number, startAngle: number, endAngle: number) {
+    constructor(center: Point2D, radius: number, startAngleD: number, endAngleD: number) {
         super();
         this.center = center;
-        this.radius = radius;
-        this.startAngle = startAngle;
-        this.endAngle = endAngle;
+        this.radius = Math.abs(radius);
+        this.startAngleD = startAngleD;
+        this.endAngleD = endAngleD;
+    }
+
+    public static fromArcTypeR2D(arc: ArcTypeR2D): Arc2D {
+        const center = Point2D.fromPoint2D(arc.center);
+        const radius = arc.radius;
+        const startAngleD = arc.startAngleR * (180 / Math.PI);
+        const endAngleD = arc.endAngleR * (180 / Math.PI);
+        return new Arc2D(center, radius, startAngleD, endAngleD);
     }
 
     public getBoundingBox(): BoundingBox2D {
         // TODO Calculate the actual bounding box for the arc, considering the start and end angles.
         // For now, return the bounding box of the full circle as a placeholder
-        return GeometryUtils.calculateArcBoundingBox(this.center, this.radius, this.startAngle, this.endAngle);
+        return GeometryUtils.calculateArcBoundingBox(
+            this.center,
+            this.radius,
+            this.startAngleD * (Math.PI / 180),
+            this.endAngleD * (Math.PI / 180)
+        );
     }
 
-    public getMarkup(): string {
-        // TODO Validate this is actually correct for all types of arcs
-        // TODO Add tests for this
-        const startX = this.center.x + this.radius * Math.cos(this.startAngle);
-        const startY = this.center.y + this.radius * Math.sin(this.startAngle);
-        const endX = this.center.x + this.radius * Math.cos(this.endAngle);
-        const endY = this.center.y + this.radius * Math.sin(this.endAngle);
-        const largeArcFlag = this.endAngle - this.startAngle <= Math.PI ? "0" : "1";
-        return `<path d="M ${startX} ${startY} A ${this.radius} ${this.radius} 0 ${largeArcFlag} 1 ${endX} ${endY}" />`;
+    public getSVGPathData(): string {
+        const startAngleR = this.startAngleD * (Math.PI / 180);
+        const endAngleR = this.endAngleD * (Math.PI / 180);
+        const startX = this.center.x + this.radius * Math.cos(startAngleR);
+        const startY = this.center.y + this.radius * Math.sin(startAngleR);
+        const endX = this.center.x + this.radius * Math.cos(endAngleR);
+        const endY = this.center.y + this.radius * Math.sin(endAngleR);
+        const rawSweepD = this.endAngleD - this.startAngleD;
+        const sweepD = ((rawSweepD % 360) + 360) % 360;
+        const isFullCircle = rawSweepD !== 0 && sweepD === 0;
+        const largeArcFlag = sweepD > 180 ? "1" : "0";
+        const sweepFlag = "1";
+
+        if (isFullCircle) {
+            const middleX = this.center.x - this.radius * Math.cos(startAngleR);
+            const middleY = this.center.y - this.radius * Math.sin(startAngleR);
+            return `M ${startX} ${startY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${middleX} ${middleY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${startX} ${startY}`;
+        }
+
+        return `M ${startX} ${startY} A ${this.radius} ${this.radius} 0 ${largeArcFlag} ${sweepFlag} ${endX} ${endY}`;
+    }
+
+    public createSvgOutput(style?: ShapeOutputStyle): G {
+        const output = SVG().group();
+        const path = output.path(this.getSVGPathData())
+            .fill("none")
+            .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
+        if (style?.dashStyle) path.attr("stroke-dasharray", style.dashStyle);
+        return output;
     }
 }
 
@@ -150,8 +194,10 @@ export class Text2D extends Shape2D {
         return new BoundingBox2D(this.position, this.position);
     }
 
-    public getMarkup(): string {
-        return `<text x="${this.position.x}" y="${this.position.y}">${this.text}</text>`;
+    public createSvgOutput(): G {
+        const output = SVG().group();
+        output.text(this.text).move(this.position.x, this.position.y);
+        return output;
     }
 }
 
@@ -179,12 +225,12 @@ export class ReferencePoint2D extends Shape2D {
         );
     }
 
-    public getMarkup(): string {
+    public createSvgOutput(): G {
         let outputGroup = new ShapeGroup2D();
 
         outputGroup.addShape("pointMarker", new Circle2D(this.point, this.pointRadius));
         outputGroup.addShape("textLabel", new Text2D(new Point2D(this.point.x + this.pointRadius + 2, this.point.y - this.pointRadius - 2), this.label ?? ""));
 
-        return outputGroup.getMarkup();
+        return outputGroup.createSvgOutput();
     }
 }   

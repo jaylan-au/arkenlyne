@@ -12,7 +12,6 @@ export class DesignLayer {
         Object.assign(this, init);
     }
 }
-
 export class LineStyleDescriptor {
     //Some sensible defaults for line style
     lineWidth: number = 1;
@@ -151,13 +150,16 @@ export class IdPrefixGenerator {
     REFERENCEPOINT: "REFERENCEPOINT",
     NUMBER: "NUMBER",
     STRING: "STRING",
-    SELECT: "SELECT"
+    SELECT: "SELECT",
+    BOOLEAN: "BOOLEAN"
  } as const
+
+export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeof ToolInputParameterType];
 
 export class DrawingToolParameter {
     id!: string;
     name!: string;
-    inputType!: string;
+    inputType!: DesignInputParameterType;
     required: boolean = false;
     defaultValue?: any;
     description?: string;
@@ -524,6 +526,7 @@ export abstract class DrawingTool {
         // TODO Check if this works with the referencepoint parameter having no default value
         return this.toolParameters.filter(param => param.required || param.defaultValue !== undefined).map(param => ({
             id: param.id,
+            inputType: param.inputType,
             value: param.defaultValue
         }));
     }
@@ -572,7 +575,14 @@ export abstract class DesignElement {
     public abstract toJSONForSave(orderInDesign: number): DesignElementJSON;
 }
 
-export type DesignInputParameter = Record<string, any>;
+export type DesignInputParameterValue = string | number | boolean | ValueExpression | DesignElement | ReferencePoint2D | null | undefined;
+
+export type DesignInputParameter = {
+    id: string;
+    value: DesignInputParameterValue;
+    inputType?: DesignInputParameterType;
+    [key: string]: any;
+};
 
 export type DesignElementJSON = {
     type: 'drawn-design-element' | 'design-parameter-element';
@@ -690,7 +700,8 @@ export class DrawnDesignElement extends DesignElement {
         if (parameter) {
             parameter.value = value;
         } else {
-            this.inputParameters.push({ id: parameterId, value });
+            const toolParameter = this.drawingTool?.getToolParameters().find(item => item.id === parameterId);
+            this.inputParameters.push({ id: parameterId, inputType: toolParameter?.inputType, value });
         }
         if (executeUpdate) {
             this.executeOrderedUpdate();
@@ -931,7 +942,6 @@ export class DesignFile {
 
     private initializeDesignContent(): void {
         // Add atleast 1 board
-        console.log('INI',this);
         if (this.designBoards.length < 1) {
             this.newDesignBoard("Board 1");
         }

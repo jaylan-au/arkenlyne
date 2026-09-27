@@ -1,7 +1,17 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
 import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DrawnDesignElement } from "./model";
 import { DrawingTool } from "./model";
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointDistanceAlongLine } from "./tools";
+import {
+    ToolArcFromCenterRadiusAngles,
+    ToolPointAbsolute,
+    ToolPointAtAngleAndDistance,
+    ToolPointAtAngleAndDistanceFromLine,
+    ToolPointBisector,
+    ToolPointDistanceAlongLine,
+    ToolPointFractionOfLine,
+    ToolPointIntersectionOfLines,
+    ToolPointIntersectionXY
+} from "./tools";
 import { ReferencePoint2D } from "./shapes";
 import { Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
@@ -370,9 +380,7 @@ export class PatternEngine {
         const designElement = this.designServices.designElements.find(
             element => element.id === elementId
         );
-        if (!(designElement instanceof DrawnDesignElement) || !(designElement.outputShape instanceof ReferencePoint2D)) {
-            return;
-        }
+        if (!(designElement instanceof DrawnDesignElement) || !designElement.outputShape) return;
 
         if (this.selectedDesignElement) {
             this.renderedElementGroups.get(this.selectedDesignElement.id)?.removeClass("design-element-selected");
@@ -508,7 +516,7 @@ export class PatternEngine {
         if (element.drawingTool instanceof ToolPointAbsolute) {
             elementGroup.add(element.drawingTool.createSvgOutput(element));
         } else if (element.outputShape) {
-            elementGroup.svg(element.outputShape.getMarkup());
+            elementGroup.add(element.outputShape.createSvgOutput(element.localStyle));
         }
     }
 
@@ -536,5 +544,11 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
         this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));
+        this.addToolToLibrary(new ToolPointFractionOfLine('TPFOL'));
+        this.addToolToLibrary(new ToolPointBisector('TPB'));
+        this.addToolToLibrary(new ToolPointAtAngleAndDistanceFromLine('TPAADFL'));
+        this.addToolToLibrary(new ToolPointIntersectionXY('TPIXY'));
+        this.addToolToLibrary(new ToolPointIntersectionOfLines('TPIOL'));
+        this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
     }
 }
