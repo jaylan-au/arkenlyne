@@ -464,16 +464,30 @@ export class PatternEngine {
     }
 
     public loadDesignFileFromJSON(json: string): DesignFile {
-        this.resetDesignServices();
-        const designFile = DesignFile.fromJSONForLoad(json, this.designServices);
-        this.currentDesignFile = designFile;
-        this.currentDesignBoard = designFile.designBoards[0];
-        this.selectedDesignElement = undefined;
-        this.hoveredDesignElementId = undefined;
-        this.primaryGroup.clear();
-        this.renderedElementGroups.clear();
-        for (const element of designFile.designElements) this.renderDesignElement(element);
-        return designFile;
+        const previousServices = this.designServices;
+        const previousDesignFile = this.currentDesignFile;
+        const toolLibrary = [...previousServices.toolLibrary];
+        const nextServices = new DesignServicesContainer({ toolLibrary });
+        nextServices.emitter = previousServices.emitter;
+
+        try {
+            const designFile = DesignFile.fromJSONForLoad(json, nextServices);
+            for (const tool of toolLibrary) tool.designServices = nextServices;
+            this.designServices = nextServices;
+            this.currentDesignFile = designFile;
+            this.currentDesignBoard = designFile.designBoards[0];
+            this.selectedDesignElement = undefined;
+            this.hoveredDesignElementId = undefined;
+            this.primaryGroup.clear();
+            this.renderedElementGroups.clear();
+            for (const element of designFile.designElements) this.renderDesignElement(element);
+            return designFile;
+        } catch (error) {
+            for (const tool of toolLibrary) tool.designServices = previousServices;
+            this.designServices = previousServices;
+            this.currentDesignFile = previousDesignFile;
+            throw error;
+        }
     }
 
     private renderDesignElement(element: DesignElement): void {

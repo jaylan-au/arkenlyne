@@ -3,7 +3,7 @@ import Router, { Link } from 'preact-router';
 
 import './style.scss';
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
-import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, type ToastType } from './ui/ui-components';
+import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType } from './model/model';
 import { ValueExpression } from './model/value-expression';
@@ -100,12 +100,16 @@ class App extends Component<
         isToolPaletteDragging: boolean;
         creationSession?: ToolCreationSession;
         currentPath: string;
+        isFileMenuOpen: boolean;
+        isLoadModalOpen: boolean;
+        isFileDropActive: boolean;
     }
 > {
     private pendingParameterIds = new Set<string>();
     private toastTimeout?: ReturnType<typeof setTimeout>;
     private toolPaletteElement?: HTMLDivElement;
     private toolPaletteDrag?: { pointerId: number; offsetX: number; offsetY: number };
+    private jsonFileInput?: HTMLInputElement;
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
@@ -114,6 +118,9 @@ class App extends Component<
             toolPalettePosition: { x: 16, y: 16 },
             isToolPaletteDragging: false,
             currentPath: window.location.pathname,
+            isFileMenuOpen: false,
+            isLoadModalOpen: false,
+            isFileDropActive: false,
         };
         this.setupEventListeners();
     }
@@ -323,6 +330,50 @@ class App extends Component<
         this.toastTimeout = setTimeout(() => this.setState({ toast: undefined }), 3500);
     };
 
+    handleFileDownload = () => {
+        try {
+            const json = this.props.patternEngine.saveDesignFileToJSON();
+            const filename = (this.props.patternEngine.currentDesignFile?.designName || 'pattern-design')
+                .replace(/[^a-z0-9_-]+/gi, '-') + '.json';
+            const downloadUrl = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = downloadUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(downloadUrl);
+            this.setState({ isFileMenuOpen: false });
+        } catch (error) {
+            this.showToast(error instanceof Error ? error.message : 'Could not save the design file.', 'error');
+        }
+    };
+
+    handleJSONFileLoad = async (file?: File) => {
+        if (!file) return;
+        try {
+            const json = await file.text();
+            this.props.patternEngine.loadDesignFileFromJSON(json);
+            this.pendingParameterIds.clear();
+            this.setState({
+                selectedElement: undefined,
+                isLoadModalOpen: false,
+                isFileMenuOpen: false,
+                isFileDropActive: false
+            });
+            this.showToast(`Loaded ${file.name}`, 'success');
+        } catch (error) {
+            this.setState({ isFileDropActive: false });
+            this.showToast(error instanceof Error ? error.message : 'Could not load the design file.', 'error');
+        }
+    };
+
+    handleFileDrop = (event: DragEvent) => {
+        event.preventDefault();
+        this.setState({ isFileDropActive: false });
+        void this.handleJSONFileLoad(event.dataTransfer?.files[0]);
+    };
+
     componentWillUnmount() {
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
         window.removeEventListener('keydown', this.handleWindowKeyDown);
@@ -348,13 +399,58 @@ class App extends Component<
 
     render() {
         const { patternEngine } = this.props;
-        const { selectedElement, toast, toolPalettePosition, isToolPaletteDragging, creationSession, currentPath } = this.state;
+        const {
+            selectedElement,
+            toast,
+            toolPalettePosition,
+            isToolPaletteDragging,
+            creationSession,
+            currentPath,
+            isFileMenuOpen,
+            isLoadModalOpen,
+            isFileDropActive
+        } = this.state;
 
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
                     <Link href="/design" class={currentPath === '/parameters' ? '' : 'active'}>Design</Link>
                     <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
+                    <div
+                        class="file-menu"
+                        onBlur={event => {
+                            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                                this.setState({ isFileMenuOpen: false });
+                            }
+                        }}
+                    >
+                        <button
+                            type="button"
+                            class="file-menu-trigger"
+                            aria-label="File menu"
+                            aria-haspopup="menu"
+                            aria-expanded={isFileMenuOpen}
+                            onClick={() => this.setState({ isFileMenuOpen: !isFileMenuOpen })}
+                        >
+                            <span />
+                            <span />
+                            <span />
+                        </button>
+                        {isFileMenuOpen && (
+                            <div class="file-menu-popup" role="menu">
+                                <button type="button" role="menuitem" onClick={this.handleFileDownload}>
+                                    Download JSON
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => this.setState({ isFileMenuOpen: false, isLoadModalOpen: true })}
+                                >
+                                    Load JSON file
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </nav>
                 <div class="app-route-content">
                     <Router onChange={this.handleRouteChange}>
@@ -396,6 +492,42 @@ class App extends Component<
                     </Router>
                 </div>
                 <ToastNotification message={toast?.message} type={toast?.type} />
+                <ModalDialog
+                    isOpen={isLoadModalOpen}
+                    title="Load design from JSON"
+                    onClose={() => this.setState({ isLoadModalOpen: false, isFileDropActive: false })}
+                    size="medium"
+                >
+                    <div
+                        class={`json-file-dropzone${isFileDropActive ? ' is-active' : ''}`}
+                        onDragOver={event => {
+                            event.preventDefault();
+                            this.setState({ isFileDropActive: true });
+                        }}
+                        onDragLeave={event => {
+                            if (event.currentTarget === event.target) this.setState({ isFileDropActive: false });
+                        }}
+                        onDrop={this.handleFileDrop}
+                    >
+                        <p>Drop a design JSON file here</p>
+                        <span>or</span>
+                        <button type="button" class="json-file-picker" onClick={() => this.jsonFileInput?.click()}>
+                            Choose JSON file
+                        </button>
+                        <input
+                            ref={element => { this.jsonFileInput = element ?? undefined; }}
+                            class="json-file-input"
+                            type="file"
+                            accept=".json,application/json"
+                            aria-label="Choose a JSON design file"
+                            onChange={event => {
+                                const input = event.currentTarget as HTMLInputElement;
+                                void this.handleJSONFileLoad(input.files?.[0]);
+                                input.value = '';
+                            }}
+                        />
+                    </div>
+                </ModalDialog>
             </div>
         );
     }

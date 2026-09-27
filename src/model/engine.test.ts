@@ -322,6 +322,21 @@ describe('PatternEngine JSON persistence', () => {
         expect(engine.getToolLibrary()).toContain(tool);
         expect(tool.designServices).toBe(engine.designServices);
     });
+
+    it('retains the active design and services when loading malformed JSON fails', () => {
+        const designServices = new DesignServicesContainer();
+        const tool = new ToolPointAbsolute('TPA', { designServices });
+        designServices.toolLibrary.push(tool);
+        const designFile = new DesignFile({ designServices, designBoards: [new DesignBoard({ idPrefix: 'A' })] });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+
+        expect(() => engine.loadDesignFileFromJSON('{')).toThrow();
+        expect(engine.designServices).toBe(designServices);
+        expect(engine.currentDesignFile).toBe(designFile);
+        expect(tool.designServices).toBe(designServices);
+    });
 });
 
 describe('PatternEngine value expression context', () => {
