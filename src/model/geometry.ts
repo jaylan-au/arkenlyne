@@ -20,6 +20,93 @@ export class Point2D {
     }
 }
 
+export class Transform2D {
+    constructor(
+        public readonly a: number,
+        public readonly b: number,
+        public readonly c: number,
+        public readonly d: number,
+        public readonly e: number,
+        public readonly f: number
+    ) {}
+
+    public static translation(deltaX: number, deltaY: number): Transform2D {
+        return new Transform2D(1, 0, 0, 1, deltaX, deltaY);
+    }
+
+    public static rotationAround(center: Point2D, angleD: number): Transform2D {
+        const angleR = angleD * Math.PI / 180;
+        const cosine = Math.cos(angleR);
+        const sine = Math.sin(angleR);
+        return new Transform2D(
+            cosine,
+            sine,
+            -sine,
+            cosine,
+            center.x - cosine * center.x + sine * center.y,
+            center.y - sine * center.x - cosine * center.y
+        );
+    }
+
+    public static reflectionAcrossLine(start: Point2D, end: Point2D): Transform2D {
+        const length = Math.hypot(end.x - start.x, end.y - start.y);
+        if (length === 0) throw new Error("A reflection line requires two distinct points.");
+        const unitX = (end.x - start.x) / length;
+        const unitY = (end.y - start.y) / length;
+        const a = 2 * unitX * unitX - 1;
+        const b = 2 * unitX * unitY;
+        const c = b;
+        const d = 2 * unitY * unitY - 1;
+        return new Transform2D(
+            a,
+            b,
+            c,
+            d,
+            start.x - a * start.x - c * start.y,
+            start.y - b * start.x - d * start.y
+        );
+    }
+
+    public applyToPoint(point: Point2D): Point2D {
+        return new Point2D(
+            this.a * point.x + this.c * point.y + this.e,
+            this.b * point.x + this.d * point.y + this.f
+        );
+    }
+
+    public applyToVector(vector: Point2D): Point2D {
+        return new Point2D(
+            this.a * vector.x + this.c * vector.y,
+            this.b * vector.x + this.d * vector.y
+        );
+    }
+
+    public then(next: Transform2D): Transform2D {
+        return new Transform2D(
+            next.a * this.a + next.c * this.b,
+            next.b * this.a + next.d * this.b,
+            next.a * this.c + next.c * this.d,
+            next.b * this.c + next.d * this.d,
+            next.a * this.e + next.c * this.f + next.e,
+            next.b * this.e + next.d * this.f + next.f
+        );
+    }
+
+    public get determinant(): number {
+        return this.a * this.d - this.b * this.c;
+    }
+
+    public isRigid(tolerance = 1e-9): boolean {
+        const firstLength = this.a * this.a + this.b * this.b;
+        const secondLength = this.c * this.c + this.d * this.d;
+        const dot = this.a * this.c + this.b * this.d;
+        return Math.abs(firstLength - 1) <= tolerance &&
+            Math.abs(secondLength - 1) <= tolerance &&
+            Math.abs(dot) <= tolerance &&
+            Math.abs(Math.abs(this.determinant) - 1) <= tolerance;
+    }
+}
+
 export class LineType2D {
     start: Point2D;
     end: Point2D;

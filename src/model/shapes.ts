@@ -1,4 +1,4 @@
-import { Point2D, BoundingBox2D, GeometryUtils, ArcTypeR2D } from "./geometry";
+import { Point2D, BoundingBox2D, GeometryUtils, ArcTypeR2D, Transform2D } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
 export type ShapeOutputStyle = {
@@ -19,6 +19,8 @@ export abstract class Shape2D {
     public abstract getBoundingBox(): BoundingBox2D;
 
     public abstract createSvgOutput(style?: ShapeOutputStyle): G;
+
+    public abstract transformed(transform: Transform2D): Shape2D;
 }
 
 export class Line2D extends Shape2D {
@@ -46,6 +48,11 @@ export class Line2D extends Shape2D {
             .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
         if (style?.dashStyle) line.attr("stroke-dasharray", style.dashStyle);
         return output;
+    }
+
+    public transformed(transform: Transform2D): Line2D {
+        assertRigidTransform(transform);
+        return new Line2D(transform.applyToPoint(this.start), transform.applyToPoint(this.end));
     }
 }
 
@@ -97,6 +104,13 @@ export class ShapeGroup2D extends Shape2D {
         for (const shape of this.shapes.values()) output.add(shape.createSvgOutput(style));
         return output;
     }
+
+    public transformed(transform: Transform2D): ShapeGroup2D {
+        assertRigidTransform(transform);
+        return new ShapeGroup2D(new Map(
+            Array.from(this.shapes, ([key, shape]) => [key, shape.transformed(transform)])
+        ));
+    }
 }
 
 export class Circle2D extends Shape2D {
@@ -125,6 +139,11 @@ export class Circle2D extends Shape2D {
             .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
         return output;
     }
+
+    public transformed(transform: Transform2D): Circle2D {
+        assertRigidTransform(transform);
+        return new Circle2D(transform.applyToPoint(this.center), this.radius);
+    }
 }
 
 export class Arc2D extends Shape2D {
@@ -132,13 +151,25 @@ export class Arc2D extends Shape2D {
     radius: number;
     startAngleD: number;
     endAngleD: number;
+    sweepDirection: 1 | -1;
+    isFullCircle: boolean;
 
-    constructor(center: Point2D, radius: number, startAngleD: number, endAngleD: number) {
+    constructor(
+        center: Point2D,
+        radius: number,
+        startAngleD: number,
+        endAngleD: number,
+        sweepDirection: 1 | -1 = 1,
+        isFullCircle = false
+    ) {
         super();
         this.center = center;
         this.radius = Math.abs(radius);
         this.startAngleD = startAngleD;
         this.endAngleD = endAngleD;
+        this.sweepDirection = sweepDirection;
+        const angleDifference = endAngleD - startAngleD;
+        this.isFullCircle = isFullCircle || (angleDifference !== 0 && angleDifference % 360 === 0);
     }
 
     public static fromArcTypeR2D(arc: ArcTypeR2D): Arc2D {
@@ -167,13 +198,12 @@ export class Arc2D extends Shape2D {
         const startY = this.center.y + this.radius * Math.sin(startAngleR);
         const endX = this.center.x + this.radius * Math.cos(endAngleR);
         const endY = this.center.y + this.radius * Math.sin(endAngleR);
-        const rawSweepD = this.endAngleD - this.startAngleD;
-        const sweepD = ((rawSweepD % 360) + 360) % 360;
-        const isFullCircle = rawSweepD !== 0 && sweepD === 0;
+        const rawSweepD = (this.endAngleD - this.startAngleD) * this.sweepDirection;
+        const sweepD = this.isFullCircle ? 360 : ((rawSweepD % 360) + 360) % 360;
         const largeArcFlag = sweepD > 180 ? "1" : "0";
-        const sweepFlag = "1";
+        const sweepFlag = this.sweepDirection === 1 ? "1" : "0";
 
-        if (isFullCircle) {
+        if (this.isFullCircle) {
             const middleX = this.center.x - this.radius * Math.cos(startAngleR);
             const middleY = this.center.y - this.radius * Math.sin(startAngleR);
             return `M ${startX} ${startY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${middleX} ${middleY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${startX} ${startY}`;
@@ -190,16 +220,44 @@ export class Arc2D extends Shape2D {
         if (style?.dashStyle) path.attr("stroke-dasharray", style.dashStyle);
         return output;
     }
+
+    public transformed(transform: Transform2D): Arc2D {
+        assertRigidTransform(transform);
+        const startAngleR = this.startAngleD * Math.PI / 180;
+        const endAngleR = this.endAngleD * Math.PI / 180;
+        const startPoint = transform.applyToPoint(new Point2D(
+            this.center.x + this.radius * Math.cos(startAngleR),
+            this.center.y + this.radius * Math.sin(startAngleR)
+        ));
+        const endPoint = transform.applyToPoint(new Point2D(
+            this.center.x + this.radius * Math.cos(endAngleR),
+            this.center.y + this.radius * Math.sin(endAngleR)
+        ));
+        const center = transform.applyToPoint(this.center);
+        const sweepDirection = (this.sweepDirection * Math.sign(transform.determinant)) as 1 | -1;
+        return new Arc2D(
+            center,
+            this.radius,
+            Math.atan2(startPoint.y - center.y, startPoint.x - center.x) * 180 / Math.PI,
+            Math.atan2(endPoint.y - center.y, endPoint.x - center.x) * 180 / Math.PI,
+            sweepDirection,
+            this.isFullCircle
+        );
+    }
 }
 
 export class Text2D extends Shape2D {
     position: Point2D;
     text: string;
+    rotationD: number;
+    mirrored: boolean;
 
-    constructor(position: Point2D, text: string) {
+    constructor(position: Point2D, text: string, rotationD = 0, mirrored = false) {
         super();
         this.position = position;
         this.text = text;
+        this.rotationD = rotationD;
+        this.mirrored = mirrored;
     }
 
     public getBoundingBox(): BoundingBox2D {
@@ -209,8 +267,26 @@ export class Text2D extends Shape2D {
 
     public createSvgOutput(style?: ShapeOutputStyle): G {
         const output = SVG().group();
-        output.text(this.text).move(this.position.x, this.position.y).fill(style?.lineColor ?? "#000000");
+        const text = output.text(this.text).move(this.position.x, this.position.y).fill(style?.lineColor ?? "#000000");
+        if (this.rotationD !== 0 || this.mirrored) {
+            const mirrorX = this.mirrored ? -1 : 1;
+            text.attr("transform", `translate(${this.position.x} ${this.position.y}) rotate(${this.rotationD}) scale(${mirrorX} 1) translate(${-this.position.x} ${-this.position.y})`);
+        }
         return output;
+    }
+
+    public transformed(transform: Transform2D): Text2D {
+        assertRigidTransform(transform);
+        const sourceAngleR = this.rotationD * Math.PI / 180 + (this.mirrored ? Math.PI : 0);
+        const baseline = transform.applyToVector(new Point2D(Math.cos(sourceAngleR), Math.sin(sourceAngleR)));
+        const mirrored = this.mirrored !== (transform.determinant < 0);
+        const angleR = Math.atan2(baseline.y, baseline.x) - (mirrored ? Math.PI : 0);
+        return new Text2D(
+            transform.applyToPoint(this.position),
+            this.text,
+            angleR * 180 / Math.PI,
+            mirrored
+        );
     }
 }
 
@@ -267,4 +343,18 @@ export class ReferencePoint2D extends Shape2D {
         for (const shape of this.constructionShapes) output.add(shape.createSvgOutput(style));
         return output;
     }
-}   
+
+    public transformed(transform: Transform2D): ReferencePoint2D {
+        assertRigidTransform(transform);
+        const point = new ReferencePoint2D(transform.applyToPoint(this.point), this.label);
+        point.pointRadius = this.pointRadius;
+        point.constructionShapes = this.constructionShapes.map(shape => shape.transformed(transform));
+        return point;
+    }
+}
+
+function assertRigidTransform(transform: Transform2D): void {
+    if (!transform.isRigid()) {
+        throw new Error("Only translations, rotations, and reflections are supported for shapes.");
+    }
+}

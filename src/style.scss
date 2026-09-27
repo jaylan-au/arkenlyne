@@ -426,11 +426,34 @@ body.design-setup-page-active #app {
     line-height: 1.4;
 }
 
+.tool-creation-value {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+
+    input {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+}
+
 .design-elements-parameter-control {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
+}
+
+.design-element-parameter-value {
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+    color: #d5ddda;
+    font-size: 11px;
+    overflow-wrap: anywhere;
 }
 
 .design-elements-parameter-list {

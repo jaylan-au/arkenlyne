@@ -1,5 +1,5 @@
 import { Component, h, type ComponentChildren } from 'preact';
-import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignStyle, LineStyleDescriptor } from '../model/model';
+import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
@@ -13,6 +13,8 @@ import pointIntersectionOfLinesIcon from '../assets/icon-point-intersection-line
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
 import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
+import translateCopyIcon from '../assets/icon-translate-copy.svg';
+import { ToolTranslatedCopy } from '../model/tools';
 
 export type ToastType = 'info' | 'success' | 'error';
 
@@ -44,6 +46,7 @@ const toolIcons: Record<string, string> = {
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
+    'icon-translate-copy': translateCopyIcon,
 };
 
 /**
@@ -58,6 +61,7 @@ export class ToolPalette extends Component<{
     groupToolsByCategory() {
         const grouped: Record<string, DrawingTool[]> = {};
         for (const tool of this.props.tools) {
+            if (!tool.isPaletteVisible) continue;
             if (!grouped[tool.category]) {
                 grouped[tool.category] = [];
             }
@@ -258,6 +262,10 @@ export class PropertyInspector extends Component<{
                     (value instanceof DrawnDesignElement && value.outputShape instanceof ReferencePoint2D)
                     ? undefined
                     : 'Select a valid reference point.';
+            case ToolInputParameterType.DESIGN_ELEMENT:
+                return (value instanceof DrawnDesignElement && !!value.outputShape) ||
+                    value instanceof TransformOperationElement
+                    ? undefined : 'Select a valid design element.';
             case ToolInputParameterType.DESIGN_ELEMENTS:
                 return Array.isArray(value) && value.length > 0 && value.every(
                     element => element instanceof DrawnDesignElement && !!element.outputShape
@@ -394,6 +402,14 @@ export class PropertyInspector extends Component<{
                         {error && this.renderErrorIcon(error)}
                     </div>
                 );
+            case ToolInputParameterType.DESIGN_ELEMENT:
+                const sourceDesignElement = value instanceof DesignElement ? value : undefined;
+                return (
+                    <div class="design-element-parameter-value">
+                        <span>{sourceDesignElement?.name || sourceDesignElement?.id || 'No source element'}</span>
+                        {error && this.renderErrorIcon(error)}
+                    </div>
+                );
             case ToolInputParameterType.DESIGN_ELEMENTS:
                 const selectedDesignElements = Array.isArray(value)
                     ? value.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement)
@@ -438,9 +454,16 @@ export class PropertyInspector extends Component<{
             );
         }
 
-        const tool = selectedElement.drawingTool;
-        const toolParams = tool?.getToolParameters() || [];
         const designServices = selectedElement.designServices;
+        const transformOperation = selectedElement.drawingTool instanceof ToolTranslatedCopy
+            ? selectedElement.inputParameters.find(input => input.id === 'Operation')?.value as TransformOperationElement | undefined
+            : undefined;
+        const tool = transformOperation
+            ? designServices?.toolLibrary.find(candidate => candidate.id === transformOperation.operationToolId)
+            : selectedElement.drawingTool;
+        const toolParams = (tool?.getToolParameters() || []).filter(
+            parameter => !transformOperation || parameter.id !== 'Sources'
+        );
         const designElements = designServices?.designElements ?? [];
         const resolveGraphElements = (elements: DesignElement[]) => elements.map(element =>
             designElements.find(candidate => candidate.id === element.id) ?? element
@@ -474,6 +497,18 @@ export class PropertyInspector extends Component<{
                                 <span class="description">{tool.description}</span>
                             </div>
                         )}
+                        {transformOperation && (
+                            <>
+                                <div class="info-row">
+                                    <label>Operation ID</label>
+                                    <span>{transformOperation.id}</span>
+                                </div>
+                                <div class="info-row">
+                                    <label>Sources</label>
+                                    <span>{transformOperation.sourceElements.map(source => source.name || source.id).join(', ')}</span>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
 
@@ -482,9 +517,11 @@ export class PropertyInspector extends Component<{
                         <div class="section-header">Parameters</div>
                         <div class="section-content">
                             {toolParams.map(param => {
-                                const paramValue = selectedElement.inputParameters?.find(
-                                    p => (p as any).id === param.id
-                                )?.value;
+                                const paramValue = transformOperation
+                                    ? transformOperation.parameters[param.id]
+                                    : selectedElement.inputParameters?.find(
+                                        p => (p as any).id === param.id
+                                    )?.value;
                                 const error = this.getParameterError(param, paramValue);
 
                                 return (

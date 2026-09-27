@@ -12,7 +12,9 @@ import {
     ToolPointDistanceAlongLine,
     ToolPointFractionOfLine,
     ToolPointIntersectionOfLines,
-    ToolPointIntersectionXY
+    ToolPointIntersectionXY,
+    ToolTranslateCopy,
+    ToolTranslatedCopy
 } from "./tools";
 import { ReferencePoint2D } from "./shapes";
 import { Point2D } from "./geometry";
@@ -54,7 +56,7 @@ export type DesignAreaSelectionOptions = {
 export class PatternEngine {
     designServices!: DesignServicesContainer
     displayElementId: string;
-    displayElement: HTMLElement; 
+    displayElement: HTMLElement;
     canvas!: Svg;
     primaryGroup!: G;
     currentDesignFile: DesignFile | undefined;
@@ -278,7 +280,8 @@ export class PatternEngine {
         const elementId = elementGroup?.getAttribute("data-design-element-id");
         const designElement = this.designServices.designElements.find(element => element.id === elementId);
         if (designElement && this.isDesignElementSelectable(designElement)) {
-            const referencePoint = (designElement as DrawnDesignElement).outputShape as ReferencePoint2D;
+            const referencePoint = (designElement as DrawnDesignElement).getReferencePointShape();
+            if (!referencePoint) return true;
             this.cancelDesignAreaSelection();
             selection.onSelect?.(referencePoint);
             this.suppressNextClick = true;
@@ -615,7 +618,7 @@ export class PatternEngine {
             element instanceof DrawnDesignElement &&
             (selection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS
                 ? !!element.outputShape
-                : element.outputShape instanceof ReferencePoint2D) &&
+                : element.hasReferencePoint()) &&
             (!selection.scope || selection.scope.includes(element));
     }
 
@@ -651,7 +654,7 @@ export class PatternEngine {
         const elementId = elementGroup?.getAttribute("data-design-element-id");
         const designElement = this.designServices.designElements.find(element => element.id === elementId);
         const referencePoint = designElement && this.isDesignElementSelectable(designElement)
-            ? (designElement as DrawnDesignElement).outputShape as ReferencePoint2D
+            ? (designElement as DrawnDesignElement).getReferencePointShape()
             : undefined;
 
         if (referencePoint) {
@@ -851,8 +854,61 @@ export class PatternEngine {
         return this.currentDesignFile.addNewDrawnDesignElement(withDrawingTool, onBoard!);
     }
 
+    public createTranslatedCopies(
+        sources: DrawnDesignElement[],
+        deltaX: number,
+        deltaY: number,
+        transformId = "TTRANSLATE"
+    ): DrawnDesignElement[] {
+        if (!this.currentDesignFile || !this.currentDesignBoard) {
+            throw new Error("No current design board set.");
+        }
+        if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
+            throw new Error("Translation values must be finite numbers.");
+        }
+
+        const eligibleSources = this.designServices.designElements.filter(element =>
+            element instanceof DrawnDesignElement &&
+            element.outputShape &&
+            element.hasReferencePoint() &&
+            (!element.designBoard || element.designBoard === this.currentDesignBoard)
+        );
+        const uniqueSources = [...new Map(sources.map(source => [source.id, source])).values()];
+        if (!uniqueSources.length || uniqueSources.some(source => !eligibleSources.includes(source))) {
+            throw new Error("Select design elements in scope that expose a reference point.");
+        }
+
+        let copyTool = this.designServices.toolLibrary.find(
+            tool => tool instanceof ToolTranslatedCopy
+        ) as ToolTranslatedCopy | undefined;
+        if (!copyTool) {
+            copyTool = new ToolTranslatedCopy("TTRANSLATED", { designServices: this.designServices });
+            this.addToolToLibrary(copyTool);
+        }
+
+        const operation = this.currentDesignFile.addTransformOperationElement(
+            transformId,
+            uniqueSources,
+            { DeltaX: deltaX, DeltaY: deltaY },
+            this.currentDesignBoard
+        );
+        const copies: DrawnDesignElement[] = [];
+        for (const source of uniqueSources) {
+            const copy = this.startNewDesignElement(copyTool, this.currentDesignBoard) as DrawnDesignElement;
+            copy.designStyle = source.designStyle;
+            copy.localStyle = new LineStyleDescriptor(source.localStyle);
+            copy.setInputParameterValue("Source", source, false);
+            copy.setInputParameterValue("Operation", operation, false);
+            this.applyDataChange(copy);
+            copies.push(copy);
+        }
+        return copies;
+    }
+
     // TODO Re=write this properly to load tools from the default module or configuration file plugin style
     public loadTools(): void {
+        this.addToolToLibrary(new ToolTranslatedCopy("TTRANSLATED"));
+        this.addToolToLibrary(new ToolTranslateCopy("TTRANSLATE"));
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
         this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));

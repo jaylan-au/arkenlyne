@@ -1,6 +1,6 @@
-import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement } from "./model";
+import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement, LineStyleDescriptor, TransformOperationElement } from "./model";
 import { Shape2D, ReferencePoint2D, Arc2D, Line2D } from "./shapes";
-import { Point2D, GeometryUtils } from "./geometry";
+import { Point2D, GeometryUtils, Transform2D } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
 
@@ -68,6 +68,82 @@ export class ToolPointAbsolute extends DrawingTool {
     }
 
 
+}
+
+export class ToolTranslateCopy extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Translate Copy";
+        this.description = "Creates an associative translated copy of each selected design element.";
+        this.icon = "icon-translate-copy";
+        this.category = "Transform";
+        this.initializeParameters();
+    }
+
+    private initializeParameters(): void {
+        this.addDesignElementsParameter("Sources", "Design elements");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "DeltaX",
+            name: "Delta X",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Horizontal translation"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "DeltaY",
+            name: "Delta Y",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Vertical translation"
+        }));
+    }
+
+    public execute(): Shape2D {
+        throw new Error("Translate Copy creates one associative design element per source.");
+    }
+}
+
+export class ToolTranslatedCopy extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Translated Copy";
+        this.description = "Internal tool for associative translated elements.";
+        this.icon = "icon-translate-copy";
+        this.category = "Internal";
+        this.isPaletteVisible = false;
+        this.styleSourceParameterId = "Source";
+        this.addDesignElementParameter("Source", "Source");
+        this.addDesignElementParameter("Operation", "Operation");
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const source = inputParameters.Source;
+        const operation = inputParameters.Operation;
+        if (!(source instanceof DrawnDesignElement) || !source.outputShape) {
+            throw new Error("A source design element with an output shape is required.");
+        }
+        if (!source.hasReferencePoint()) throw new Error("The source design element has no reference point.");
+        if (!(operation instanceof TransformOperationElement) || !operation.sourceElements.includes(source)) {
+            throw new Error("A matching transform operation is required.");
+        }
+        const deltaX = operation.parameters.DeltaX;
+        const deltaY = operation.parameters.DeltaY;
+        if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
+            throw new Error("Translation values must be finite numbers.");
+        }
+
+        const transform = Transform2D.translation(deltaX, deltaY);
+        const outputShape = source.outputShape.transformed(transform);
+        designElement.name = `${designElement.id} [${operation.id}, ${source.id}]`;
+        if (outputShape instanceof ReferencePoint2D) outputShape.label = designElement.name;
+        designElement.designStyle = source.designStyle;
+        designElement.localStyle = new LineStyleDescriptor(source.localStyle);
+        designElement.setReferencePoint(transform.applyToPoint(source.getReferencePoint()));
+        designElement.outputShape = outputShape;
+        return outputShape;
+    }
 }
 
 /**

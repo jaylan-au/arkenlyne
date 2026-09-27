@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, TransformOperationElement } from './model';
 import { DesignStyle, LineStyleDescriptor } from './model';
-import { Point2D } from './geometry';
+import { Point2D, Transform2D } from './geometry';
 import { Arc2D, ReferencePoint2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
@@ -15,7 +15,7 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
         ]);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
     });
@@ -102,6 +102,49 @@ describe('PatternEngine design element clicks', () => {
         engine.designElementClick({ target } as unknown as MouseEvent);
 
         expect(selected).toBe(referencePoint);
+    });
+
+    it('selects the exposed center anchor of a non-point shape', () => {
+        const element = new DrawnDesignElement({ id: 'arc-1' });
+        element.outputShape = new Arc2D(new Point2D(8, 12), 5, 0, 90);
+        element.setReferencePoint(new Point2D(8, 12));
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; });
+
+        engine.designElementClick({
+            target: { closest: () => ({ getAttribute: () => element.id }) }
+        } as unknown as MouseEvent);
+
+        expect(selected).toBeInstanceOf(ReferencePoint2D);
+        expect((selected as ReferencePoint2D).point).toEqual(new Point2D(8, 12));
+        expect((selected as ReferencePoint2D).label).toBe(element.id);
+    });
+
+    it('resolves a translated point anchor to its copy owner, not its source owner', () => {
+        const source = new DrawnDesignElement({ id: 'source' });
+        source.outputShape = new ReferencePoint2D(new Point2D(1, 2), source.id);
+        source.setReferencePoint(new Point2D(1, 2));
+        const copy = new DrawnDesignElement({ id: 'copy' });
+        copy.outputShape = source.outputShape.transformed(Transform2D.translation(5, -2));
+        copy.setReferencePoint(new Point2D(6, 0));
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [source, copy] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; });
+
+        engine.designElementClick({
+            target: { closest: () => ({ getAttribute: () => copy.id }) }
+        } as unknown as MouseEvent);
+
+        const selectedOwner = engine.designServices.designElements.find(
+            element => element instanceof DrawnDesignElement && element.id === (selected as ReferencePoint2D).label
+        );
+        expect(selectedOwner).toBe(copy);
+        expect(selectedOwner).not.toBe(source);
     });
 
     it('marks every valid reference point selectable when no scope is provided', () => {
@@ -380,6 +423,103 @@ describe('PatternEngine design element clicks', () => {
             'update:dependant',
             'render:dependant'
         ]);
+    });
+
+    it('creates persistent translated copies that update with and protect their sources', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const designFile = new DesignFile({ designServices: engine.designServices, designBoards: [board] });
+        engine.currentDesignFile = designFile;
+        engine.currentDesignBoard = board;
+        (engine as any).renderedElementGroups = new Map();
+        engine.applyDataChange = (updatedElement: any) => {
+            for (const element of engine.designServices.getOrderedUpdateListForElement(updatedElement)) {
+                element.executeOrderedUpdate(false);
+            }
+        };
+
+        const pointTool = engine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute)!;
+        const sourcePoint = designFile.addNewDrawnDesignElement(pointTool, board) as DrawnDesignElement;
+        sourcePoint.name = 'Origin';
+        sourcePoint.setInputParameterValue('X', 2, false);
+        sourcePoint.setInputParameterValue('Y', 3, false);
+        sourcePoint.executeOrderedUpdate();
+        const arcTool = engine.getToolLibrary().find(tool => tool instanceof ToolArcFromCenterRadiusAngles)!;
+        const sourceArc = designFile.addNewDrawnDesignElement(arcTool, board) as DrawnDesignElement;
+        sourceArc.name = 'Arc';
+        sourceArc.setInputParameterValue('Center', sourcePoint, false);
+        sourceArc.setInputParameterValue('Radius', 4, false);
+        sourceArc.setInputParameterValue('StartAngle', 0, false);
+        sourceArc.setInputParameterValue('EndAngle', 90, false);
+        sourceArc.executeOrderedUpdate();
+
+        const copies = engine.createTranslatedCopies([sourcePoint, sourceArc], 5, -2);
+        const operation = designFile.designElements.find(
+            element => element instanceof TransformOperationElement &&
+                element.sourceElements.includes(sourcePoint) && element.sourceElements.includes(sourceArc)
+        ) as TransformOperationElement;
+
+        expect(copies).toHaveLength(2);
+        expect(new Set(copies.map(copy => copy.id)).size).toBe(2);
+        expect(operation).toBeInstanceOf(TransformOperationElement);
+        expect(operation.id).not.toBe(operation.operationToolId);
+        expect(copies[0].name).toBe(`${copies[0].id} [${operation.id}, ${sourcePoint.id}]`);
+        expect(copies[1].name).toBe(`${copies[1].id} [${operation.id}, ${sourceArc.id}]`);
+        expect((copies[0].outputShape as ReferencePoint2D).label).toBe(copies[0].name);
+        expect(copies[0].getReferencePoint()).toEqual(new Point2D(7, 1));
+        expect(copies[1].outputShape).toBeInstanceOf(Arc2D);
+        expect((copies[1].outputShape as Arc2D).center).toEqual(new Point2D(7, 1));
+        expect(sourcePoint.getReferencePoint()).toEqual(new Point2D(2, 3));
+        expect(engine.designServices.designElementGraph.getDependencies(copies[0].id)).toEqual([sourcePoint, operation]);
+        expect(engine.designServices.designElementGraph.getDependencies(operation.id)).toEqual([sourcePoint, sourceArc]);
+        expect(engine.deleteDesignElement(sourcePoint)).toBe(false);
+
+        const [nestedCopy] = engine.createTranslatedCopies([copies[0]], 1, 2);
+        const nestedOperation = designFile.designElements.find(
+            element => element instanceof TransformOperationElement && element.sourceElements[0] === copies[0]
+        ) as TransformOperationElement;
+        expect(nestedCopy.name).toBe(`${nestedCopy.id} [${nestedOperation.id}, ${copies[0].id}]`);
+        expect(nestedCopy.name).not.toContain(sourcePoint.id);
+
+        sourcePoint.setInputParameterValue('X', 8, false);
+        engine.applyDataChange(sourcePoint);
+        expect(copies[0].getReferencePoint()).toEqual(new Point2D(13, 1));
+        expect(nestedCopy.getReferencePoint()).toEqual(new Point2D(14, 3));
+        expect((copies[1].outputShape as Arc2D).center).toEqual(new Point2D(13, 1));
+
+        operation.setParameterValue('DeltaX', 10);
+        engine.applyDataChange(operation);
+        expect(copies[0].getReferencePoint()).toEqual(new Point2D(18, 1));
+        expect((copies[1].outputShape as Arc2D).center).toEqual(new Point2D(18, 1));
+
+        const restoredServices = new DesignServicesContainer({ toolLibrary: [...engine.designServices.toolLibrary] });
+        const restoredFile = DesignFile.fromJSONForLoad(designFile.toJSONForSave(), restoredServices);
+        const restoredPointCopy = restoredFile.designElements.find(
+            element => element instanceof DrawnDesignElement && element.drawingTool instanceof ToolTranslatedCopy &&
+                element.inputParameters.find(input => input.id === 'Source')?.value instanceof DrawnDesignElement &&
+                (element.inputParameters.find(input => input.id === 'Source')?.value as DrawnDesignElement).id === sourcePoint.id
+        ) as DrawnDesignElement;
+            const restoredOperation = restoredPointCopy.inputParameters.find(input => input.id === 'Operation')?.value as TransformOperationElement;
+            expect(restoredOperation).toBeInstanceOf(TransformOperationElement);
+            expect(restoredPointCopy.name).toBe(`${restoredPointCopy.id} [${restoredOperation.id}, ${sourcePoint.id}]`);
+        expect(restoredPointCopy.inputParameters.find(input => input.id === 'Source')?.value)
+            .toBe(restoredFile.designElements.find(element => element.id === sourcePoint.id));
+        expect(restoredPointCopy.getReferencePoint()).toEqual(new Point2D(18, 1));
+        const restoredPoint = restoredFile.designElements.find(element => element.id === sourcePoint.id) as DrawnDesignElement;
+        restoredPoint.setInputParameterValue('X', 12, false);
+        for (const dependant of restoredServices.getOrderedUpdateListForElement(restoredPoint)) {
+            dependant.executeOrderedUpdate(false);
+        }
+        expect(restoredPointCopy.getReferencePoint()).toEqual(new Point2D(22, 1));
+
+        expect(engine.deleteDesignElement(nestedCopy)).toBe(true);
+        expect(engine.deleteDesignElement(nestedOperation)).toBe(true);
+        for (const copy of copies) expect(engine.deleteDesignElement(copy)).toBe(true);
+        expect(engine.deleteDesignElement(operation)).toBe(true);
+        expect(engine.deleteDesignElement(sourceArc)).toBe(true);
+        expect(engine.deleteDesignElement(sourcePoint)).toBe(true);
     });
 });
 

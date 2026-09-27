@@ -6,11 +6,11 @@ import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '.
 import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
 import { DesignSetupPage } from './ui/design-setup-page';
-import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignStyle, LineStyleDescriptor } from './model/model';
+import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignStyle, LineStyleDescriptor, TransformOperationElement } from './model/model';
 import { ValueExpression } from './model/value-expression';
 import { Point2D } from './model/geometry';
 import { ReferencePoint2D } from './model/shapes';
-import { ToolPointAbsolute } from './model/tools';
+import { ToolPointAbsolute, ToolTranslateCopy, ToolTranslatedCopy } from './model/tools';
 
 type ToolCreationSession = {
     tool: DrawingTool;
@@ -19,6 +19,8 @@ type ToolCreationSession = {
     elementParameters: DrawingToolParameter[];
     elementSelections: DrawnDesignElement[][];
     elementSelectionIndex: number;
+    creationValueParameters?: DrawingToolParameter[];
+    creationValues?: Record<string, any>;
 };
 
 type DesignWorkspaceProps = {
@@ -34,6 +36,7 @@ type DesignWorkspaceProps = {
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
     onDesignElementsSelect: (paramId: string, value: any) => void;
+    onCreationParameterChange: (paramId: string, value: any) => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
     onToolPalettePointerDown: (event: PointerEvent) => void;
@@ -95,6 +98,20 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                     )}
                     {nextDesignElementsParameter && (
                         <div class="tool-creation-prompt" role="status">
+                            {creationSession?.creationValueParameters?.map(parameter => (
+                                <label class="tool-creation-value" key={parameter.id}>
+                                    <span>{parameter.name}</span>
+                                    <input
+                                        type="number"
+                                        value={creationSession.creationValues?.[parameter.id] ?? ''}
+                                        step="any"
+                                        onInput={event => props.onCreationParameterChange(
+                                            parameter.id,
+                                            (event.currentTarget as HTMLInputElement).value
+                                        )}
+                                    />
+                                </label>
+                            ))}
                             Select {nextDesignElementsParameter.name} by clicking or dragging over design elements. Press Enter to finish, or Esc to cancel.
                         </div>
                     )}
@@ -124,6 +141,7 @@ class App extends Component<
     }
 > {
     private pendingParameterIds = new Set<string>();
+    private pendingTransformOperation?: TransformOperationElement;
     private toastTimeout?: ReturnType<typeof setTimeout>;
     private toolPaletteElement?: HTMLDivElement;
     private toolPaletteDrag?: { pointerId: number; offsetX: number; offsetY: number };
@@ -176,6 +194,12 @@ class App extends Component<
         const elementParameters = tool.getToolParameters().filter(
             (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
         );
+        const creationValueParameters = tool instanceof ToolTranslateCopy
+            ? tool.getToolParameters().filter(parameter => parameter.inputType === ToolInputParameterType.NUMBER)
+            : undefined;
+        const creationValues = creationValueParameters
+            ? Object.fromEntries(creationValueParameters.map(parameter => [parameter.id, parameter.defaultValue ?? '']))
+            : undefined;
         if (referenceParameters.length === 0 && elementParameters.length === 0) {
             this.createToolElement({
                 tool,
@@ -183,7 +207,9 @@ class App extends Component<
                 referenceSelections: [],
                 elementParameters,
                 elementSelections: [],
-                elementSelectionIndex: 0
+                elementSelectionIndex: 0,
+                creationValueParameters,
+                creationValues
             });
             return;
         }
@@ -195,7 +221,9 @@ class App extends Component<
                 referenceSelections: [],
                 elementParameters,
                 elementSelections: [],
-                elementSelectionIndex: 0
+                elementSelectionIndex: 0,
+                creationValueParameters,
+                creationValues
             }
         }, referenceParameters.length ? this.beginNextReferenceSelection : this.beginNextDesignElementsSelection);
     };
@@ -229,9 +257,15 @@ class App extends Component<
         const session = this.state.creationSession;
         const parameter = session?.elementParameters[session.elementSelectionIndex];
         if (!session || !parameter) return;
+        const scope = session.tool instanceof ToolTranslateCopy
+            ? this.props.patternEngine.designServices.designElements.filter(element =>
+                !element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard
+            )
+            : undefined;
         this.props.patternEngine.beginDesignElementsSelection(
             this.handleDesignElementsSelected,
-            session.elementSelections[session.elementSelectionIndex] ?? []
+            session.elementSelections[session.elementSelectionIndex] ?? [],
+            scope
         );
     };
 
@@ -258,6 +292,19 @@ class App extends Component<
     createToolElement = (session: ToolCreationSession) => {
         const { patternEngine } = this.props;
         try {
+            if (session.tool instanceof ToolTranslateCopy) {
+                const deltaX = Number(session.creationValues?.DeltaX);
+                const deltaY = Number(session.creationValues?.DeltaY);
+                const copies = patternEngine.createTranslatedCopies(
+                    session.elementSelections[0] ?? [],
+                    deltaX,
+                    deltaY,
+                    session.tool.id
+                );
+                this.setState({ selectedElement: copies[0], creationSession: undefined });
+                return;
+            }
+
             const referenceValues = session.referenceSelections.map(selection => {
                 if (selection instanceof ReferencePoint2D) {
                     const owner = patternEngine.designServices.designElements.find(
@@ -303,8 +350,20 @@ class App extends Component<
         }
     };
 
+    handleCreationParameterChange = (paramId: string, value: any) => {
+        const session = this.state.creationSession;
+        if (!session) return;
+        this.setState({
+            creationSession: {
+                ...session,
+                creationValues: { ...session.creationValues, [paramId]: value }
+            }
+        });
+    };
+
     handleWindowKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Enter' && this.props.patternEngine.completeDesignElementsSelection()) {
+        if (event.key === 'Enter' && !(event.target instanceof HTMLInputElement) &&
+            this.props.patternEngine.completeDesignElementsSelection()) {
             event.preventDefault();
             return;
         }
@@ -372,6 +431,19 @@ class App extends Component<
     handleParameterChange = (paramId: string, value: any) => {
         const { selectedElement } = this.state;
         if (selectedElement) {
+            if (selectedElement.drawingTool instanceof ToolTranslatedCopy) {
+                const operation = selectedElement.inputParameters.find(input => input.id === 'Operation')?.value;
+                if (operation instanceof TransformOperationElement && paramId in operation.parameters) {
+                    try {
+                        operation.setParameterValue(paramId, value);
+                        this.pendingTransformOperation = operation;
+                        this.setState({ selectedElement });
+                    } catch (error) {
+                        this.showToast(error instanceof Error ? error.message : 'Could not update the transform.');
+                    }
+                    return;
+                }
+            }
             selectedElement.setInputParameterValue(paramId, value, false);
             this.pendingParameterIds.add(paramId);
             this.setState({ selectedElement });
@@ -380,6 +452,17 @@ class App extends Component<
 
     handleParameterCommit = () => {
         const { selectedElement } = this.state;
+        if (this.pendingTransformOperation) {
+            const operation = this.pendingTransformOperation;
+            this.pendingTransformOperation = undefined;
+            try {
+                this.props.patternEngine.applyDataChange(operation);
+                this.setState({ selectedElement });
+            } catch (error) {
+                this.showToast(error instanceof Error ? error.message : 'Could not update the transform.');
+            }
+            return;
+        }
         if (!selectedElement || this.pendingParameterIds.size === 0) return;
 
         const changedParameterIds = this.pendingParameterIds;
@@ -589,6 +672,7 @@ class App extends Component<
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
+                            onCreationParameterChange={this.handleCreationParameterChange}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
@@ -609,6 +693,7 @@ class App extends Component<
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
+                            onCreationParameterChange={this.handleCreationParameterChange}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}

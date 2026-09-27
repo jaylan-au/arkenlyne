@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, LineStyleDescriptor, ToolInputParameterType } from './model';
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointIntersectionOfLines, ToolPointIntersectionXY } from './tools';
+import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from './model';
+import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D } from './shapes';
@@ -371,6 +371,79 @@ describe('DrawnDesignElement input updates', () => {
         target.updateInputParameters();
 
         expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([point, arc]);
+    });
+
+    it('recomputes a translated copy from its source and tracks its reference anchor', () => {
+        const designServices = new DesignServicesContainer();
+        const sourceTool = new ToolPointAbsolute('TPA', { designServices });
+        const source = new DrawnDesignElement({
+            id: 'source',
+            name: 'Source point',
+            designServices,
+            drawingTool: sourceTool,
+            inputParameters: [{ id: 'X', value: 4 }, { id: 'Y', value: 6 }]
+        });
+        source.executeOrderedUpdate();
+        designServices.designElements.push(source);
+        const operation = new TransformOperationElement({
+            id: 'operation-1',
+            operationToolId: 'TTRANSLATE',
+            sourceElements: [source],
+            parameters: { DeltaX: 10, DeltaY: -2 },
+            designServices
+        });
+        designServices.designElements.push(operation);
+        operation.executeOrderedUpdate(false);
+        const copyTool = new ToolTranslatedCopy('TTRANSLATED', { designServices });
+        const copy = new DrawnDesignElement({
+            id: 'copy',
+            designServices,
+            drawingTool: copyTool,
+            inputParameters: [
+                { id: 'Source', value: source },
+                { id: 'Operation', value: operation }
+            ]
+        });
+        designServices.designElements.push(copy);
+
+        copy.executeOrderedUpdate();
+
+        expect(copy.outputShape).toBeInstanceOf(ReferencePoint2D);
+        expect(copy.getReferencePoint()).toEqual(new Point2D(14, 4));
+        expect(copy.name).toBe('copy [operation-1, source]');
+        expect(designServices.designElementGraph.getDependencies(copy.id)).toEqual([source, operation]);
+        expect(copy.getEffectiveStyle()).toBe(source.getEffectiveStyle());
+
+        source.setInputParameterValue('X', 20, false);
+        for (const dependant of designServices.getOrderedUpdateListForElement(source)) {
+            dependant.executeOrderedUpdate(false);
+        }
+        expect(copy.getReferencePoint()).toEqual(new Point2D(30, 4));
+    });
+
+    it('lets downstream reference-point tools consume a translated arc center', () => {
+        const designServices = new DesignServicesContainer();
+        const arcCopy = new DrawnDesignElement({ id: 'arc-copy', designServices });
+        arcCopy.outputShape = new Arc2D(new Point2D(15, 8), 4, 0, 90);
+        arcCopy.setReferencePoint(new Point2D(15, 8));
+        designServices.designElements.push(arcCopy);
+        const pointTool = new ToolPointAtAngleAndDistance('TPAAD', { designServices });
+        const point = new DrawnDesignElement({
+            id: 'point-from-arc',
+            designServices,
+            drawingTool: pointTool,
+            inputParameters: [
+                { id: 'From', value: arcCopy },
+                { id: 'Angle', value: 0 },
+                { id: 'Distance', value: 5 }
+            ]
+        });
+        designServices.designElements.push(point);
+
+        point.executeOrderedUpdate();
+
+        expect(point.referencePoint).toEqual(new Point2D(20, 8));
+        expect(designServices.designElementGraph.getDependencies(point.id)).toEqual([arcCopy]);
     });
 
     it('replaces stale dependencies when input parameters change', () => {

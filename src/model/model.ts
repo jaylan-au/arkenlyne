@@ -148,6 +148,7 @@ export class IdPrefixGenerator {
 
  export const ToolInputParameterType = {
     REFERENCEPOINT: "REFERENCEPOINT",
+     DESIGN_ELEMENT: "DESIGN_ELEMENT",
     DESIGN_ELEMENTS: "DESIGN_ELEMENTS",
     NUMBER: "NUMBER",
     STRING: "STRING",
@@ -356,7 +357,7 @@ export class ScopeResolver {
     public getReferencePointsInScopeForElementId(elementId: string): DrawnDesignElement[] {
         return this.getRawScopeForElementId(elementId).filter(
             (element): element is DrawnDesignElement =>
-                element instanceof DrawnDesignElement && element.outputShape instanceof ReferencePoint2D
+                element instanceof DrawnDesignElement && element.hasReferencePoint()
         );
     }
 
@@ -436,6 +437,8 @@ export abstract class DrawingTool {
     category!: string;
     toolParameters!: DrawingToolParameter[];
     designServices!: DesignServicesContainer;
+    isPaletteVisible = true;
+    styleSourceParameterId?: string;
 
 
     constructor(id: string, init?: Partial<DrawingTool>) {
@@ -452,7 +455,7 @@ export abstract class DrawingTool {
         }
 
         if (toolParam.inputType === ToolInputParameterType.REFERENCEPOINT && inputParameter instanceof DrawnDesignElement) {
-            return inputParameter.outputShape;
+            return inputParameter.getReferencePointShape();
         }
 
         // Only evaluate expressions for NUMBER type parameters that accept expressions
@@ -494,6 +497,16 @@ export abstract class DrawingTool {
             inputType: ToolInputParameterType.REFERENCEPOINT,
             required: true,
             description: "Reference point for the drawing tool",
+        }));
+    }
+
+    addDesignElementParameter(id: string, name: string): void {
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id,
+            name,
+            inputType: ToolInputParameterType.DESIGN_ELEMENT,
+            required: true,
+            description: "Source design element"
         }));
     }
 
@@ -597,7 +610,7 @@ export type DesignInputParameter = {
 };
 
 export type DesignElementJSON = {
-    type: 'drawn-design-element' | 'design-parameter-element';
+    type: 'drawn-design-element' | 'design-parameter-element' | 'transform-operation-element';
     id: string;
     name: string;
     description: string;
@@ -689,10 +702,33 @@ export class DrawnDesignElement extends DesignElement {
     };
 
     public getReferencePoint(): Point2D {
+        if (this.outputShape instanceof ReferencePoint2D) return this.outputShape.point;
         return this.referencePoint;
+    }
+
+    public getReferencePointShape(): ReferencePoint2D | undefined {
+        const point = this.getReferencePoint();
+        if (!point) return undefined;
+        const sourceShape = this.outputShape instanceof ReferencePoint2D ? this.outputShape : undefined;
+        if (sourceShape?.label === this.id) return sourceShape;
+        const referencePoint = new ReferencePoint2D(Point2D.fromPoint2D(point), this.id);
+        if (sourceShape) {
+            referencePoint.pointRadius = sourceShape.pointRadius;
+            referencePoint.constructionShapes = sourceShape.constructionShapes;
+        }
+        return referencePoint;
+    }
+
+    public hasReferencePoint(): boolean {
+        const point = this.getReferencePoint();
+        return !!point && Number.isFinite(point.x) && Number.isFinite(point.y);
     };
 
     public getEffectiveStyle(): LineStyleDescriptor {
+        const styleSource = this.drawingTool?.styleSourceParameterId
+            ? this.inputParameters.find(input => input.id === this.drawingTool?.styleSourceParameterId)?.value
+            : undefined;
+        if (styleSource instanceof DrawnDesignElement) return styleSource.getEffectiveStyle();
         return this.designStyle?.styleDescriptor ?? this.localStyle;
     }
 
@@ -765,6 +801,7 @@ export class DrawnDesignElement extends DesignElement {
                     if (dependency) dependencies.set(dependency.id, dependency);
                 }
             } else if (
+                toolParameter?.inputType === ToolInputParameterType.DESIGN_ELEMENT ||
                 toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT ||
                 toolParameter?.inputType === ToolInputParameterType.DESIGN_ELEMENTS
             ) {
@@ -829,6 +866,56 @@ export class DrawnDesignElement extends DesignElement {
             inputParameters: this.inputParameters.map(input => Object.fromEntries(
                 Object.entries(input).map(([key, value]) => [key, serializeDesignValue(value, orderInDesign)])
             ))
+        };
+    }
+}
+
+export class TransformOperationElement extends DesignElement {
+    operationToolId!: string;
+    sourceElements: DrawnDesignElement[] = [];
+    sourceElementIds: string[] = [];
+    parameters: Record<string, number> = {};
+
+    constructor(init?: Partial<TransformOperationElement>) {
+        super(init);
+        this.operationToolId = init?.operationToolId ?? "";
+        this.sourceElements = init?.sourceElements ?? [];
+        this.sourceElementIds = init?.sourceElementIds ?? this.sourceElements.map(element => element.id);
+        this.parameters = init?.parameters ?? {};
+    }
+
+    public setSourceElements(elements: DrawnDesignElement[]): void {
+        this.sourceElements = [...elements];
+        this.sourceElementIds = elements.map(element => element.id);
+    }
+
+    public setParameterValue(parameterId: string, value: number | string): void {
+        if (!(parameterId in this.parameters)) throw new Error(`Unknown transform parameter "${parameterId}".`);
+        const numericValue = typeof value === 'number' ? value : Number(value);
+        if (!Number.isFinite(numericValue)) throw new Error(`${parameterId} must be a finite number.`);
+        this.parameters[parameterId] = numericValue;
+    }
+
+    public executeOrderedUpdate(_sendEvents: boolean = false): void {
+        const graph = this.designServices?.designElementGraph;
+        if (!graph) return;
+        graph.clearDependencies(this.id);
+        for (const source of this.sourceElements) {
+            if (this.designServices.designElements.includes(source)) graph.addDependency(this.id, source);
+        }
+    }
+
+    public toJSONForSave(orderInDesign: number): DesignElementJSON {
+        return {
+            type: 'transform-operation-element',
+            id: this.id,
+            name: this.name,
+            description: this.description,
+            orderInDesign,
+            boardId: this.designBoard?.idPrefix,
+            operationToolId: this.operationToolId,
+            sourceElementIds: this.sourceElements.map(element => element.id),
+            parameters: serializeDesignValue(this.parameters, orderInDesign)
         };
     }
 }
@@ -1077,6 +1164,27 @@ export class DesignFile {
         return designElement;
     }
 
+    public addTransformOperationElement(
+        operationToolId: string,
+        sourceElements: DrawnDesignElement[],
+        parameters: Record<string, number>,
+        onBoard: DesignBoard
+    ): TransformOperationElement {
+        const operation = new TransformOperationElement({
+            id: onBoard.getNextElementId(),
+            name: operationToolId,
+            description: "Associative transform operation",
+            designBoard: onBoard,
+            designServices: this.designServices,
+            operationToolId,
+            sourceElements,
+            parameters
+        });
+        this.addDesignElement(operation);
+        operation.executeOrderedUpdate(false);
+        return operation;
+    }
+
     public toJSONDataForSave(): Record<string, any> {
         return {
             formatVersion: 1,
@@ -1134,6 +1242,19 @@ export class DesignFile {
                     valueExpression
                 });
             }
+            if (element.type === 'transform-operation-element') {
+                return new TransformOperationElement({
+                    id: element.id,
+                    name: element.name,
+                    description: element.description,
+                    updateOrderIndex: orderInDesign,
+                    designBoard: element.boardId ? boardsById.get(element.boardId) ?? null : null,
+                    designServices,
+                    operationToolId: element.operationToolId,
+                    sourceElementIds: element.sourceElementIds ?? [],
+                    parameters: element.parameters ?? {}
+                });
+            }
             if (element.type !== 'drawn-design-element') {
                 throw new Error(`Unknown design element type "${element.type}".`);
             }
@@ -1168,7 +1289,17 @@ export class DesignFile {
 
         orderedRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
             const restoredElement = elementsById.get(element.id);
-            if (restoredElement instanceof DrawnDesignElement) {
+            if (restoredElement instanceof TransformOperationElement) {
+                const sourceElements = restoredElement.sourceElementIds.map(sourceId => {
+                    const source = elementsById.get(sourceId);
+                    if (!(source instanceof DrawnDesignElement)) {
+                        throw new Error(`Missing transform source design element "${sourceId}".`);
+                    }
+                    return source;
+                });
+                restoredElement.setSourceElements(sourceElements);
+                restoredElement.parameters = restoreDesignValue(element.parameters ?? {}, elementsById, designServices);
+            } else if (restoredElement instanceof DrawnDesignElement) {
                 restoredElement.inputParameters = (element.inputParameters ?? []).map((input: any) =>
                     Object.fromEntries(Object.entries(input).map(([key, value]) => [
                         key,
