@@ -1,0 +1,276 @@
+import { Component, h } from 'preact';
+import { DesignElement, DesignParameterElement } from '../model/model';
+import { PatternEngine } from '../model/engine';
+import { ModalDialog } from './ui-components';
+
+type ParameterDraft = {
+    id: string;
+    name: string;
+    description: string;
+    expression: string;
+    currentValue?: number;
+    savedName: string;
+    savedDescription: string;
+    savedExpression: string;
+    isNew: boolean;
+    error?: string;
+};
+
+export class DesignParametersPage extends Component<
+    { patternEngine: PatternEngine },
+    { rows: ParameterDraft[]; dependencyDialogId?: string }
+> {
+    constructor(props: { patternEngine: PatternEngine }) {
+        super(props);
+        this.state = { rows: this.getSavedRows() };
+    }
+
+    private getSavedRows(): ParameterDraft[] {
+        return (this.props.patternEngine.currentDesignFile?.getDesignParameters() ?? []).map(parameter => ({
+            id: parameter.id,
+            name: parameter.name,
+            description: parameter.description ?? '',
+            expression: parameter.getExpressionString(),
+            currentValue: parameter.getValue(),
+            savedName: parameter.name,
+            savedDescription: parameter.description ?? '',
+            savedExpression: parameter.getExpressionString(),
+            isNew: false
+        }));
+    }
+
+    private isDirty(row: ParameterDraft): boolean {
+        return row.isNew || row.name !== row.savedName || row.description !== row.savedDescription || row.expression !== row.savedExpression;
+    }
+
+    private addRow = () => {
+        const id = this.props.patternEngine.getNextDesignParameterId();
+        const name = `parameter${id}`;
+        this.setState(state => ({
+            rows: [...state.rows, {
+                id,
+            name,
+                description: '',
+                expression: '',
+                savedName: '',
+                savedDescription: '',
+                savedExpression: '',
+                isNew: true
+            }]
+        }));
+    };
+
+    private updateRow = (id: string, field: 'name' | 'description' | 'expression', value: string) => {
+        this.setState(state => ({
+            rows: state.rows.map(row => row.id === id ? { ...row, [field]: value, error: undefined } : row)
+        }));
+    };
+
+    private syncRows = (savedId?: string) => {
+        const existingRows = this.state.rows;
+        const designParameters = this.props.patternEngine.currentDesignFile?.getDesignParameters() ?? [];
+        const rows = designParameters.map(parameter => {
+            const draft = existingRows.find(row => row.id === parameter.id);
+            if (draft && draft.id !== savedId && this.isDirty(draft)) {
+                return { ...draft, currentValue: parameter.getValue() };
+            }
+            return {
+                id: parameter.id,
+                name: parameter.name,
+                description: parameter.description ?? '',
+                expression: parameter.getExpressionString(),
+                currentValue: parameter.getValue(),
+                savedName: parameter.name,
+                savedDescription: parameter.description ?? '',
+                savedExpression: parameter.getExpressionString(),
+                isNew: false
+            };
+        });
+        const unsavedRows = existingRows.filter(row =>
+            row.isNew && !designParameters.some(parameter => parameter.id === row.id)
+        );
+        this.setState({ rows: [...rows, ...unsavedRows] });
+    };
+
+    private saveRow = (row: ParameterDraft) => {
+        try {
+            this.props.patternEngine.saveDesignParameterElement(row.id, row.name, row.description, row.expression);
+            this.syncRows(row.id);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not save this parameter.';
+            this.setState(state => ({
+                rows: state.rows.map(item => item.id === row.id ? { ...item, error: message } : item)
+            }));
+        }
+    };
+
+    private deleteRow = (row: ParameterDraft) => {
+        if (row.isNew) {
+            this.setState(state => ({ rows: state.rows.filter(item => item.id !== row.id) }));
+            return;
+        }
+
+        const parameter = this.props.patternEngine.currentDesignFile?.getDesignParameters()
+            .find(item => item.id === row.id);
+        if (parameter && this.props.patternEngine.deleteDesignParameterElement(parameter)) {
+            this.syncRows();
+        } else {
+            this.setState(state => ({
+                rows: state.rows.map(item => item.id === row.id
+                    ? { ...item, error: 'This parameter cannot be deleted while other elements depend on it.' }
+                    : item)
+            }));
+        }
+    };
+
+    private hasDependants(id: string): boolean {
+        return this.props.patternEngine.designServices.designElementGraph.getDependants(id).length > 0;
+    }
+
+    private resolveGraphElements(elements: DesignElement[]): DesignElement[] {
+        const designElements = this.props.patternEngine.designServices.designElements;
+        return elements.map(element => designElements.find(candidate => candidate.id === element.id) ?? element);
+    }
+
+    render() {
+        const { rows, dependencyDialogId } = this.state;
+        const { patternEngine } = this.props;
+        const selectedParameter = patternEngine.currentDesignFile?.getDesignParameters()
+            .find(parameter => parameter.id === dependencyDialogId);
+        const graph = patternEngine.designServices.designElementGraph;
+        const dependencies = selectedParameter
+            ? this.resolveGraphElements(graph.getDependencies(selectedParameter.id))
+            : [];
+        const dependants = selectedParameter
+            ? this.resolveGraphElements(graph.getDependants(selectedParameter.id))
+            : [];
+
+        return (
+            <main class="parameters-page">
+                <header class="parameters-page-header">
+                    <div>
+                        <div class="parameters-eyebrow">DESIGN DATA</div>
+                        <h1>Design Parameters</h1>
+                    </div>
+                    <button type="button" class="add-parameter-button" onClick={this.addRow}>
+                        Add parameter
+                    </button>
+                </header>
+                <div class="parameter-table-scroll">
+                    {rows.length ? (
+                        <table class="parameter-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">ID / Name</th>
+                                    <th scope="col">Parameter name</th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col">Value expression</th>
+                                    <th scope="col">Current value</th>
+                                    <th scope="col">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map(row => {
+                                    const hasDependants = !row.isNew && this.hasDependants(row.id);
+                                    const isDirty = this.isDirty(row);
+                                    return (
+                                        <tr key={row.id} class={row.error ? 'parameter-row has-error' : 'parameter-row'}>
+                                            <td>
+                                                <code class="parameter-id">{row.id}</code>
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={row.name}
+                                                    aria-label={`${row.id} parameter name`}
+                                                    aria-invalid={!!row.error}
+                                                    placeholder="waist"
+                                                    onInput={event => this.updateRow(row.id, 'name', (event.currentTarget as HTMLInputElement).value)}
+                                                />
+                                                <span class="parameter-name-note">Use as ${row.name || 'name'} in expressions</span>
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={row.description}
+                                                    aria-label={`${row.id} description`}
+                                                    onInput={event => this.updateRow(row.id, 'description', (event.currentTarget as HTMLInputElement).value)}
+                                                />
+                                            </td>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    class="parameter-expression-input"
+                                                    value={row.expression}
+                                                    aria-label={`${row.id} value expression`}
+                                                    aria-invalid={!!row.error}
+                                                    placeholder="=$waist / 4"
+                                                    onInput={event => this.updateRow(row.id, 'expression', (event.currentTarget as HTMLInputElement).value)}
+                                                />
+                                                {row.error && <div class="parameter-row-error">{row.error}</div>}
+                                            </td>
+                                            <td><output class="parameter-current-value">{row.currentValue ?? '—'}</output></td>
+                                            <td>
+                                                <div class="parameter-row-actions">
+                                                    {isDirty && (
+                                                        <button type="button" class="parameter-save-button" onClick={() => this.saveRow(row)}>
+                                                            Save
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        class="parameter-graph-button"
+                                                        disabled={row.isNew}
+                                                        title={row.isNew ? 'Save this parameter first' : 'View dependencies'}
+                                                        onClick={() => this.setState({ dependencyDialogId: row.id })}
+                                                    >
+                                                        Dependencies
+                                                    </button>
+                                                    {!hasDependants && (
+                                                        <button type="button" class="parameter-delete-button" onClick={() => this.deleteRow(row)}>
+                                                            Delete
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    ) : (
+                        <div class="parameter-list-empty">
+                            <h2>No design parameters</h2>
+                            <p>Add a parameter to use a named value in design expressions.</p>
+                        </div>
+                    )}
+                </div>
+                <ModalDialog
+                    isOpen={!!selectedParameter}
+                    title={`Dependencies for ${selectedParameter?.name || selectedParameter?.id || ''}`}
+                    onClose={() => this.setState({ dependencyDialogId: undefined })}
+                    size="large"
+                >
+                    <div class="dependency-dialog-lists">
+                        <section>
+                            <h3>Depends on</h3>
+                            {dependencies.length ? (
+                                <ul>{dependencies.map(element => (
+                                    <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                ))}</ul>
+                            ) : <p class="dependency-empty">No dependencies</p>}
+                        </section>
+                        <section>
+                            <h3>Depended on by</h3>
+                            {dependants.length ? (
+                                <ul>{dependants.map(element => (
+                                    <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                ))}</ul>
+                            ) : <p class="dependency-empty">No dependent elements</p>}
+                        </section>
+                    </div>
+                </ModalDialog>
+            </main>
+        );
+    }
+}

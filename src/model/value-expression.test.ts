@@ -14,35 +14,51 @@ describe('ValueExpression', () => {
         expect(valueExpression.dependsOnElements()).toEqual([]);
     });
 
-    it('evaluates variables from the provided scope', () => {
-        const valueExpression = new ValueExpression('waist / 4 + seamAllowance * 2');
-        const baseScope = [{ waist: 96, seamAllowance: 1.5 }];
+    it('evaluates dollar-prefixed parameter names from the provided scope', () => {
+        const valueExpression = new ValueExpression('$waist / 4 + $seamAllowance * 2');
+        const baseScope = [{ $waist: 96, $seamAllowance: 1.5 }];
 
         expect(valueExpression.evaluate(baseScope)).toBe(27);
         expect(valueExpression.isExpressionValid()).toBe(true);
+        expect(valueExpression.dependsOnElements()).toEqual(['$waist', '$seamAllowance']);
     });
 
     it('tracks unique variable dependencies after evaluation', () => {
-        const valueExpression = new ValueExpression('waist + seamAllowance + waist');
-        const baseScope = [{ waist: 96, seamAllowance: 1.5 }];
+        const valueExpression = new ValueExpression('$waist + $seamAllowance + $waist');
+        const baseScope = [{ $waist: 96, $seamAllowance: 1.5 }];
 
         expect(valueExpression.evaluate(baseScope)).toBe(193.5);
-        expect(valueExpression.dependsOnElements()).toEqual(['waist', 'seamAllowance']);
+        expect(valueExpression.dependsOnElements()).toEqual(['$waist', '$seamAllowance']);
     });
 
     it('combines multiple scope objects, with later values taking precedence', () => {
-        const valueExpression = new ValueExpression('width + offset');
-        const baseScope = [{ width: 10, offset: 2 }, { width: 14 }];
+        const valueExpression = new ValueExpression('$width + $offset');
+        const baseScope = [{ $width: 10, $offset: 2 }, { $width: 14 }];
 
         expect(valueExpression.evaluate(baseScope)).toBe(16);
     });
 
     it('marks an expression with an unresolved variable as invalid', () => {
-        const valueExpression = new ValueExpression('missingValue + 1');
+        const valueExpression = new ValueExpression('$missingValue + 1');
 
         expect(valueExpression.evaluate([])).toBeUndefined();
         expect(valueExpression.isExpressionValid()).toBe(false);
-        expect(valueExpression.errorMessage).toContain('missingValue');
+        expect(valueExpression.errorMessage).toContain('$missingValue');
+    });
+
+    it('supports changing the parameter identifier and renaming references structurally', () => {
+        const valueExpression = new ValueExpression('$waist / 4 + $waist');
+        expect(valueExpression.renameParameterReference('waist', 'bodyWaist')).toBe(true);
+        expect(valueExpression.getExpressionString()).toBe('=$bodyWaist / 4 + $bodyWaist');
+        expect(valueExpression.evaluate([{ $bodyWaist: 20 }])).toBe(25);
+
+        ValueExpression.setParameterIdentifier('@');
+        try {
+            expect(ValueExpression.getParameterVariableName('waist')).toBe('@waist');
+            expect(ValueExpression.getParameterName('@waist')).toBe('waist');
+        } finally {
+            ValueExpression.setParameterIdentifier('$');
+        }
     });
 
     it('recognizes the configurable identifier and evaluates the expression body', () => {

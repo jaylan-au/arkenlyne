@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
 import { Point2D } from './geometry';
 import { ReferencePoint2D } from './shapes';
 import { ToolPointAbsolute } from './tools';
@@ -239,6 +239,56 @@ describe('PatternEngine design element deletion', () => {
     });
 });
 
+describe('PatternEngine design parameter operations', () => {
+    it('validates, saves, and updates dependent parameters in order', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        const renderedIds: string[] = [];
+        (engine as any).renderDesignElement = (element: DesignParameterElement) => renderedIds.push(element.id);
+
+        const baseId = engine.getNextDesignParameterId();
+        expect(baseId).toBe('1');
+        const base = engine.saveDesignParameterElement(baseId, 'waist', 'Base value', '=20');
+        const dependent = engine.saveDesignParameterElement(
+            engine.getNextDesignParameterId(),
+            'doubleWaist',
+            'Twice base',
+            '$waist * 2'
+        );
+
+        expect(base.name).toBe('waist');
+        expect(dependent.getValue()).toBe(40);
+        expect(designServices.designElementGraph.getDependencies(dependent.id)).toEqual([base]);
+
+        engine.saveDesignParameterElement(base.id, 'bodyWaist', 'Base value', '30');
+
+        expect(dependent.getValue()).toBe(60);
+        expect(dependent.getExpressionString()).toBe('=$bodyWaist * 2');
+        expect(designServices.designElementGraph.getDependencies(dependent.id)).toEqual([base]);
+        expect(renderedIds.slice(-2)).toEqual([base.id, dependent.id]);
+    });
+
+    it('does not add a parameter when its expression is invalid', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+
+        expect(() => engine.saveDesignParameterElement('1', 'badName', '', '$missingValue + 1')).toThrow();
+        expect(designFile.getDesignParameters()).toEqual([]);
+    });
+});
+
 describe('PatternEngine value expression context', () => {
     it('provides a design parameter expression with the values in scope', () => {
         const designServices = new DesignServicesContainer();
@@ -248,7 +298,7 @@ describe('PatternEngine value expression context', () => {
         source.executeOrderedUpdate();
 
         const target = new DesignParameterElement({ id: 'target', designServices });
-        target.setExpressionString('waist / 4');
+        target.setExpressionString('$waist / 4');
         designServices.designElements.push(target);
 
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
@@ -256,7 +306,7 @@ describe('PatternEngine value expression context', () => {
 
         expect(engine.getValueExpressionContextForElementId('target')).toEqual({
             valueExpression: target.valueExpression,
-            scope: [{ waist: 96, source: 96 }]
+            scope: [{ $waist: 96 }]
         });
         expect(engine.getValueExpressionContextForElementId('missing')).toBeUndefined();
     });

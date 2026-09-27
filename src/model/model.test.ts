@@ -33,7 +33,7 @@ describe('DrawnDesignElement input updates', () => {
             drawingTool: tool,
             designServices,
             inputParameters: [
-                { id: 'X', value: new ValueExpression('waist / 4') },
+                { id: 'X', value: new ValueExpression('$waist / 4') },
                 { id: 'Y', value: 0 }
             ]
         });
@@ -56,14 +56,14 @@ describe('DrawnDesignElement input updates', () => {
             id: 'point',
             drawingTool: new ToolPointAbsolute('TPA'),
             designServices,
-            inputParameters: [{ id: 'X', value: '=waist / 4' }, { id: 'Y', value: '12' }]
+            inputParameters: [{ id: 'X', value: '=$waist / 4' }, { id: 'Y', value: '12' }]
         });
         designServices.designElements.push(element);
         element.executeOrderedUpdate();
 
         expect(element.referencePoint.x).toBe(24);
         expect(element.inputParameters[0].value).toBeInstanceOf(ValueExpression);
-        expect(element.inputParameters[0].value.getExpressionString()).toBe('=waist / 4');
+        expect(element.inputParameters[0].value.getExpressionString()).toBe('=$waist / 4');
         expect(element.inputParameters[1].value).toBe(12);
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([parameter]);
     });
@@ -158,18 +158,18 @@ describe('DrawnDesignElement input updates', () => {
             id: 'point',
             drawingTool: tool,
             designServices,
-            inputParameters: [{ id: 'X', value: new ValueExpression('first') }, { id: 'Y', value: 0 }]
+            inputParameters: [{ id: 'X', value: new ValueExpression('$first') }, { id: 'Y', value: 0 }]
         });
         designServices.designElements.push(element);
 
         element.updateInputParameters();
-        element.setInputParameterValue('X', new ValueExpression('second'));
+        element.setInputParameterValue('X', new ValueExpression('$second'));
 
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([secondParameter]);
         expect(designServices.designElementGraph.getDependants(firstParameter.id)).toEqual([]);
 
         element.updateInputParameters([
-            { id: 'X', value: new ValueExpression('first + missingValue') },
+            { id: 'X', value: new ValueExpression('$first + missingValue') },
             { id: 'Y', value: 0 }
         ]);
 

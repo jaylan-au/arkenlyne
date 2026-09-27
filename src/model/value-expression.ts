@@ -4,6 +4,7 @@ import * as math from 'mathjs/number';
 
 export class ValueExpression {
     private static expressionIdentifier = "=";
+    private static parameterIdentifier = "$";
 
     expressionString: string = "";
     evaluatedSuccessfully: boolean = false;
@@ -24,6 +25,27 @@ export class ValueExpression {
 
     public static getExpressionIdentifier(): string {
         return this.expressionIdentifier;
+    }
+
+    public static setParameterIdentifier(identifier: string): void {
+        if (identifier.length !== 1) {
+            throw new Error("The parameter identifier must be a single character.");
+        }
+        this.parameterIdentifier = identifier;
+    }
+
+    public static getParameterIdentifier(): string {
+        return this.parameterIdentifier;
+    }
+
+    public static getParameterVariableName(name: string): string {
+        return `${this.parameterIdentifier}${name}`;
+    }
+
+    public static getParameterName(variableName: string): string | undefined {
+        return variableName.startsWith(this.parameterIdentifier)
+            ? variableName.slice(this.parameterIdentifier.length)
+            : undefined;
     }
 
     public static isExpressionString(value: unknown): value is string {
@@ -56,6 +78,27 @@ export class ValueExpression {
             : expressionString;
         this.needsEvaluation = true;
         this.errorMessage = undefined;
+    }
+
+    public renameParameterReference(previousName: string, nextName: string): boolean {
+        if (!previousName || previousName === nextName) return false;
+
+        const previousVariable = ValueExpression.getParameterVariableName(previousName);
+        const nextVariable = ValueExpression.getParameterVariableName(nextName);
+        let changed = false;
+        try {
+            const renamedExpression = math.parse(this.expressionString).transform((node: any) => {
+                if (node.type !== 'SymbolNode' || node.name !== previousVariable) return node;
+                const replacement = node.clone();
+                replacement.name = nextVariable;
+                changed = true;
+                return replacement;
+            });
+            if (changed) this.setExpressionString(renamedExpression.toString());
+        } catch {
+            return false;
+        }
+        return changed;
     }
 
     public setExpressionStringAndEvaluate(expressionString: string, scope: Record<string, any>[]): number | undefined {

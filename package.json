@@ -15,7 +15,8 @@
     "@svgdotjs/svg.js": "^3.2.8",
     "mathjs": "^15.2.0",
     "mitt": "^3.0.1",
-    "preact": "^10.25.3"
+    "preact": "^10.25.3",
+    "preact-router": "^4.1.2"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.3",

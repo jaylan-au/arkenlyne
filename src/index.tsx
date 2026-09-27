@@ -1,8 +1,10 @@
 import { Component, render } from 'preact';
+import Router, { Link } from 'preact-router';
 
 import './style.scss';
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
 import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, type ToastType } from './ui/ui-components';
+import { DesignParametersPage } from './ui/design-parameters-page';
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType } from './model/model';
 import { ValueExpression } from './model/value-expression';
 import { Point2D } from './model/geometry';
@@ -15,6 +17,80 @@ type ToolCreationSession = {
     referenceSelections: DesignAreaSelection[];
 };
 
+type DesignWorkspaceProps = {
+    path?: string;
+    patternEngine: PatternEngine;
+    selectedElement?: DrawnDesignElement;
+    toolPalettePosition: { x: number; y: number };
+    isToolPaletteDragging: boolean;
+    creationSession?: ToolCreationSession;
+    toolPaletteRef: (element: HTMLDivElement | null) => void;
+    onToolSelect: (tool: DrawingTool) => void;
+    onParameterChange: (paramId: string, value: any) => void;
+    onParameterCommit: () => void;
+    onElementDelete: (element: DrawnDesignElement) => void;
+    onToolPalettePointerDown: (event: PointerEvent) => void;
+    onToolPalettePointerMove: (event: PointerEvent) => void;
+    onToolPalettePointerUp: (event: PointerEvent) => void;
+    onToolPaletteKeyDown: (event: KeyboardEvent) => void;
+};
+
+function DesignWorkspace(props: DesignWorkspaceProps) {
+    const {
+        patternEngine,
+        selectedElement,
+        toolPalettePosition,
+        isToolPaletteDragging,
+        creationSession
+    } = props;
+    const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
+
+    return (
+        <>
+            <div class="sidebar-right">
+                <SidebarSection title="Property Inspector">
+                    <PropertyInspector
+                        selectedElement={selectedElement}
+                        onParameterChange={props.onParameterChange}
+                        onParameterCommit={props.onParameterCommit}
+                        onElementDelete={props.onElementDelete}
+                    />
+                </SidebarSection>
+            </div>
+            <div
+                ref={props.toolPaletteRef}
+                class={`floating-tool-palette${isToolPaletteDragging ? ' is-dragging' : ''}`}
+                style={{ left: `${toolPalettePosition.x}px`, top: `${toolPalettePosition.y}px` }}
+            >
+                <button
+                    type="button"
+                    class="floating-tool-palette-handle"
+                    aria-label="Move tool palette"
+                    onPointerDown={props.onToolPalettePointerDown}
+                    onPointerMove={props.onToolPalettePointerMove}
+                    onPointerUp={props.onToolPalettePointerUp}
+                    onPointerCancel={props.onToolPalettePointerUp}
+                    onKeyDown={props.onToolPaletteKeyDown}
+                >
+                    Tool Palette
+                </button>
+                <div class="floating-tool-palette-content">
+                    {nextReferenceParameter && (
+                        <div class="tool-creation-prompt" role="status">
+                            Select {nextReferenceParameter.name} from a reference point or canvas location. Press Esc to cancel.
+                        </div>
+                    )}
+                    <ToolPalette
+                        tools={patternEngine.getToolLibrary()}
+                        onToolSelect={props.onToolSelect}
+                        buttonSize={32}
+                    />
+                </div>
+            </div>
+        </>
+    );
+}
+
 class App extends Component<
     { patternEngine: PatternEngine },
     {
@@ -23,6 +99,7 @@ class App extends Component<
         toolPalettePosition: { x: number; y: number };
         isToolPaletteDragging: boolean;
         creationSession?: ToolCreationSession;
+        currentPath: string;
     }
 > {
     private pendingParameterIds = new Set<string>();
@@ -36,6 +113,7 @@ class App extends Component<
             selectedElement: undefined,
             toolPalettePosition: { x: 16, y: 16 },
             isToolPaletteDragging: false,
+            currentPath: window.location.pathname,
         };
         this.setupEventListeners();
     }
@@ -252,7 +330,17 @@ class App extends Component<
 
     componentDidMount() {
         window.addEventListener('keydown', this.handleWindowKeyDown);
+        this.setRouteClass(window.location.pathname);
     }
+
+    setRouteClass = (path: string) => {
+        document.body.classList.toggle('parameters-page-active', path === '/parameters');
+    };
+
+    handleRouteChange = ({ url }: { url: string }) => {
+        this.setRouteClass(url);
+        this.setState({ currentPath: url });
+    };
 
     selectElement = (element: DrawnDesignElement) => {
         this.setState({ selectedElement: element });
@@ -260,53 +348,55 @@ class App extends Component<
 
     render() {
         const { patternEngine } = this.props;
-        const { selectedElement, toast, toolPalettePosition, isToolPaletteDragging, creationSession } = this.state;
-        const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
+        const { selectedElement, toast, toolPalettePosition, isToolPaletteDragging, creationSession, currentPath } = this.state;
 
         return (
-            <>
-                <div class="sidebar-right">
-                    <SidebarSection title="Property Inspector">
-                        <PropertyInspector
+            <div class="app-shell">
+                <nav class="app-navigation" aria-label="Main navigation">
+                    <Link href="/design" class={currentPath === '/parameters' ? '' : 'active'}>Design</Link>
+                    <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
+                </nav>
+                <div class="app-route-content">
+                    <Router onChange={this.handleRouteChange}>
+                        <DesignWorkspace
+                            path="/"
+                            patternEngine={patternEngine}
                             selectedElement={selectedElement}
+                            toolPalettePosition={toolPalettePosition}
+                            isToolPaletteDragging={isToolPaletteDragging}
+                            creationSession={creationSession}
+                            toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
+                            onToolSelect={this.handleToolSelect}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onElementDelete={this.handleElementDelete}
+                            onToolPalettePointerDown={this.handleToolPalettePointerDown}
+                            onToolPalettePointerMove={this.handleToolPalettePointerMove}
+                            onToolPalettePointerUp={this.handleToolPalettePointerUp}
+                            onToolPaletteKeyDown={this.handleToolPaletteKeyDown}
                         />
-                    </SidebarSection>
-                    <ToastNotification message={toast?.message} type={toast?.type} />
-                </div>
-                <div
-                    ref={element => { this.toolPaletteElement = element ?? undefined; }}
-                    class={`floating-tool-palette${isToolPaletteDragging ? ' is-dragging' : ''}`}
-                    style={{ left: `${toolPalettePosition.x}px`, top: `${toolPalettePosition.y}px` }}
-                >
-                    <button
-                        type="button"
-                        class="floating-tool-palette-handle"
-                        aria-label="Move tool palette"
-                        onPointerDown={this.handleToolPalettePointerDown}
-                        onPointerMove={this.handleToolPalettePointerMove}
-                        onPointerUp={this.handleToolPalettePointerUp}
-                        onPointerCancel={this.handleToolPalettePointerUp}
-                        onKeyDown={this.handleToolPaletteKeyDown}
-                    >
-                        Tool Palette
-                    </button>
-                    <div class="floating-tool-palette-content">
-                        {nextReferenceParameter && (
-                            <div class="tool-creation-prompt" role="status">
-                                Select {nextReferenceParameter.name} from a reference point or canvas location. Press Esc to cancel.
-                            </div>
-                        )}
-                        <ToolPalette
-                            tools={patternEngine.getToolLibrary()}
+                        <DesignWorkspace
+                            path="/design"
+                            patternEngine={patternEngine}
+                            selectedElement={selectedElement}
+                            toolPalettePosition={toolPalettePosition}
+                            isToolPaletteDragging={isToolPaletteDragging}
+                            creationSession={creationSession}
+                            toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
-                            buttonSize={32}
+                            onParameterChange={this.handleParameterChange}
+                            onParameterCommit={this.handleParameterCommit}
+                            onElementDelete={this.handleElementDelete}
+                            onToolPalettePointerDown={this.handleToolPalettePointerDown}
+                            onToolPalettePointerMove={this.handleToolPalettePointerMove}
+                            onToolPalettePointerUp={this.handleToolPalettePointerUp}
+                            onToolPaletteKeyDown={this.handleToolPaletteKeyDown}
                         />
-                    </div>
+                        <DesignParametersPage path="/parameters" patternEngine={patternEngine} />
+                    </Router>
                 </div>
-            </>
+                <ToastNotification message={toast?.message} type={toast?.type} />
+            </div>
         );
     }
 }

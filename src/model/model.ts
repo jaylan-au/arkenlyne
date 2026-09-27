@@ -363,8 +363,7 @@ export class ScopeResolver {
             .map(element => {
                 const value = element.getValue();
                 const values: Record<string, any> = {};
-                if (element.name) values[element.name] = value;
-                if (element.id) values[element.id] = value;
+                if (element.name) values[ValueExpression.getParameterVariableName(element.name)] = value;
                 return values;
             });
     }
@@ -676,7 +675,10 @@ export class DrawnDesignElement extends DesignElement {
                 value.designServices = this.designServices;
                 value.evaluate(valueScope);
                 for (const variable of value.dependsOnElements()) {
-                    const dependency = designParameters.find(parameter => parameter.id === variable || parameter.name === variable);
+                    const parameterName = ValueExpression.getParameterName(variable);
+                    const dependency = parameterName
+                        ? designParameters.find(parameter => parameter.name === parameterName)
+                        : undefined;
                     if (dependency) dependencies.set(dependency.id, dependency);
                 }
             } else if (toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT) {
@@ -789,6 +791,7 @@ export class DesignFile {
     designElements!: DesignElement[];
     designServices!: DesignServicesContainer;
     boardPrefixGenerator: IdPrefixGenerator;
+    private nextDesignParameterIndex = 1;
 
     constructor(init?: Partial<DesignFile>) {
         //Initialize with any provided values from the init object
@@ -805,6 +808,11 @@ export class DesignFile {
         this.designElements = this.designElements ?? new Array<DesignElement>();
         this.designServices.designElements = this.designElements;
         this.designServices.scopeResolver.designElements = this.designElements;
+        const parameterIndexes = this.designElements
+            .map(element => /^(\d+)$/.exec(element.id)?.[1])
+            .filter((index): index is string => index !== undefined)
+            .map(Number);
+        if (parameterIndexes.length) this.nextDesignParameterIndex = Math.max(...parameterIndexes) + 1;
         //Design Parameters are just DesignElements that don't have a board 
 
         //Do not reset design services here - this is done by the PatternEngine when creating a new design file - otherwise we lose the tool library and other important state
@@ -893,6 +901,36 @@ export class DesignFile {
     public getDesignParameters(): DesignParameterElement[] {
         // NB need to hint to TypeScript that the filtered elements are of type DesignParameterElement
         return this.designElements.filter(element => !element.designBoard && element instanceof DesignParameterElement) as DesignParameterElement[];
+    }
+
+    public getNextDesignParameterId(): string {
+        let id: string;
+        do {
+            id = String(this.nextDesignParameterIndex++);
+        } while (this.designElements.some(element => element.id === id));
+        return id;
+    }
+
+    public addDesignParameterElement(id: string, name: string, description = '', expression = ''): DesignParameterElement {
+        if (this.designElements.some(element => element.id === id)) {
+            throw new Error(`A design element with ID "${id}" already exists.`);
+        }
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+            throw new Error("Use a name beginning with a letter or underscore, followed by letters, numbers, or underscores.");
+        }
+        if (this.getDesignParameters().some(parameter => parameter.name === name)) {
+            throw new Error(`A design parameter named "${name}" already exists.`);
+        }
+
+        const parameter = new DesignParameterElement({
+            id,
+            name,
+            description,
+            designServices: this.designServices,
+            valueExpression: new ValueExpression(expression, { designServices: this.designServices })
+        });
+        this.addDesignElement(parameter);
+        return parameter;
     }
 
     //TODO Add in function to add/remove/create design elements

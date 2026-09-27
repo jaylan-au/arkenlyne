@@ -166,6 +166,114 @@ export class PatternEngine {
         }
     }   
 
+    public getNextDesignParameterId(): string {
+        if (!this.currentDesignFile) throw new Error("No current design file set.");
+        return this.currentDesignFile.getNextDesignParameterId();
+    }
+
+    public saveDesignParameterElement(
+        id: string,
+        name: string,
+        description: string,
+        expression: string
+    ): DesignParameterElement {
+        if (!this.currentDesignFile) throw new Error("No current design file set.");
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+            throw new Error("Use a name beginning with a letter or underscore, followed by letters, numbers, or underscores.");
+        }
+        const existingElement = this.designServices.designElements.find(element => element.id === id);
+        if (existingElement && !(existingElement instanceof DesignParameterElement)) {
+            throw new Error(`The ID "${id}" belongs to another design element.`);
+        }
+
+        const parameter = existingElement instanceof DesignParameterElement ? existingElement : undefined;
+        const duplicateName = this.currentDesignFile.getDesignParameters().find(
+            item => item.id !== id && item.name === name
+        );
+        if (duplicateName) throw new Error(`A design parameter named "${name}" already exists.`);
+
+        const scopeElements = parameter
+            ? this.designServices.getElementsInScopeForElementId(parameter.id)
+            : this.designServices.designElements;
+        const scope = scopeElements
+            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement)
+            .map(element => {
+                const values: Record<string, number | undefined> = {};
+                if (element.name) values[ValueExpression.getParameterVariableName(element.name)] = element.getValue();
+                return values;
+            });
+        const candidateExpression = new ValueExpression(expression, { designServices: this.designServices });
+        if (candidateExpression.evaluate(scope) === undefined) {
+            throw new Error(candidateExpression.errorMessage || "Enter a valid value expression.");
+        }
+
+        const graph = this.designServices.designElementGraph;
+        const renamedDependants = parameter && parameter.name !== name
+            ? graph.getDependants(parameter.id)
+                .map(dependant => this.designServices.designElements.find(element => element.id === dependant.id))
+                .filter((element): element is DesignElement => element !== undefined)
+            : [];
+        for (const dependant of renamedDependants) {
+            if (dependant instanceof DesignParameterElement) {
+                dependant.valueExpression.renameParameterReference(parameter!.name, name);
+            } else if (dependant instanceof DrawnDesignElement) {
+                for (const input of dependant.inputParameters) {
+                    const toolParameter = dependant.drawingTool?.getToolParameters().find(item => item.id === input.id);
+                    if (toolParameter?.inputType !== "NUMBER" || !toolParameter.acceptsExpression) continue;
+                    if (input.value instanceof ValueExpression) {
+                        input.value.renameParameterReference(parameter!.name, name);
+                    } else if (typeof input.value === "string" && ValueExpression.isExpressionString(input.value)) {
+                        const valueExpression = ValueExpression.fromInputString(input.value, { designServices: this.designServices });
+                        if (valueExpression.renameParameterReference(parameter!.name, name)) input.value = valueExpression;
+                    }
+                }
+            }
+        }
+
+        const savedParameter = parameter ?? this.currentDesignFile.addDesignParameterElement(id, name, description, expression);
+        savedParameter.name = name;
+        savedParameter.description = description;
+        savedParameter.valueExpression.designServices = this.designServices;
+        savedParameter.setExpressionString(expression);
+        savedParameter.executeOrderedUpdate();
+
+        graph.clearDependencies(savedParameter.id);
+        const parameterScope = this.designServices.getElementsInScopeForElementId(savedParameter.id)
+            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement);
+        for (const variable of savedParameter.valueExpression.dependsOnElements()) {
+            const parameterName = ValueExpression.getParameterName(variable);
+            const dependency = parameterName
+                ? parameterScope.find(element => element.name === parameterName)
+                : undefined;
+            if (dependency) graph.addDependency(savedParameter.id, dependency);
+        }
+
+        for (const dependant of renamedDependants) {
+            if (dependant instanceof DesignParameterElement) {
+                dependant.executeOrderedUpdate();
+                graph.clearDependencies(dependant.id);
+                const dependantScope = this.designServices.getElementsInScopeForElementId(dependant.id)
+                    .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement);
+                for (const variable of dependant.valueExpression.dependsOnElements()) {
+                    const parameterName = ValueExpression.getParameterName(variable);
+                    const dependency = parameterName
+                        ? dependantScope.find(element => element.name === parameterName)
+                        : undefined;
+                    if (dependency) graph.addDependency(dependant.id, dependency);
+                }
+            } else if (dependant instanceof DrawnDesignElement) {
+                dependant.updateInputParameters();
+            }
+        }
+
+        this.applyDataChange(savedParameter);
+        return savedParameter;
+    }
+
+    public deleteDesignParameterElement(parameter: DesignParameterElement): boolean {
+        return this.deleteDesignElement(parameter);
+    }
+
     public deleteDesignElement(designElement: DesignElement): boolean {
         const registeredElement = this.designServices.designElements.find(element => element.id === designElement.id);
         if (!registeredElement || !this.designServices.designElementGraph.removeElement(designElement.id)) {
