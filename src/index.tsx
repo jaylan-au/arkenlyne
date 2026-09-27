@@ -47,8 +47,19 @@ class App extends Component<
                 this.handleParameterCommit();
                 this.setState({ selectedElement: designElement });
             });
+            designServices.emitter.on('DesignElement:Deleted', designElement => {
+                if (this.state.selectedElement?.id === designElement.id) {
+                    this.setState({ selectedElement: undefined });
+                }
+            });
         }
     }
+
+    handleElementDelete = (designElement: DrawnDesignElement) => {
+        if (!this.props.patternEngine.deleteDesignElement(designElement)) {
+            this.showToast('This element cannot be deleted while other elements depend on it.', 'error');
+        }
+    };
 
     handleToolSelect = (tool: DrawingTool) => {
         this.props.patternEngine.cancelDesignAreaSelection();
@@ -260,6 +271,7 @@ class App extends Component<
                             selectedElement={selectedElement}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onElementDelete={this.handleElementDelete}
                         />
                     </SidebarSection>
                     <ToastNotification message={toast?.message} type={toast?.type} />
@@ -290,7 +302,7 @@ class App extends Component<
                         <ToolPalette
                             tools={patternEngine.getToolLibrary()}
                             onToolSelect={this.handleToolSelect}
-                            iconSize={24}
+                            buttonSize={32}
                         />
                     </div>
                 </div>

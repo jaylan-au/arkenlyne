@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DesignParameterElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
 import { Point2D } from './geometry';
 import { ReferencePoint2D } from './shapes';
 import { ToolPointAbsolute } from './tools';
@@ -194,6 +194,48 @@ describe('PatternEngine design element clicks', () => {
             'update:dependant',
             'render:dependant'
         ]);
+    });
+});
+
+describe('PatternEngine design element deletion', () => {
+    it('blocks deletion when the element has dependants', () => {
+        const source = new DrawnDesignElement({ id: 'source' });
+        const dependant = new DrawnDesignElement({ id: 'dependant' });
+        const designServices = new DesignServicesContainer({ designElements: [source, dependant] });
+        designServices.designElementGraph.addDependency(dependant.id, source);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = { designElements: designServices.designElements } as DesignFile;
+
+        expect(engine.deleteDesignElement(source)).toBe(false);
+        expect(designServices.designElements).toEqual([source, dependant]);
+    });
+
+    it('removes a deletable element from collections, graph, canvas, and selection state', () => {
+        const source = new DrawnDesignElement({ id: 'source' });
+        const target = new DrawnDesignElement({ id: 'target' });
+        const designServices = new DesignServicesContainer({ designElements: [source, target] });
+        designServices.designElementGraph.addDependency(target.id, source);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = { designElements: [...designServices.designElements] } as DesignFile;
+        engine.selectedDesignElement = target;
+        (engine as any).hoveredDesignElementId = target.id;
+        let renderedGroupRemoved = false;
+        (engine as any).renderedElementGroups = new Map([[target.id, { remove: () => { renderedGroupRemoved = true; } }]]);
+        let deletedElement: unknown;
+        designServices.emitter.on('DesignElement:Deleted', element => { deletedElement = element; });
+
+        expect(engine.deleteDesignElement(target)).toBe(true);
+        expect(designServices.designElements).toEqual([source]);
+        expect(engine.currentDesignFile?.designElements).toEqual([source]);
+        expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([]);
+        expect(designServices.designElementGraph.getDependants(source.id)).toEqual([]);
+        expect(designServices.designElementGraph.dependancies.has(target.id)).toBe(false);
+        expect(designServices.designElementGraph.dependants.has(target.id)).toBe(false);
+        expect(renderedGroupRemoved).toBe(true);
+        expect(engine.selectedDesignElement).toBeUndefined();
+        expect(deletedElement).toBe(target);
     });
 });
 

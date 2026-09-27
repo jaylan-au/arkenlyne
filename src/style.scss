@@ -167,32 +167,34 @@ body {
 }
 
 .category-header {
+    display: list-item;
     font-size: 11px;
     font-weight: 700;
     color: #888;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     padding: 4px 0;
+    cursor: pointer;
 }
 
 .tools-in-category {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    justify-content: start;
     gap: 6px;
 }
 
 .tool-card {
-    display: flex;
-    flex-direction: column;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 12px 8px;
+    flex: 0 0 auto;
+    padding: 3px;
     background: #2a2a2a;
     border: 1px solid #3a3a3a;
     border-radius: 4px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+    overflow: hidden;
 
     &:hover {
         background: #333;
@@ -205,18 +207,6 @@ body {
 
     .tool-icon {
         display: block;
-    }
-
-    .tool-name {
-        font-size: 11px;
-        font-weight: 600;
-        overflow: hidden;
-        text-align: center;
-    }
-
-    .tool-meta {
-        font-size: 9px;
-        color: #888;
     }
 }
 
@@ -520,6 +510,8 @@ body {
 
 .inspector-actions {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
 }
 
@@ -534,6 +526,131 @@ body {
 
     &:hover {
         background: #3a82b8;
+    }
+}
+
+.dependency-dialog-button,
+.modal-dialog-header button {
+    padding: 6px 12px;
+    border: 1px solid #4b5a57;
+    border-radius: 3px;
+    background: #293331;
+    color: #dce5e2;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover {
+        background: #35423f;
+    }
+}
+
+.delete-element-control {
+    display: inline-flex;
+}
+
+.delete-element-button {
+    padding: 6px 12px;
+    border: 1px solid #8c4949;
+    border-radius: 3px;
+    background: #482727;
+    color: #f2dede;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: #623333;
+    }
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+}
+
+.modal-backdrop {
+    position: fixed;
+    z-index: 1100;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(8, 12, 11, 0.72);
+}
+
+.modal-dialog {
+    display: flex;
+    flex-direction: column;
+    max-height: min(80vh, 720px);
+    border: 1px solid #43504d;
+    border-radius: 4px;
+    background: #1e2422;
+    color: #e0e7e4;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+    outline: none;
+
+    &.modal-small { width: min(360px, 100%); }
+    &.modal-medium { width: min(560px, 100%); }
+    &.modal-large { width: min(820px, 100%); }
+}
+
+.modal-dialog-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #3a4542;
+
+    h2 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+    }
+}
+
+.modal-dialog-body {
+    min-height: 0;
+    overflow: auto;
+    padding: 16px;
+}
+
+.dependency-dialog-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+
+    h3 {
+        margin: 0 0 10px;
+        color: #aebcb9;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    ul {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding-left: 18px;
+        font-size: 12px;
+    }
+}
+
+.dependency-empty {
+    margin: 0;
+    color: #899491;
+    font-size: 12px;
+}
+
+@media (max-width: 560px) {
+    .modal-backdrop {
+        padding: 12px;
+    }
+
+    .dependency-dialog-lists {
+        grid-template-columns: 1fr;
+        gap: 18px;
     }
 }
 

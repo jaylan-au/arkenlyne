@@ -236,6 +236,15 @@ export class DesignElementGraph {
         this.clearDependants(elementId);
     }
 
+    public removeElement(elementId: string): boolean {
+        if (this.getDependants(elementId).length > 0) return false;
+
+        this.clearElement(elementId);
+        this.dependancies.delete(elementId);
+        this.dependants.delete(elementId);
+        return true;
+    }
+
     public removeDependency(elementId: string, dependency: DesignElement): void {
         if (this.dependancies.has(elementId)) {
             this.dependancies.set(
@@ -363,6 +372,7 @@ export class ScopeResolver {
 
 export type DesignServicesEvents = {
   'DesignElement:DataUpdate': DesignElement;
+    'DesignElement:Deleted': DesignElement;
     'User:ElementClicked': { e: MouseEvent; designElement: DrawnDesignElement };
 };
 

@@ -1,5 +1,5 @@
 import { Component, h, type ComponentChildren } from 'preact';
-import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from '../model/model';
+import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
@@ -32,12 +32,12 @@ const toolIcons: Record<string, string> = {
 
 /**
  * ToolPalette component displays available drawing tools from the PatternEngine's tool library,
- * organized by category with descriptions and parameter counts visible.
+ * organized into collapsible categories with icon-only tool buttons.
  */
 export class ToolPalette extends Component<{
     tools: DrawingTool[];
     onToolSelect?: (tool: DrawingTool) => void;
-    iconSize?: number;
+    buttonSize?: number;
 }> {
     groupToolsByCategory() {
         const grouped: Record<string, DrawingTool[]> = {};
@@ -53,35 +53,132 @@ export class ToolPalette extends Component<{
     render() {
         const grouped = this.groupToolsByCategory();
         const categories = Object.keys(grouped).sort();
+        const buttonSize = this.props.buttonSize ?? 32;
 
         return (
             <div class="tool-palette-root">
                 {categories.map(category => (
-                    <div key={category} class="tool-category">
-                        <div class="category-header">{category}</div>
-                        <div class="tools-in-category">
+                    <details key={category} class="tool-category" open>
+                        <summary class="category-header">{category}</summary>
+                        <div
+                            class="tools-in-category"
+                            style={{ gridTemplateColumns: `repeat(auto-fill, ${buttonSize}px)` }}
+                        >
                             {grouped[category].map(tool => (
-                                <div
+                                <button
                                     key={tool.id}
                                     class="tool-card"
                                     onClick={() => this.props.onToolSelect?.(tool)}
-                                    title={tool.description}
+                                    title={tool.description ? `${tool.name}: ${tool.description}` : tool.name}
+                                    aria-label={tool.description ? `${tool.name}: ${tool.description}` : tool.name}
+                                    style={{ width: buttonSize, height: buttonSize }}
                                 >
                                     <img
                                         class="tool-icon"
                                         src={toolIcons[tool.icon]}
-                                        alt={tool.name}
-                                        style={{ width: this.props.iconSize ?? 24, height: this.props.iconSize ?? 24 }}
+                                        alt=""
+                                        style={{
+                                            width: Math.max(0, Math.min(buttonSize - 8, 32)),
+                                            height: Math.max(0, Math.min(buttonSize - 8, 32))
+                                        }}
                                     />
-                                    <div class="tool-name">{tool.name}</div>
-                                    <div class="tool-meta">
-                                        {tool.toolParameters?.length || 0} params
-                                    </div>
-                                </div>
+                                </button>
                             ))}
                         </div>
-                    </div>
+                    </details>
                 ))}
+            </div>
+        );
+    }
+}
+
+export class ModalDialog extends Component<{
+    isOpen: boolean;
+    title: string;
+    onClose: () => void;
+    children: ComponentChildren;
+    size?: 'small' | 'medium' | 'large';
+}> {
+    private dialogElement?: HTMLDivElement;
+    private previouslyFocusedElement?: HTMLElement;
+
+    componentDidMount() {
+        if (this.props.isOpen) this.activate();
+    }
+
+    componentDidUpdate(previousProps: Readonly<typeof this.props>) {
+        if (previousProps.isOpen === this.props.isOpen) return;
+        if (this.props.isOpen) this.activate();
+        else this.deactivate();
+    }
+
+    componentWillUnmount() {
+        this.deactivate();
+    }
+
+    private activate = () => {
+        this.previouslyFocusedElement = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : undefined;
+        document.addEventListener('keydown', this.handleKeyDown);
+        this.dialogElement?.focus();
+    };
+
+    private deactivate = () => {
+        document.removeEventListener('keydown', this.handleKeyDown);
+        this.previouslyFocusedElement?.focus();
+        this.previouslyFocusedElement = undefined;
+    };
+
+    private handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            this.props.onClose();
+            return;
+        }
+        if (event.key !== 'Tab' || !this.dialogElement) return;
+
+        const focusableElements = Array.from(this.dialogElement.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ));
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+        if (!firstElement || !lastElement) {
+            event.preventDefault();
+            this.dialogElement.focus();
+        } else if (event.shiftKey && (document.activeElement === firstElement || document.activeElement === this.dialogElement)) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+        }
+    };
+
+    private handleBackdropClick = (event: MouseEvent) => {
+        if (event.target === event.currentTarget) this.props.onClose();
+    };
+
+    render() {
+        if (!this.props.isOpen) return null;
+        const size = this.props.size ?? 'medium';
+
+        return (
+            <div class="modal-backdrop" onClick={this.handleBackdropClick}>
+                <div
+                    ref={element => { this.dialogElement = element ?? undefined; }}
+                    class={`modal-dialog modal-${size}`}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={this.props.title}
+                    tabIndex={-1}
+                >
+                    <header class="modal-dialog-header">
+                        <h2>{this.props.title}</h2>
+                        <button type="button" onClick={this.props.onClose}>Close</button>
+                    </header>
+                    <div class="modal-dialog-body">{this.props.children}</div>
+                </div>
             </div>
         );
     }
@@ -95,7 +192,13 @@ export class PropertyInspector extends Component<{
     selectedElement?: DrawnDesignElement;
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
-}> {
+    onElementDelete?: (element: DrawnDesignElement) => void;
+}, { isDependencyDialogOpen: boolean }> {
+    constructor(props: PropertyInspector['props']) {
+        super(props);
+        this.state = { isDependencyDialogOpen: false };
+    }
+
     handleParameterInput = (paramId: string, value: any) => {
         this.props.onParameterChange?.(paramId, value);
     };
@@ -274,6 +377,19 @@ export class PropertyInspector extends Component<{
 
         const tool = selectedElement.drawingTool;
         const toolParams = tool?.getToolParameters() || [];
+        const designServices = selectedElement.designServices;
+        const designElements = designServices?.designElements ?? [];
+        const resolveGraphElements = (elements: DesignElement[]) => elements.map(element =>
+            designElements.find(candidate => candidate.id === element.id) ?? element
+        );
+        const dependencies = resolveGraphElements(
+            designServices?.designElementGraph.getDependencies(selectedElement.id) ?? []
+        );
+        const dependants = resolveGraphElements(
+            designServices?.designElementGraph.getDependants(selectedElement.id) ?? []
+        );
+        const hasDependants = (designServices?.designElementGraph.getDependants(selectedElement.id).length ?? 0) > 0;
+        const deleteTooltip = 'Cannot delete this element because other elements depend on it.';
 
         return (
             <div class="property-inspector-root">
@@ -330,6 +446,27 @@ export class PropertyInspector extends Component<{
                     <button type="button" class="apply-parameters" onClick={this.handleParameterCommit}>
                         Apply
                     </button>
+                    <button
+                        type="button"
+                        class="dependency-dialog-button"
+                        onClick={() => this.setState({ isDependencyDialogOpen: true })}
+                    >
+                        Dependencies
+                    </button>
+                    <span
+                        class="delete-element-control"
+                        title={hasDependants ? deleteTooltip : undefined}
+                    >
+                        <button
+                            type="button"
+                            class="delete-element-button"
+                            disabled={hasDependants}
+                            title={hasDependants ? deleteTooltip : 'Delete this design element'}
+                            onClick={() => this.props.onElementDelete?.(selectedElement)}
+                        >
+                            Delete
+                        </button>
+                    </span>
                 </div>
 
                 {selectedElement.referencePoint && (
@@ -347,6 +484,36 @@ export class PropertyInspector extends Component<{
                         </div>
                     </div>
                 )}
+
+                <ModalDialog
+                    isOpen={this.state.isDependencyDialogOpen}
+                    title={`Dependencies for ${selectedElement.name || selectedElement.id}`}
+                    onClose={() => this.setState({ isDependencyDialogOpen: false })}
+                    size="large"
+                >
+                    <div class="dependency-dialog-lists">
+                        <section>
+                            <h3>Depends on</h3>
+                            {dependencies.length ? (
+                                <ul>
+                                    {dependencies.map(element => (
+                                        <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                    ))}
+                                </ul>
+                            ) : <p class="dependency-empty">No dependencies</p>}
+                        </section>
+                        <section>
+                            <h3>Depended on by</h3>
+                            {dependants.length ? (
+                                <ul>
+                                    {dependants.map(element => (
+                                        <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                    ))}
+                                </ul>
+                            ) : <p class="dependency-empty">No dependent elements</p>}
+                        </section>
+                    </div>
+                </ModalDialog>
             </div>
         );
     }

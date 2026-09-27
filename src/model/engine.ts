@@ -166,6 +166,37 @@ export class PatternEngine {
         }
     }   
 
+    public deleteDesignElement(designElement: DesignElement): boolean {
+        const registeredElement = this.designServices.designElements.find(element => element.id === designElement.id);
+        if (!registeredElement || !this.designServices.designElementGraph.removeElement(designElement.id)) {
+            return false;
+        }
+
+        const removeFromCollection = (elements: DesignElement[] | undefined) => {
+            if (!elements) return;
+            for (let index = elements.length - 1; index >= 0; index--) {
+                if (elements[index].id === designElement.id) elements.splice(index, 1);
+            }
+        };
+        removeFromCollection(this.designServices.designElements);
+        if (this.currentDesignFile?.designElements !== this.designServices.designElements) {
+            removeFromCollection(this.currentDesignFile?.designElements);
+        }
+
+        this.renderedElementGroups.get(designElement.id)?.remove();
+        this.renderedElementGroups.delete(designElement.id);
+        if (this.selectedDesignElement?.id === designElement.id) this.selectedDesignElement = undefined;
+        if (this.hoveredDesignElementId === designElement.id) this.hoveredDesignElementId = undefined;
+        if (this.activeDesignAreaSelection?.scope) {
+            this.activeDesignAreaSelection.scope = this.activeDesignAreaSelection.scope.filter(
+                element => element.id !== designElement.id
+            );
+        }
+
+        this.designServices.emitter.emit('DesignElement:Deleted', registeredElement);
+        return true;
+    }
+
     public beginDesignAreaSelection(
         mode: DesignAreaSelectMode,
         onSelect: (selection: DesignAreaSelection) => void,
