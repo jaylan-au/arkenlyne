@@ -233,6 +233,7 @@ export class ToolTranslatedCopy extends DrawingTool {
         if (!(operation instanceof TransformOperationElement) || !operation.sourceElements.includes(source)) {
             throw new Error("A matching transform operation is required.");
         }
+        // The persisted operation kind and its parameters select the shared geometric transform.
         let transform: Transform2D;
         if (operation.operationToolId === "TTRANSLATE") {
             const deltaX = operation.parameters.DeltaX;

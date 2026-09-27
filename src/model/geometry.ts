@@ -81,6 +81,7 @@ export class Transform2D {
         );
     }
 
+    // Points use column-vector affine form; chaining applies this transform first, then next.
     public then(next: Transform2D): Transform2D {
         return new Transform2D(
             next.a * this.a + next.c * this.b,

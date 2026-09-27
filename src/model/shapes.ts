@@ -234,6 +234,7 @@ export class Arc2D extends Shape2D {
             this.center.y + this.radius * Math.sin(endAngleR)
         ));
         const center = transform.applyToPoint(this.center);
+        // Reflection reverses orientation, so reverse the sweep to preserve the transformed arc.
         const sweepDirection = (this.sweepDirection * Math.sign(transform.determinant)) as 1 | -1;
         return new Arc2D(
             center,
