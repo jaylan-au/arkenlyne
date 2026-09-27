@@ -210,6 +210,39 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 10, maxY: 10 })).toEqual([inScope]);
     });
 
+    it('accumulates points and arcs until multi-selection is completed', () => {
+        const point = new DrawnDesignElement({ id: 'point' });
+        const arc = new DrawnDesignElement({ id: 'arc' });
+        const outOfScope = new DrawnDesignElement({ id: 'out-of-scope' });
+        point.outputShape = new ReferencePoint2D(new Point2D(2, 2), point.id);
+        arc.outputShape = new Arc2D(new Point2D(20, 20), 5, 0, 90);
+        outOfScope.outputShape = new Arc2D(new Point2D(3, 3), 1, 0, 90);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [point, arc, outOfScope] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        (engine as any).selectionOverlayGroup = { clear: () => {} };
+        (engine as any).renderedElementGroups = new Map([point, arc, outOfScope].map(element => [element.id, {
+            node: { getBBox: () => element === point
+                ? { x: 1, y: 1, width: 2, height: 2 }
+                : element === arc
+                    ? { x: 19, y: 19, width: 2, height: 2 }
+                    : { x: 2, y: 2, width: 2, height: 2 } },
+            addClass: () => {},
+            removeClass: () => {}
+        }]));
+        let completedSelection: DrawnDesignElement[] | undefined;
+        engine.beginDesignElementsSelection(elements => { completedSelection = elements; }, [], [point, arc]);
+
+        engine.designElementClick({
+            target: { closest: () => ({ getAttribute: () => arc.id }) }
+        } as unknown as MouseEvent);
+        engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 5, maxY: 5 });
+
+        expect(completedSelection).toBeUndefined();
+        expect(engine.completeDesignElementsSelection()).toBe(true);
+        expect(completedSelection).toEqual([arc, point]);
+    });
+
     it('returns a design-space point when a location is selected', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.designServices = new DesignServicesContainer();

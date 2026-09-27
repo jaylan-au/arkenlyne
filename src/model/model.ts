@@ -148,6 +148,7 @@ export class IdPrefixGenerator {
 
  export const ToolInputParameterType = {
     REFERENCEPOINT: "REFERENCEPOINT",
+    DESIGN_ELEMENTS: "DESIGN_ELEMENTS",
     NUMBER: "NUMBER",
     STRING: "STRING",
     SELECT: "SELECT",
@@ -496,6 +497,16 @@ export abstract class DrawingTool {
         }));
     }
 
+    addDesignElementsParameter(id: string, name: string): void {
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id,
+            name,
+            inputType: ToolInputParameterType.DESIGN_ELEMENTS,
+            required: true,
+            description: "Design elements to use as reference points"
+        }));
+    }
+
     addDrawingToolParameter(drawingToolParameter: DrawingToolParameter): void {
         if (!this.toolParameters) {
             this.toolParameters = [];
@@ -576,7 +587,7 @@ export abstract class DesignElement {
     public abstract toJSONForSave(orderInDesign: number): DesignElementJSON;
 }
 
-export type DesignInputParameterValue = string | number | boolean | ValueExpression | DesignElement | ReferencePoint2D | null | undefined;
+export type DesignInputParameterValue = string | number | boolean | ValueExpression | DesignElement | DesignElement[] | ReferencePoint2D | null | undefined;
 
 export type DesignInputParameter = {
     id: string;
@@ -753,13 +764,19 @@ export class DrawnDesignElement extends DesignElement {
                         : undefined;
                     if (dependency) dependencies.set(dependency.id, dependency);
                 }
-            } else if (toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT) {
-                const ownerId = value instanceof ReferencePoint2D ? value.label : undefined;
-                const dependency = scopeElements.find(element =>
-                    element.id === ownerId || element === value ||
-                    (value instanceof ReferencePoint2D && element instanceof DrawnDesignElement && element.outputShape === value)
-                );
-                if (dependency) dependencies.set(dependency.id, dependency);
+            } else if (
+                toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT ||
+                toolParameter?.inputType === ToolInputParameterType.DESIGN_ELEMENTS
+            ) {
+                const values = Array.isArray(value) ? value : [value];
+                for (const inputValue of values) {
+                    const ownerId = inputValue instanceof ReferencePoint2D ? inputValue.label : undefined;
+                    const dependency = scopeElements.find(element =>
+                        element.id === ownerId || element === inputValue ||
+                        (inputValue instanceof ReferencePoint2D && element instanceof DrawnDesignElement && element.outputShape === inputValue)
+                    );
+                    if (dependency) dependencies.set(dependency.id, dependency);
+                }
             }
         }
 

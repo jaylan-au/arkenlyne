@@ -16,6 +16,9 @@ type ToolCreationSession = {
     tool: DrawingTool;
     referenceParameters: DrawingToolParameter[];
     referenceSelections: DesignAreaSelection[];
+    elementParameters: DrawingToolParameter[];
+    elementSelections: DrawnDesignElement[][];
+    elementSelectionIndex: number;
 };
 
 type DesignWorkspaceProps = {
@@ -30,6 +33,7 @@ type DesignWorkspaceProps = {
     onToolSelect: (tool: DrawingTool) => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
+    onDesignElementsSelect: (paramId: string, value: any) => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
     onToolPalettePointerDown: (event: PointerEvent) => void;
@@ -47,6 +51,9 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
         creationSession
     } = props;
     const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
+    const nextDesignElementsParameter = creationSession && !nextReferenceParameter
+        ? creationSession.elementParameters[creationSession.elementSelectionIndex]
+        : undefined;
 
     return (
         <>
@@ -57,6 +64,7 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                         designStyles={props.designStyles}
                         onParameterChange={props.onParameterChange}
                         onParameterCommit={props.onParameterCommit}
+                        onDesignElementsSelect={props.onDesignElementsSelect}
                         onStyleChange={props.onStyleChange}
                         onElementDelete={props.onElementDelete}
                     />
@@ -82,7 +90,12 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                 <div class="floating-tool-palette-content">
                     {nextReferenceParameter && (
                         <div class="tool-creation-prompt" role="status">
-                                Select {nextReferenceParameter.name} from a reference point, or hold Shift and click a canvas location. Press Esc to cancel.
+                            Select {nextReferenceParameter.name} from a reference point, or hold Shift and click a canvas location. Press Esc to cancel.
+                        </div>
+                    )}
+                    {nextDesignElementsParameter && (
+                        <div class="tool-creation-prompt" role="status">
+                            Select {nextDesignElementsParameter.name} by clicking or dragging over design elements. Press Enter to finish, or Esc to cancel.
                         </div>
                     )}
                     <ToolPalette
@@ -160,14 +173,31 @@ class App extends Component<
         const referenceParameters = tool.getToolParameters().filter(
             (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.REFERENCEPOINT
         );
-        if (referenceParameters.length === 0) {
-            this.createToolElement({ tool, referenceParameters, referenceSelections: [] });
+        const elementParameters = tool.getToolParameters().filter(
+            (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
+        );
+        if (referenceParameters.length === 0 && elementParameters.length === 0) {
+            this.createToolElement({
+                tool,
+                referenceParameters,
+                referenceSelections: [],
+                elementParameters,
+                elementSelections: [],
+                elementSelectionIndex: 0
+            });
             return;
         }
 
         this.setState({
-            creationSession: { tool, referenceParameters, referenceSelections: [] }
-        }, this.beginNextReferenceSelection);
+            creationSession: {
+                tool,
+                referenceParameters,
+                referenceSelections: [],
+                elementParameters,
+                elementSelections: [],
+                elementSelectionIndex: 0
+            }
+        }, referenceParameters.length ? this.beginNextReferenceSelection : this.beginNextDesignElementsSelection);
     };
 
     beginNextReferenceSelection = () => {
@@ -185,9 +215,43 @@ class App extends Component<
         const referenceSelections = [...session.referenceSelections, selection];
         const updatedSession = { ...session, referenceSelections };
         if (referenceSelections.length === session.referenceParameters.length) {
-            this.createToolElement(updatedSession);
+            if (session.elementParameters.length) {
+                this.setState({ creationSession: updatedSession }, this.beginNextDesignElementsSelection);
+            } else {
+                this.createToolElement(updatedSession);
+            }
         } else {
             this.setState({ creationSession: updatedSession }, this.beginNextReferenceSelection);
+        }
+    };
+
+    beginNextDesignElementsSelection = () => {
+        const session = this.state.creationSession;
+        const parameter = session?.elementParameters[session.elementSelectionIndex];
+        if (!session || !parameter) return;
+        this.props.patternEngine.beginDesignElementsSelection(
+            this.handleDesignElementsSelected,
+            session.elementSelections[session.elementSelectionIndex] ?? []
+        );
+    };
+
+    handleDesignElementsSelected = (elements: DrawnDesignElement[]) => {
+        const session = this.state.creationSession;
+        if (!session) return;
+        if (elements.length === 0) {
+            this.showToast('Select at least one design element to continue.', 'error');
+            this.beginNextDesignElementsSelection();
+            return;
+        }
+
+        const elementSelections = [...session.elementSelections];
+        elementSelections[session.elementSelectionIndex] = elements;
+        const nextIndex = session.elementSelectionIndex + 1;
+        const updatedSession = { ...session, elementSelections, elementSelectionIndex: nextIndex };
+        if (nextIndex < session.elementParameters.length) {
+            this.setState({ creationSession: updatedSession }, this.beginNextDesignElementsSelection);
+        } else {
+            this.createToolElement(updatedSession);
         }
     };
 
@@ -226,6 +290,9 @@ class App extends Component<
             session.referenceParameters.forEach((parameter, index) => {
                 designElement.setInputParameterValue(parameter.id, referenceValues[index], false);
             });
+            session.elementParameters.forEach((parameter, index) => {
+                designElement.setInputParameterValue(parameter.id, session.elementSelections[index] ?? [], false);
+            });
             patternEngine.applyDataChange(designElement);
             this.setState({ selectedElement: designElement, creationSession: undefined });
         } catch (error) {
@@ -237,10 +304,18 @@ class App extends Component<
     };
 
     handleWindowKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== 'Escape' || !this.state.creationSession) return;
-        event.preventDefault();
-        this.props.patternEngine.cancelDesignAreaSelection();
-        this.setState({ creationSession: undefined });
+        if (event.key === 'Enter' && this.props.patternEngine.completeDesignElementsSelection()) {
+            event.preventDefault();
+            return;
+        }
+        if (event.key !== 'Escape') return;
+        if (this.state.creationSession) {
+            event.preventDefault();
+            this.props.patternEngine.cancelDesignAreaSelection();
+            this.setState({ creationSession: undefined });
+        } else if (this.props.patternEngine.cancelDesignElementsSelection()) {
+            event.preventDefault();
+        }
     };
 
     handleToolPalettePointerDown = (event: PointerEvent) => {
@@ -332,6 +407,26 @@ class App extends Component<
         }
 
         this.setState({ selectedElement });
+    };
+
+    handleDesignElementsParameterSelect = (paramId: string, currentValue: any) => {
+        const selectedElement = this.state.selectedElement;
+        if (!selectedElement) return;
+        this.handleParameterCommit();
+        const initialElements = Array.isArray(currentValue)
+            ? currentValue.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement)
+            : [];
+        const scope = selectedElement.designServices?.getElementsInScopeForElementId(selectedElement.id);
+        this.props.patternEngine.beginDesignElementsSelection(elements => {
+            if (elements.length === 0) {
+                this.setState({ selectedElement });
+                this.showToast('Select at least one design element.', 'error');
+                return;
+            }
+            selectedElement.setInputParameterValue(paramId, elements, false);
+            this.pendingParameterIds.add(paramId);
+            this.setState({ selectedElement }, this.handleParameterCommit);
+        }, initialElements, scope);
     };
 
     handleElementStyleChange = (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => {
@@ -493,6 +588,7 @@ class App extends Component<
                             onToolSelect={this.handleToolSelect}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onDesignElementsSelect={this.handleDesignElementsParameterSelect}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
@@ -512,6 +608,7 @@ class App extends Component<
                             onToolSelect={this.handleToolSelect}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onDesignElementsSelect={this.handleDesignElementsParameterSelect}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}

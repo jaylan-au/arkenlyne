@@ -34,7 +34,8 @@ export const A4_VIEW_BOX = { x: 0, y: 0, width: 210, height: 297 };
 
 export const DesignAreaSelectMode = {
     REFERENCE_POINT: "reference-point",
-    REFERENCE_POINT_OR_LOCATION: "reference-point-or-location"
+    REFERENCE_POINT_OR_LOCATION: "reference-point-or-location",
+    DESIGN_ELEMENTS: "design-elements"
 } as const;
 
 export type DesignAreaSelectMode = typeof DesignAreaSelectMode[keyof typeof DesignAreaSelectMode];
@@ -71,7 +72,9 @@ export class PatternEngine {
     maxZoom: number;
     private activeDesignAreaSelection?: {
         mode: DesignAreaSelectMode;
-        onSelect: (selection: DesignAreaSelection) => void;
+        onSelect?: (selection: DesignAreaSelection) => void;
+        onSelectMultiple?: (elements: DrawnDesignElement[]) => void;
+        selectedElements?: DrawnDesignElement[];
         scope?: DesignElement[];
         allowMultiple: boolean;
         locationModifierKey: 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
@@ -277,7 +280,7 @@ export class PatternEngine {
         if (designElement && this.isDesignElementSelectable(designElement)) {
             const referencePoint = (designElement as DrawnDesignElement).outputShape as ReferencePoint2D;
             this.cancelDesignAreaSelection();
-            selection.onSelect(referencePoint);
+            selection.onSelect?.(referencePoint);
             this.suppressNextClick = true;
             return true;
         }
@@ -288,7 +291,7 @@ export class PatternEngine {
         ) {
             const point = this.canvas.point(event.clientX, event.clientY);
             this.cancelDesignAreaSelection();
-            selection.onSelect(new Point2D(point.x, point.y));
+            selection.onSelect?.(new Point2D(point.x, point.y));
             this.suppressNextClick = true;
         }
         return true;
@@ -308,7 +311,7 @@ export class PatternEngine {
 
     public selectDesignElementsInBox(box: { minX: number; minY: number; maxX: number; maxY: number }): DrawnDesignElement[] {
         const selectionMode = this.activeDesignAreaSelection;
-        const selected = this.designServices.designElements.filter((element): element is DrawnDesignElement => {
+        const selectedInBox = this.designServices.designElements.filter((element): element is DrawnDesignElement => {
             if (!(element instanceof DrawnDesignElement) || !element.outputShape) return false;
             if (selectionMode && (!selectionMode.allowMultiple || !this.isDesignElementSelectable(element))) return false;
 
@@ -323,9 +326,20 @@ export class PatternEngine {
             }
         });
 
-        this.setSelectedDesignElements(selected);
-        this.designServices.emitter.emit("User:ElementsSelected", { designElements: selected });
-        return selected;
+        if (selectionMode?.onSelectMultiple) {
+            const selectedIds = new Set(selectionMode.selectedElements?.map(element => element.id));
+            const selected = [...(selectionMode.selectedElements ?? [])];
+            for (const element of selectedInBox) {
+                if (!selectedIds.has(element.id)) selected.push(element);
+            }
+            selectionMode.selectedElements = selected;
+            this.setSelectedDesignElements(selected);
+            return selected;
+        }
+
+        this.setSelectedDesignElements(selectedInBox);
+        this.designServices.emitter.emit("User:ElementsSelected", { designElements: selectedInBox });
+        return selectedInBox;
     }
 
     private setSelectedDesignElements(elements: DrawnDesignElement[]): void {
@@ -549,6 +563,43 @@ export class PatternEngine {
         this.canvas.node.style.cursor = mode === DesignAreaSelectMode.REFERENCE_POINT ? "pointer" : "crosshair";
     }
 
+    public beginDesignElementsSelection(
+        onSelect: (elements: DrawnDesignElement[]) => void,
+        initialElements: DrawnDesignElement[] = [],
+        scope?: DesignElement[]
+    ): void {
+        this.cancelDesignAreaSelection();
+        const selectedElements = [...new Map(initialElements.map(element => [element.id, element])).values()];
+        this.activeDesignAreaSelection = {
+            mode: DesignAreaSelectMode.DESIGN_ELEMENTS,
+            onSelectMultiple: onSelect,
+            selectedElements,
+            scope,
+            allowMultiple: true,
+            locationModifierKey: 'shiftKey'
+        };
+        for (const [elementId, elementGroup] of this.renderedElementGroups?.entries() ?? []) {
+            this.updateDesignElementSelectableClass(elementId, elementGroup);
+        }
+        this.setSelectedDesignElements(selectedElements);
+        this.canvas.node.style.cursor = "crosshair";
+    }
+
+    public completeDesignElementsSelection(): boolean {
+        const selection = this.activeDesignAreaSelection;
+        if (!selection?.onSelectMultiple) return false;
+        const selectedElements = [...(selection.selectedElements ?? [])];
+        this.cancelDesignAreaSelection();
+        selection.onSelectMultiple(selectedElements);
+        return true;
+    }
+
+    public cancelDesignElementsSelection(): boolean {
+        if (!this.activeDesignAreaSelection?.onSelectMultiple) return false;
+        this.cancelDesignAreaSelection();
+        return true;
+    }
+
     public cancelDesignAreaSelection(): void {
         this.activeDesignAreaSelection = undefined;
         this.selectionOverlayGroup?.clear();
@@ -562,7 +613,9 @@ export class PatternEngine {
         const selection = this.activeDesignAreaSelection;
         return !!selection &&
             element instanceof DrawnDesignElement &&
-            element.outputShape instanceof ReferencePoint2D &&
+            (selection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS
+                ? !!element.outputShape
+                : element.outputShape instanceof ReferencePoint2D) &&
             (!selection.scope || selection.scope.includes(element));
     }
 
@@ -577,6 +630,20 @@ export class PatternEngine {
 
     private handleDesignAreaSelection(event: MouseEvent): boolean {
         const activeSelection = this.activeDesignAreaSelection;
+        if (activeSelection?.onSelectMultiple) {
+            const target = event.target as Element | null;
+            const elementGroup = target?.closest?.("[data-design-element-id]");
+            const elementId = elementGroup?.getAttribute("data-design-element-id");
+            const designElement = this.designServices.designElements.find(element => element.id === elementId);
+            if (designElement && this.isDesignElementSelectable(designElement)) {
+                const selectedElements = activeSelection.selectedElements ?? [];
+                if (!selectedElements.some(element => element.id === designElement.id)) {
+                    activeSelection.selectedElements = [...selectedElements, designElement as DrawnDesignElement];
+                    this.setSelectedDesignElements(activeSelection.selectedElements);
+                }
+            }
+            return true;
+        }
         if (!activeSelection || activeSelection.allowMultiple) return false;
 
         const target = event.target as Element | null;
@@ -589,7 +656,7 @@ export class PatternEngine {
 
         if (referencePoint) {
             this.cancelDesignAreaSelection();
-            activeSelection.onSelect(referencePoint);
+            activeSelection.onSelect?.(referencePoint);
         } else if (
             !elementGroup &&
             activeSelection.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION &&
@@ -597,7 +664,7 @@ export class PatternEngine {
         ) {
             const point = this.canvas.point(event.clientX, event.clientY);
             this.cancelDesignAreaSelection();
-            activeSelection.onSelect(new Point2D(point.x, point.y));
+            activeSelection.onSelect?.(new Point2D(point.x, point.y));
         }
 
         return true;

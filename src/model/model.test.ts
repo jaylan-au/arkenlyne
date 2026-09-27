@@ -352,6 +352,27 @@ describe('DrawnDesignElement input updates', () => {
         expect(designServices.designElementGraph.getDependants(secondSource.id).map(element => element.id)).toEqual(['target']);
     });
 
+    it('records every selected design element as an array-input dependency', () => {
+        const designServices = new DesignServicesContainer();
+        const point = new DrawnDesignElement({ id: 'point', designServices });
+        point.outputShape = new ReferencePoint2D(new Point2D(1, 2), point.id);
+        const arc = new DrawnDesignElement({ id: 'arc', designServices });
+        arc.outputShape = new Arc2D(new Point2D(5, 5), 2, 0, 90);
+        const tool = new ToolPointAbsolute('TPA', { designServices });
+        tool.addDesignElementsParameter('Sources', 'Sources');
+        const target = new DrawnDesignElement({
+            id: 'target',
+            designServices,
+            drawingTool: tool,
+            inputParameters: [{ id: 'Sources', value: [point, arc] }]
+        });
+        designServices.designElements.push(point, arc, target);
+
+        target.updateInputParameters();
+
+        expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([point, arc]);
+    });
+
     it('replaces stale dependencies when input parameters change', () => {
         const designServices = new DesignServicesContainer();
         const firstParameter = new DesignParameterElement({ id: 'first', name: 'first', designServices });
@@ -397,6 +418,7 @@ describe('DesignFile JSON persistence', () => {
             defaultValue: false
         }));
         const offsetTool = new ToolPointAtAngleAndDistance('TPAAD', { designServices });
+            offsetTool.addDesignElementsParameter('Sources', 'Sources');
         designServices.toolLibrary.push(pointTool, offsetTool);
         const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
         const file = new DesignFile({ designServices, designBoards: [board] });
@@ -420,6 +442,7 @@ describe('DesignFile JSON persistence', () => {
 
         const offset = file.addNewDrawnDesignElement(offsetTool, board) as DrawnDesignElement;
         offset.setInputParameterValue('From', origin, false);
+        offset.setInputParameterValue('Sources', [origin], false);
         offset.setInputParameterValue('Angle', 90, false);
         offset.setInputParameterValue('Distance', 5, false);
         offset.executeOrderedUpdate();
@@ -436,6 +459,9 @@ describe('DesignFile JSON persistence', () => {
             type: 'design-element-reference',
             id: origin.id
         });
+        expect(saved.designElements[2].inputParameters.find((input: any) => input.id === 'Sources').value).toEqual([
+            { type: 'design-element-reference', id: origin.id }
+        ]);
         expect(saved.designElements[1].inputParameters.find((input: any) => input.id === 'visible')).toMatchObject({
             id: 'visible',
             inputType: ToolInputParameterType.BOOLEAN,
@@ -459,6 +485,7 @@ describe('DesignFile JSON persistence', () => {
         expect(visibleInput?.value).toBe(true);
         expect(restoredExpression.orderInDesign).toBe(1);
         expect(restoredOffset.inputParameters.find(input => input.id === 'From')?.value).toBe(restoredOrigin);
+        expect(restoredOffset.inputParameters.find(input => input.id === 'Sources')?.value).toEqual([restoredOrigin]);
         expect(restoredOrigin.referencePoint.x).toBe(24);
         expect(restoredOffset.referencePoint.y).toBe(17);
         expect(restoredServices.designElementGraph.getDependencies(restoredOrigin.id)).toEqual([restoredWidth]);

@@ -209,6 +209,7 @@ export class PropertyInspector extends Component<{
     designStyles?: DesignStyle[];
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
+    onDesignElementsSelect?: (paramId: string, value: any) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
 }, { isDependencyDialogOpen: boolean }> {
@@ -257,6 +258,10 @@ export class PropertyInspector extends Component<{
                     (value instanceof DrawnDesignElement && value.outputShape instanceof ReferencePoint2D)
                     ? undefined
                     : 'Select a valid reference point.';
+            case ToolInputParameterType.DESIGN_ELEMENTS:
+                return Array.isArray(value) && value.length > 0 && value.every(
+                    element => element instanceof DrawnDesignElement && !!element.outputShape
+                ) ? undefined : 'Select at least one design element.';
             default:
                 return undefined;
         }
@@ -386,6 +391,31 @@ export class PropertyInspector extends Component<{
                                 ))}
                             </div>
                         </details>
+                        {error && this.renderErrorIcon(error)}
+                    </div>
+                );
+            case ToolInputParameterType.DESIGN_ELEMENTS:
+                const selectedDesignElements = Array.isArray(value)
+                    ? value.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement)
+                    : [];
+                return (
+                    <div class="design-elements-parameter-control">
+                        {selectedDesignElements.length ? (
+                            <ul class="design-elements-parameter-list">
+                                {selectedDesignElements.map(element => (
+                                    <li key={element.id}>{element.name || element.id}</li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <div class="design-elements-parameter-empty">No design elements selected</div>
+                        )}
+                        <button
+                            type="button"
+                            class="design-elements-select-button"
+                            onClick={() => this.props.onDesignElementsSelect?.(param.id, selectedDesignElements)}
+                        >
+                            Select more
+                        </button>
                         {error && this.renderErrorIcon(error)}
                     </div>
                 );
