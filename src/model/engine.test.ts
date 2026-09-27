@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { PatternEngine } from './engine';
+import { DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignParameterElement, DesignServicesContainer } from './model';
 import { Point2D } from './geometry';
 import { ReferencePoint2D } from './shapes';
+import { ToolPointAbsolute } from './tools';
 
 describe('PatternEngine design element clicks', () => {
     it('preserves event listeners when design services are reset', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
-        engine.designServices = new DesignServicesContainer();
+        const tool = new ToolPointAbsolute('TPA');
+        engine.designServices = new DesignServicesContainer({ toolLibrary: [tool] });
         const emitter = engine.designServices.emitter;
 
         (engine as any).resetDesignServices();
 
         expect(engine.designServices.emitter).toBe(emitter);
+        expect(tool.designServices).toBe(engine.designServices);
     });
 
     it('emits and tracks the design element owning the clicked reference point', () => {
@@ -42,6 +45,111 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.selectedDesignElement).toBe(element);
         expect(classes.has('design-element-selected')).toBe(true);
         expect(emittedPayload).toEqual({ e: event, designElement: element });
+    });
+
+    it('only completes reference-point selection when an existing reference point is clicked', () => {
+        const element = new DrawnDesignElement({ id: 'point-1' });
+        const referencePoint = new ReferencePoint2D(new Point2D(12, 18), element.id);
+        element.outputShape = referencePoint;
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; });
+
+        engine.designElementClick({ target: { closest: () => null } } as unknown as MouseEvent);
+        expect(selected).toBeUndefined();
+
+        const target = { closest: () => ({ getAttribute: () => element.id }) } as unknown as Element;
+        engine.designElementClick({ target } as unknown as MouseEvent);
+
+        expect(selected).toBe(referencePoint);
+    });
+
+    it('marks every valid reference point selectable when no scope is provided', () => {
+        const firstPoint = new DrawnDesignElement({ id: 'point-1' });
+        const secondPoint = new DrawnDesignElement({ id: 'point-2' });
+        firstPoint.outputShape = new ReferencePoint2D(new Point2D(1, 2), firstPoint.id);
+        secondPoint.outputShape = new ReferencePoint2D(new Point2D(3, 4), secondPoint.id);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [firstPoint, secondPoint] });
+        const classes = new Map([firstPoint, secondPoint].map(element => [element.id, new Set<string>()]));
+        (engine as any).renderedElementGroups = new Map(Array.from(classes, ([id, classNames]) => [id, {
+            addClass: (className: string) => classNames.add(className),
+            removeClass: (className: string) => classNames.delete(className)
+        }]));
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, () => {});
+
+        expect(classes.get(firstPoint.id)?.has('design-element-selectable')).toBe(true);
+        expect(classes.get(secondPoint.id)?.has('design-element-selectable')).toBe(true);
+    });
+
+    it('only selects elements in scope and removes selectable classes when selection ends', () => {
+        const inScope = new DrawnDesignElement({ id: 'in-scope' });
+        const outOfScope = new DrawnDesignElement({ id: 'out-of-scope' });
+        inScope.outputShape = new ReferencePoint2D(new Point2D(1, 2), inScope.id);
+        outOfScope.outputShape = new ReferencePoint2D(new Point2D(3, 4), outOfScope.id);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [inScope, outOfScope] });
+        const classes = new Map([inScope, outOfScope].map(element => [element.id, new Set<string>()]));
+        (engine as any).renderedElementGroups = new Map(Array.from(classes, ([id, classNames]) => [id, {
+            addClass: (className: string) => classNames.add(className),
+            removeClass: (className: string) => classNames.delete(className)
+        }]));
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; }, [inScope]);
+
+        expect(classes.get(inScope.id)?.has('design-element-selectable')).toBe(true);
+        expect(classes.get(outOfScope.id)?.has('design-element-selectable')).toBe(false);
+        const targetFor = (element: DrawnDesignElement) => ({
+            target: { closest: () => ({ getAttribute: () => element.id }) }
+        } as unknown as MouseEvent);
+        engine.designElementClick(targetFor(outOfScope));
+        expect(selected).toBeUndefined();
+
+        engine.designElementClick(targetFor(inScope));
+
+        expect(selected).toBe(inScope.outputShape);
+        expect(classes.get(inScope.id)?.has('design-element-selectable')).toBe(false);
+        expect(classes.get(outOfScope.id)?.has('design-element-selectable')).toBe(false);
+    });
+
+    it('returns a design-space point when a location is selected', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        (engine as any).canvas = {
+            node: { style: { cursor: '' } },
+            point: (x: number, y: number) => ({ x: x / 2, y: y / 4 })
+        };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION, value => { selected = value; });
+
+        engine.designElementClick({
+            target: { closest: () => null },
+            clientX: 100,
+            clientY: 80
+        } as unknown as MouseEvent);
+
+        expect(selected).toEqual(new Point2D(50, 20));
+    });
+
+    it('returns an existing point in reference-point-or-location mode', () => {
+        const element = new DrawnDesignElement({ id: 'point-1' });
+        const referencePoint = new ReferencePoint2D(new Point2D(12, 18), element.id);
+        element.outputShape = referencePoint;
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION, value => { selected = value; });
+
+        const target = { closest: () => ({ getAttribute: () => element.id }) } as unknown as Element;
+        engine.designElementClick({ target } as unknown as MouseEvent);
+
+        expect(selected).toBe(referencePoint);
     });
 
     it('adds and removes the hovered class as the pointer enters and leaves an element', () => {

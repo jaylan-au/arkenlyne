@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DesignParameterElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DesignBoard, DesignParameterElement, DesignServicesContainer } from './model';
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance } from './tools';
 import { ValueExpression } from './value-expression';
+import { Point2D } from './geometry';
+import { ReferencePoint2D } from './shapes';
 
 describe('DrawnDesignElement input updates', () => {
+    it('defers tool execution until required reference-point inputs are supplied', () => {
+        const tool = new ToolPointAtAngleAndDistance('TPAAD');
+        const element = tool.createNewDesignElement(new DesignBoard({ idPrefix: 'A' }));
+
+        expect(element.outputShape).toBeUndefined();
+
+        element.setInputParameterValue('From', new ReferencePoint2D(new Point2D(10, 10), 'source'), false);
+        element.setInputParameterValue('Distance', 5, false);
+        element.executeOrderedUpdate();
+
+        expect(element.referencePoint.x).toBe(15);
+        expect(element.referencePoint.y).toBe(10);
+    });
+
     it('evaluates expression inputs in scope and records design parameter dependencies', () => {
         const designServices = new DesignServicesContainer();
         const parameter = new DesignParameterElement({ id: 'waist', name: 'waist', designServices });
@@ -80,6 +96,51 @@ describe('DrawnDesignElement input updates', () => {
         target.updateInputParameters();
 
         expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([source]);
+    });
+
+    it('updates reference point options and dependencies when the selected owner changes', () => {
+        const designServices = new DesignServicesContainer();
+        const sourceTool = new ToolPointAbsolute('TPA', { designServices });
+        const firstSource = new DrawnDesignElement({
+            id: 'first-source',
+            name: 'First point',
+            drawingTool: sourceTool,
+            designServices,
+            inputParameters: [{ id: 'X', value: 1 }, { id: 'Y', value: 2 }]
+        });
+        const secondSource = new DrawnDesignElement({
+            id: 'second-source',
+            name: 'Second point',
+            drawingTool: sourceTool,
+            designServices,
+            inputParameters: [{ id: 'X', value: 3 }, { id: 'Y', value: 4 }]
+        });
+        firstSource.executeOrderedUpdate();
+        secondSource.executeOrderedUpdate();
+        const nonPoint = new DrawnDesignElement({ id: 'non-point', designServices });
+        designServices.designElements.push(firstSource, secondSource, nonPoint);
+
+        const target = new DrawnDesignElement({
+            id: 'target',
+            drawingTool: new ToolPointAtAngleAndDistance('TPAAD', { designServices }),
+            designServices,
+            inputParameters: [
+                { id: 'From', value: firstSource },
+                { id: 'Angle', value: 0 },
+                { id: 'Distance', value: 5 }
+            ]
+        });
+        designServices.designElements.push(target);
+        target.executeOrderedUpdate();
+
+        expect(designServices.getReferencePointsInScopeForElementId(target.id)).toEqual([firstSource, secondSource]);
+        expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([firstSource]);
+
+        target.setInputParameterValue('From', secondSource);
+
+        expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([secondSource]);
+        expect(designServices.designElementGraph.getDependants(firstSource.id)).toEqual([]);
+        expect(designServices.designElementGraph.getDependants(secondSource.id).map(element => element.id)).toEqual(['target']);
     });
 
     it('replaces stale dependencies when input parameters change', () => {

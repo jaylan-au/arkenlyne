@@ -1,10 +1,19 @@
 import { Component, render } from 'preact';
 
 import './style.scss';
-import { PatternEngine } from './model/engine';
+import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
 import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, type ToastType } from './ui/ui-components';
-import { DrawnDesignElement } from './model/model';
+import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType } from './model/model';
 import { ValueExpression } from './model/value-expression';
+import { Point2D } from './model/geometry';
+import { ReferencePoint2D } from './model/shapes';
+import { ToolPointAbsolute } from './model/tools';
+
+type ToolCreationSession = {
+    tool: DrawingTool;
+    referenceParameters: DrawingToolParameter[];
+    referenceSelections: DesignAreaSelection[];
+};
 
 class App extends Component<
     { patternEngine: PatternEngine },
@@ -13,6 +22,7 @@ class App extends Component<
         toast?: { message: string; type: ToastType };
         toolPalettePosition: { x: number; y: number };
         isToolPaletteDragging: boolean;
+        creationSession?: ToolCreationSession;
     }
 > {
     private pendingParameterIds = new Set<string>();
@@ -40,9 +50,92 @@ class App extends Component<
         }
     }
 
-    handleToolSelect = (tool: any) => {
-        console.log('Tool selected:', tool.name);
-        // TODO: Implement tool activation logic
+    handleToolSelect = (tool: DrawingTool) => {
+        this.props.patternEngine.cancelDesignAreaSelection();
+        const referenceParameters = tool.getToolParameters().filter(
+            (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.REFERENCEPOINT
+        );
+        if (referenceParameters.length === 0) {
+            this.createToolElement({ tool, referenceParameters, referenceSelections: [] });
+            return;
+        }
+
+        this.setState({
+            creationSession: { tool, referenceParameters, referenceSelections: [] }
+        }, this.beginNextReferenceSelection);
+    };
+
+    beginNextReferenceSelection = () => {
+        if (!this.state.creationSession) return;
+        this.props.patternEngine.beginDesignAreaSelection(
+            DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION,
+            this.handleReferencePointSelected
+        );
+    };
+
+    handleReferencePointSelected = (selection: DesignAreaSelection) => {
+        const session = this.state.creationSession;
+        if (!session) return;
+
+        const referenceSelections = [...session.referenceSelections, selection];
+        const updatedSession = { ...session, referenceSelections };
+        if (referenceSelections.length === session.referenceParameters.length) {
+            this.createToolElement(updatedSession);
+        } else {
+            this.setState({ creationSession: updatedSession }, this.beginNextReferenceSelection);
+        }
+    };
+
+    createToolElement = (session: ToolCreationSession) => {
+        const { patternEngine } = this.props;
+        try {
+            const referenceValues = session.referenceSelections.map(selection => {
+                if (selection instanceof ReferencePoint2D) {
+                    const owner = patternEngine.designServices.designElements.find(
+                        element => element instanceof DrawnDesignElement &&
+                            (element.outputShape === selection || element.id === selection.label)
+                    );
+                    if (!(owner instanceof DrawnDesignElement)) {
+                        throw new Error('The selected reference point has no owning design element.');
+                    }
+                    return owner;
+                }
+
+                const pointTool = patternEngine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute);
+                if (!pointTool) throw new Error('The absolute point tool is unavailable.');
+
+                const pointElement = patternEngine.startNewDesignElement(pointTool, patternEngine.currentDesignBoard) as DrawnDesignElement;
+                pointElement.setInputParameterValue('X', selection.x, false);
+                pointElement.setInputParameterValue('Y', selection.y, false);
+                patternEngine.applyDataChange(pointElement);
+                if (!(pointElement.outputShape instanceof ReferencePoint2D)) {
+                    throw new Error('Could not create a reference point at that location.');
+                }
+                return pointElement;
+            });
+
+            const designElement = patternEngine.startNewDesignElement(
+                session.tool,
+                patternEngine.currentDesignBoard
+            ) as DrawnDesignElement;
+            session.referenceParameters.forEach((parameter, index) => {
+                designElement.setInputParameterValue(parameter.id, referenceValues[index], false);
+            });
+            patternEngine.applyDataChange(designElement);
+            this.setState({ selectedElement: designElement, creationSession: undefined });
+        } catch (error) {
+            patternEngine.cancelDesignAreaSelection();
+            this.setState({ creationSession: undefined });
+            const message = error instanceof Error ? error.message : 'Could not create the design element.';
+            this.showToast(message, 'error');
+        }
+    };
+
+    handleWindowKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape' || !this.state.creationSession) return;
+        event.preventDefault();
+        this.props.patternEngine.cancelDesignAreaSelection();
+        this.setState({ creationSession: undefined });
     };
 
     handleToolPalettePointerDown = (event: PointerEvent) => {
@@ -143,6 +236,11 @@ class App extends Component<
 
     componentWillUnmount() {
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
+        window.removeEventListener('keydown', this.handleWindowKeyDown);
+    }
+
+    componentDidMount() {
+        window.addEventListener('keydown', this.handleWindowKeyDown);
     }
 
     selectElement = (element: DrawnDesignElement) => {
@@ -151,7 +249,8 @@ class App extends Component<
 
     render() {
         const { patternEngine } = this.props;
-        const { selectedElement, toast, toolPalettePosition, isToolPaletteDragging } = this.state;
+        const { selectedElement, toast, toolPalettePosition, isToolPaletteDragging, creationSession } = this.state;
+        const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
 
         return (
             <>
@@ -183,6 +282,11 @@ class App extends Component<
                         Tool Palette
                     </button>
                     <div class="floating-tool-palette-content">
+                        {nextReferenceParameter && (
+                            <div class="tool-creation-prompt" role="status">
+                                Select {nextReferenceParameter.name} from a reference point or canvas location. Press Esc to cancel.
+                            </div>
+                        )}
                         <ToolPalette
                             tools={patternEngine.getToolLibrary()}
                             onToolSelect={this.handleToolSelect}

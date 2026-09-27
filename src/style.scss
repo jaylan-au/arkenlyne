@@ -95,6 +95,16 @@ body {
     padding: 10px;
 }
 
+.tool-creation-prompt {
+    margin-bottom: 10px;
+    padding: 8px;
+    border-left: 2px solid #6ed0bb;
+    background: #252525;
+    color: #c6d2cf;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
 .panel {
     flex: 1;
     display: flex;
@@ -354,19 +364,70 @@ body {
         cursor: pointer;
     }
 
-    .reference-point-input {
-        padding: 8px;
-        background: #1a1a1a;
+.reference-point-picker {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
         border: 1px solid #3a3a3a;
         border-radius: 3px;
-        color: #888;
-        font-size: 11px;
-        text-align: center;
+        background: #1a1a1a;
 
         &.input-error {
             border-color: #e45d5d;
             box-shadow: 0 0 0 1px rgba(228, 93, 93, 0.25);
         }
+
+        > summary {
+            padding: 8px;
+            color: #e0e0e0;
+            font-size: 11px;
+            cursor: pointer;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        &[open] > summary {
+            border-bottom: 1px solid #3a3a3a;
+        }
+    }
+
+    .reference-point-picker-options {
+        position: absolute;
+        z-index: 30;
+        top: 100%;
+        left: -1px;
+        right: -1px;
+        max-height: 180px;
+        overflow-y: auto;
+        border: 1px solid #3a3a3a;
+        border-radius: 0 0 3px 3px;
+        background: #1a1a1a;
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 8px;
+            border: 0;
+            background: transparent;
+            color: #e0e0e0;
+            font: inherit;
+            font-size: 11px;
+            text-align: left;
+            cursor: pointer;
+
+            &:hover,
+            &[aria-selected="true"] {
+                background: #303b38;
+            }
+        }
+    }
+
+    .reference-point-picker-empty {
+        padding: 8px;
+        color: #888;
+        font-size: 11px;
     }
 }
 
@@ -479,6 +540,11 @@ body {
 .design-element {
     cursor: pointer;
     transition: filter 120ms ease;
+}
+
+.design-element-selectable {
+    cursor: pointer;
+    filter: drop-shadow(0 0 2px rgba(110, 208, 187, 0.8));
 }
 
 .design-element-hovered {

@@ -3,6 +3,7 @@ import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignS
 import { DrawingTool } from "./model";
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointDistanceAlongLine } from "./tools";
 import { ReferencePoint2D } from "./shapes";
+import { Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 
 export interface PatternEngineOptions {
@@ -18,6 +19,14 @@ export interface ValueExpressionContext {
 }
 
 export const A4_VIEW_BOX = { x: 0, y: 0, width: 210, height: 297 };
+
+export const DesignAreaSelectMode = {
+    REFERENCE_POINT: "reference-point",
+    REFERENCE_POINT_OR_LOCATION: "reference-point-or-location"
+} as const;
+
+export type DesignAreaSelectMode = typeof DesignAreaSelectMode[keyof typeof DesignAreaSelectMode];
+export type DesignAreaSelection = Point2D | ReferencePoint2D;
 
 
 
@@ -40,6 +49,11 @@ export class PatternEngine {
     zoomFactor: number;
     minZoom: number;
     maxZoom: number;
+    private activeDesignAreaSelection?: {
+        mode: DesignAreaSelectMode;
+        onSelect: (selection: DesignAreaSelection) => void;
+        scope?: DesignElement[];
+    };
 
     //TODO Add some default layers and styles for new design files
 
@@ -78,6 +92,7 @@ export class PatternEngine {
 
         svgElement.addEventListener("pointerdown", (event: PointerEvent) => {
             if (event.button !== 0) return;
+            if (this.activeDesignAreaSelection) return;
             const target = event.target as Element | null;
             if (target?.closest?.("[data-design-element-id]")) return;
             lastPointer = { x: event.clientX, y: event.clientY };
@@ -151,7 +166,74 @@ export class PatternEngine {
         }
     }   
 
+    public beginDesignAreaSelection(
+        mode: DesignAreaSelectMode,
+        onSelect: (selection: DesignAreaSelection) => void,
+        scope?: DesignElement[]
+    ): void {
+        this.cancelDesignAreaSelection();
+        this.activeDesignAreaSelection = { mode, onSelect, scope };
+        for (const [elementId, elementGroup] of this.renderedElementGroups?.entries() ?? []) {
+            this.updateDesignElementSelectableClass(elementId, elementGroup);
+        }
+        this.canvas.node.style.cursor = mode === DesignAreaSelectMode.REFERENCE_POINT ? "pointer" : "crosshair";
+    }
+
+    public cancelDesignAreaSelection(): void {
+        this.activeDesignAreaSelection = undefined;
+        for (const elementGroup of this.renderedElementGroups?.values() ?? []) {
+            elementGroup.removeClass("design-element-selectable");
+        }
+        if (this.canvas?.node) this.canvas.node.style.cursor = "grab";
+    }
+
+    private isDesignElementSelectable(element: DesignElement): boolean {
+        const selection = this.activeDesignAreaSelection;
+        return !!selection &&
+            element instanceof DrawnDesignElement &&
+            element.outputShape instanceof ReferencePoint2D &&
+            (!selection.scope || selection.scope.includes(element));
+    }
+
+    private updateDesignElementSelectableClass(elementId: string, elementGroup: G): void {
+        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        if (designElement && this.isDesignElementSelectable(designElement)) {
+            elementGroup.addClass("design-element-selectable");
+        } else {
+            elementGroup.removeClass("design-element-selectable");
+        }
+    }
+
+    private handleDesignAreaSelection(event: MouseEvent): boolean {
+        const activeSelection = this.activeDesignAreaSelection;
+        if (!activeSelection) return false;
+
+        const target = event.target as Element | null;
+        const elementGroup = target?.closest?.("[data-design-element-id]");
+        const elementId = elementGroup?.getAttribute("data-design-element-id");
+        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        const referencePoint = designElement && this.isDesignElementSelectable(designElement)
+            ? (designElement as DrawnDesignElement).outputShape as ReferencePoint2D
+            : undefined;
+
+        if (referencePoint) {
+            this.cancelDesignAreaSelection();
+            activeSelection.onSelect(referencePoint);
+        } else if (
+            !elementGroup &&
+            activeSelection.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION
+        ) {
+            const point = this.canvas.point(event.clientX, event.clientY);
+            this.cancelDesignAreaSelection();
+            activeSelection.onSelect(new Point2D(point.x, point.y));
+        }
+
+        return true;
+    }
+
     public designElementClick(e : MouseEvent): void {
+        if (this.handleDesignAreaSelection(e)) return;
+
         const target = e.target as Element | null;
         const elementGroup = target?.closest?.("[data-design-element-id]");
         const elementId = elementGroup?.getAttribute("data-design-element-id");
@@ -219,6 +301,9 @@ export class PatternEngine {
         if (toolLibrarySnapshot) {
             this.designServices.toolLibrary = toolLibrarySnapshot;
         }
+        for (const tool of this.designServices.toolLibrary) {
+            tool.designServices = this.designServices;
+        }
         if (emitter) {
             this.designServices.emitter = emitter;
         }
@@ -258,6 +343,7 @@ export class PatternEngine {
         if (this.hoveredDesignElementId === element.id) {
             elementGroup.addClass("design-element-hovered");
         }
+        this.updateDesignElementSelectableClass(element.id, elementGroup);
         this.renderedElementGroups.set(element.id, elementGroup);
         if (element.drawingTool instanceof ToolPointAbsolute) {
             elementGroup.add(element.drawingTool.createSvgOutput(element));
@@ -267,6 +353,7 @@ export class PatternEngine {
     }
 
     public addToolToLibrary(tool: DrawingTool): void {
+        tool.designServices = this.designServices;
         this.designServices.toolLibrary.push(tool);
     }
 

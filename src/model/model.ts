@@ -341,14 +341,11 @@ export class ScopeResolver {
         return this.getRawScopeForElementId(elementId);
     }
 
-    public getReferencePointsInScopeForElementId(elementId: string): any[] {
-        //Only DrawnDesignElements have reference points 
-
-        let result = this.getRawScopeForElementId(elementId).filter(e => e instanceof DrawnDesignElement);
-
-        //TODO add additional filtering or mapping to actually return referencable points and objects (check if the design element does emit a valid reference or more than one)
-
-        return result;
+    public getReferencePointsInScopeForElementId(elementId: string): DrawnDesignElement[] {
+        return this.getRawScopeForElementId(elementId).filter(
+            (element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && element.outputShape instanceof ReferencePoint2D
+        );
     }
 
     public getValuesInScopeForElementId(elementId: string): any[] {
@@ -441,6 +438,10 @@ export abstract class DrawingTool {
             return inputParameter;
         }
 
+        if (toolParam.inputType === ToolInputParameterType.REFERENCEPOINT && inputParameter instanceof DrawnDesignElement) {
+            return inputParameter.outputShape;
+        }
+
         // Only evaluate expressions for NUMBER type parameters that accept expressions
         if (toolParam.inputType === ToolInputParameterType.NUMBER && toolParam.acceptsExpression) {
             // If the input is a ValueExpression, evaluate it with the current scope
@@ -528,8 +529,10 @@ export abstract class DrawingTool {
         newElement.designServices = this.designServices;
         newElement.inputParameters = this.initializeInputParameters();
         
-        // Execute the tool to generate the initial output shape
-        newElement.executeOrderedUpdate();
+        const hasAllRequiredInputs = this.toolParameters?.every(parameter =>
+            !parameter.required || newElement.inputParameters.some(input => input.id === parameter.id && input.value !== undefined)
+        ) ?? true;
+        if (hasAllRequiredInputs) newElement.executeOrderedUpdate();
         return newElement;
     }
 

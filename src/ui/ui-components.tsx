@@ -130,7 +130,10 @@ export class PropertyInspector extends Component<{
             case ToolInputParameterType.SELECT:
                 return param.options?.some(option => option === value) ? undefined : 'Choose a valid option.';
             case ToolInputParameterType.REFERENCEPOINT:
-                return value instanceof ReferencePoint2D ? undefined : 'Select a valid reference point.';
+                return value instanceof ReferencePoint2D ||
+                    (value instanceof DrawnDesignElement && value.outputShape instanceof ReferencePoint2D)
+                    ? undefined
+                    : 'Select a valid reference point.';
             default:
                 return undefined;
         }
@@ -211,11 +214,42 @@ export class PropertyInspector extends Component<{
                     </div>
                 );
             case ToolInputParameterType.REFERENCEPOINT:
+                const currentReferencePointOwner = value instanceof DrawnDesignElement
+                    ? value
+                    : this.props.selectedElement?.designServices?.designElements.find(
+                    element => element instanceof DrawnDesignElement &&
+                        (element.outputShape === value || (value instanceof ReferencePoint2D && element.id === value.label))
+                ) as DrawnDesignElement | undefined;
+                const referencePoints = this.props.selectedElement?.designServices?.getReferencePointsInScopeForElementId(
+                    this.props.selectedElement.id
+                ) ?? [];
                 return (
                     <div class="param-control-row">
-                        <div class={`reference-point-input ${error ? 'input-error' : ''}`} aria-invalid={!!error}>
-                            <span>[Reference Point Input]</span>
-                        </div>
+                        <details class={`reference-point-picker ${error ? 'input-error' : ''}`} aria-invalid={!!error}>
+                            <summary class="reference-point-picker-button">
+                                <span>{currentReferencePointOwner?.name || currentReferencePointOwner?.id || 'Select reference point'}</span>
+                            </summary>
+                            <div class="reference-point-picker-options" role="listbox" aria-label={`${param.name} reference points`}>
+                                {referencePoints.length === 0 ? (
+                                    <div class="reference-point-picker-empty">No reference points in scope</div>
+                                ) : referencePoints.map(owner => (
+                                    <button
+                                        key={owner.id}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={owner === value || owner.outputShape === value}
+                                        onClick={event => {
+                                            const picker = (event.currentTarget as HTMLElement).closest('details');
+                                            if (picker) picker.open = false;
+                                            this.handleParameterInput(param.id, owner);
+                                            this.handleParameterCommit();
+                                        }}
+                                    >
+                                        {owner.name || owner.id}
+                                    </button>
+                                ))}
+                            </div>
+                        </details>
                         {error && this.renderErrorIcon(error)}
                     </div>
                 );
