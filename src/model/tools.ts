@@ -70,6 +70,59 @@ export class ToolPointAbsolute extends DrawingTool {
 
 }
 
+export class ToolPointDeltaXY extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Point Delta X/Y";
+        this.description = "Creates a point offset by X and Y from a reference point.";
+        this.icon = "icon-point-delta-xy";
+        this.category = "Point";
+        this.initializeParameters();
+    }
+
+    private initializeParameters(): void {
+        this.addReferencePointParameter("From", "From Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "DeltaX",
+            name: "Delta X",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Horizontal offset from the reference point"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "DeltaY",
+            name: "Delta Y",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Vertical offset from the reference point"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const from = this.resolveInputParameterValue(inputParameters.From, "From", designElement.id);
+        const deltaX = this.resolveInputParameterValue(inputParameters.DeltaX, "DeltaX", designElement.id);
+        const deltaY = this.resolveInputParameterValue(inputParameters.DeltaY, "DeltaY", designElement.id);
+        if (!from || deltaX === undefined || deltaY === undefined ||
+            !Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
+            throw new Error("A reference point and finite X/Y offsets are required.");
+        }
+
+        const point = new Point2D(from.point.x + deltaX, from.point.y + deltaY);
+        const output = new ReferencePoint2D(point, designElement.id);
+        output.addConstructionShape(new Line2D(from.point, point));
+        designElement.setReferencePoint(point);
+        designElement.outputShape = output;
+        return output;
+    }
+}
+
+/**
+ * Tool for creating an associative translated copy of selected design elements. (this is a shell - the actual work is done by ToolTranslatedCopy)
+ *
+ * This tool does not perform the actual translation itself; it delegates the work to ToolTranslatedCopy.
+ */
 export class ToolTranslateCopy extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
@@ -105,6 +158,11 @@ export class ToolTranslateCopy extends DrawingTool {
     }
 }
 
+/**
+ * Tool for creating an associative rotated copy of selected design elements. (this is a shell - the actual work is done by ToolRotatedCopy)
+ *
+ * This tool does not perform the actual rotation itself; it delegates the work to ToolRotatedCopy.
+ */
 export class ToolRotateCopy extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
@@ -129,6 +187,11 @@ export class ToolRotateCopy extends DrawingTool {
     }
 }
 
+/**
+ * Tool for creating an associative reflected copy of selected design elements. (this is a shell - the actual work is done by ToolReflectedCopy)
+ *
+ * This tool does not perform the actual reflection itself; it delegates the work to ToolReflectedCopy.
+ */
 export class ToolReflectCopy extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
@@ -145,6 +208,7 @@ export class ToolReflectCopy extends DrawingTool {
         throw new Error("Reflect Copy creates one associative design element per source.");
     }
 }
+
 
 export class ToolTranslatedCopy extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {

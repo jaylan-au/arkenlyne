@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from './model';
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolTranslatedCopy } from './tools';
+import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D } from './shapes';
@@ -213,6 +213,31 @@ describe('DrawnDesignElement input updates', () => {
 
         expect(element.outputShape).toBeInstanceOf(Arc2D);
         expect((element.outputShape as Arc2D).center).toEqual(center.referencePoint);
+    });
+
+    it('creates a point at X/Y offsets from its selected reference point', () => {
+        const designServices = new DesignServicesContainer();
+        const origin = new DrawnDesignElement({ id: 'origin', designServices });
+        origin.setReferencePoint(new Point2D(10, 20));
+        origin.outputShape = new ReferencePoint2D(origin.referencePoint, origin.id);
+        designServices.designElements.push(origin);
+        const deltaPoint = new DrawnDesignElement({
+            id: 'delta-point',
+            designServices,
+            drawingTool: new ToolPointDeltaXY('TPDXY', { designServices }),
+            inputParameters: [
+                { id: 'From', value: origin },
+                { id: 'DeltaX', value: 3 },
+                { id: 'DeltaY', value: -5 }
+            ]
+        });
+        designServices.designElements.push(deltaPoint);
+
+        deltaPoint.executeOrderedUpdate();
+
+        expect(deltaPoint.getReferencePoint()).toEqual(new Point2D(13, 15));
+        expect(deltaPoint.outputShape).toBeInstanceOf(ReferencePoint2D);
+        expect(designServices.designElementGraph.getDependencies(deltaPoint.id)).toEqual([origin]);
     });
 
     it('resolves value expressions for the arc radius and both angles', () => {

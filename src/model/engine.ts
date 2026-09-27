@@ -10,6 +10,7 @@ import {
     ToolPointAtAngleAndDistanceFromLine,
     ToolPointBisector,
     ToolPointDistanceAlongLine,
+    ToolPointDeltaXY,
     ToolPointFractionOfLine,
     ToolPointIntersectionOfLines,
     ToolPointIntersectionXY,
@@ -954,6 +955,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolRotateCopy("TROTATE"));
         this.addToolToLibrary(new ToolReflectCopy("TREFLECT"));
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
+        this.addToolToLibrary(new ToolPointDeltaXY('TPDXY'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
         this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));
         this.addToolToLibrary(new ToolPointFractionOfLine('TPFOL'));
