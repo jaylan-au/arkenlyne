@@ -1,12 +1,195 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, ToolInputParameterType } from './model';
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance } from './tools';
+import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, LineStyleDescriptor, ToolInputParameterType } from './model';
+import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointIntersectionOfLines, ToolPointIntersectionXY } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
-import { Arc2D, ReferencePoint2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles } from './tools';
+import { Arc2D, Line2D, ReferencePoint2D } from './shapes';
+import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolFilletBetweenLines } from './tools';
 
 describe('DrawnDesignElement input updates', () => {
+    it('uses a configurable standard style for reference points', () => {
+        const originalStyle = ReferencePoint2D.standardStyle;
+        try {
+            ReferencePoint2D.setStandardStyle({ fillColor: '#ffcc00', strokeColor: '#112233' });
+            expect(ReferencePoint2D.standardStyle).toMatchObject({
+                fillColor: '#ffcc00',
+                strokeColor: '#112233'
+            });
+        } finally {
+            ReferencePoint2D.setStandardStyle(originalStyle);
+        }
+    });
+
+    it('uses the selected design style, falling back to the local style', () => {
+        const localStyle = new LineStyleDescriptor({ lineColor: '#123456', lineWidth: 2 });
+        const designStyle = new DesignStyle({
+            styleName: 'Bold',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#abcdef', lineWidth: 3 })
+        });
+        const element = new DrawnDesignElement({ localStyle, designStyle });
+
+        expect(element.getEffectiveStyle()).toBe(designStyle.styleDescriptor);
+        element.designStyle = undefined;
+        expect(element.getEffectiveStyle()).toBe(localStyle);
+    });
+
+    it('creates an arc between two selected points at the requested height', () => {
+        const designServices = new DesignServicesContainer();
+        const pointA = new ReferencePoint2D(new Point2D(0, 0), 'A');
+        const pointB = new ReferencePoint2D(new Point2D(10, 0), 'B');
+        const tool = new ToolArcBetweenPointsWithHeight('TABPWH', { designServices });
+        const element = new DrawnDesignElement({
+            id: 'arc-height',
+            designServices,
+            drawingTool: tool,
+            inputParameters: [
+                { id: 'PointA', value: pointA },
+                { id: 'PointB', value: pointB },
+                { id: 'Height', value: 2 }
+            ]
+        });
+
+        element.executeOrderedUpdate();
+
+        expect(element.outputShape).toBeInstanceOf(Arc2D);
+        expect((element.outputShape as Arc2D).center.x).toBeCloseTo(5);
+        expect((element.outputShape as Arc2D).center.y).toBeCloseTo(5.25);
+    });
+
+    it('creates a tangent fillet arc between two lines', () => {
+        const designServices = new DesignServicesContainer();
+        const tool = new ToolFilletBetweenLines('TFBL', { designServices });
+        const element = new DrawnDesignElement({
+            id: 'fillet',
+            designServices,
+            drawingTool: tool,
+            inputParameters: [
+                { id: 'PointA', value: new ReferencePoint2D(new Point2D(0, 0), 'A') },
+                { id: 'Corner', value: new ReferencePoint2D(new Point2D(0, 10), 'B') },
+                { id: 'PointC', value: new ReferencePoint2D(new Point2D(10, 10), 'C') },
+                { id: 'Radius', value: 1 }
+            ]
+        });
+
+        element.executeOrderedUpdate();
+
+        expect(element.outputShape).toBeInstanceOf(Arc2D);
+        expect((element.outputShape as Arc2D).center.x).toBeCloseTo(1);
+        expect((element.outputShape as Arc2D).center.y).toBeCloseTo(9);
+        expect((element.outputShape as Arc2D).radius).toBe(1);
+    });
+
+    it('adds a construction line from the middle point to the bisector output', () => {
+        const designServices = new DesignServicesContainer();
+        const points = [
+            new DrawnDesignElement({ id: 'a', designServices }),
+            new DrawnDesignElement({ id: 'b', designServices }),
+            new DrawnDesignElement({ id: 'c', designServices })
+        ];
+        [new Point2D(0, 0), new Point2D(10, 0), new Point2D(10, 10)].forEach((point, index) => {
+            points[index].setReferencePoint(point);
+            points[index].outputShape = new ReferencePoint2D(point, points[index].id);
+        });
+        designServices.designElements.push(...points);
+        const element = new DrawnDesignElement({
+            id: 'bisector',
+            designServices,
+            drawingTool: new ToolPointBisector('TPB', { designServices }),
+            inputParameters: [
+                { id: 'PointA', value: points[0] },
+                { id: 'PointB', value: points[1] },
+                { id: 'PointC', value: points[2] }
+            ]
+        });
+
+        element.executeOrderedUpdate();
+
+        expect(element.outputShape).toBeInstanceOf(ReferencePoint2D);
+        const pointShape = element.outputShape as ReferencePoint2D;
+        expect(pointShape.constructionShapes).toHaveLength(1);
+        expect(pointShape.constructionShapes[0]).toBeInstanceOf(Line2D);
+        expect((pointShape.constructionShapes[0] as Line2D).start).toEqual(points[1].referencePoint);
+        expect((pointShape.constructionShapes[0] as Line2D).end).toEqual(element.referencePoint);
+    });
+
+    it('adds a construction line from Point A to angle-from-line output', () => {
+        const designServices = new DesignServicesContainer();
+        const pointA = new DrawnDesignElement({ id: 'a', designServices });
+        const pointB = new DrawnDesignElement({ id: 'b', designServices });
+        pointA.setReferencePoint(new Point2D(0, 0));
+        pointB.setReferencePoint(new Point2D(10, 0));
+        pointA.outputShape = new ReferencePoint2D(pointA.referencePoint, pointA.id);
+        pointB.outputShape = new ReferencePoint2D(pointB.referencePoint, pointB.id);
+        designServices.designElements.push(pointA, pointB);
+        const element = new DrawnDesignElement({
+            id: 'offset-point',
+            designServices,
+            drawingTool: new ToolPointAtAngleAndDistanceFromLine('TPAADFL', { designServices }),
+            inputParameters: [
+                { id: 'PointA', value: pointA },
+                { id: 'PointB', value: pointB },
+                { id: 'AngleD', value: 90 },
+                { id: 'Distance', value: 5 }
+            ]
+        });
+
+        element.executeOrderedUpdate();
+
+        expect(element.outputShape).toBeInstanceOf(ReferencePoint2D);
+        const pointShape = element.outputShape as ReferencePoint2D;
+        expect(pointShape.constructionShapes).toHaveLength(1);
+        expect((pointShape.constructionShapes[0] as Line2D).start).toEqual(pointA.referencePoint);
+        expect((pointShape.constructionShapes[0] as Line2D).end).toEqual(element.referencePoint);
+    });
+
+    it('adds source geometry lines to XY and line-intersection outputs', () => {
+        const designServices = new DesignServicesContainer();
+        const points = [
+            new DrawnDesignElement({ id: 'a', designServices }),
+            new DrawnDesignElement({ id: 'b', designServices }),
+            new DrawnDesignElement({ id: 'c', designServices }),
+            new DrawnDesignElement({ id: 'd', designServices })
+        ];
+        [new Point2D(0, 0), new Point2D(10, 10), new Point2D(0, 10), new Point2D(10, 0)].forEach((point, index) => {
+            points[index].setReferencePoint(point);
+            points[index].outputShape = new ReferencePoint2D(point, points[index].id);
+        });
+        designServices.designElements.push(...points);
+
+        const xy = new DrawnDesignElement({
+            id: 'xy',
+            designServices,
+            drawingTool: new ToolPointIntersectionXY('TPIXY', { designServices }),
+            inputParameters: [{ id: 'PointX', value: points[1] }, { id: 'PointY', value: points[2] }]
+        });
+        xy.executeOrderedUpdate();
+        expect(xy.outputShape).toBeInstanceOf(ReferencePoint2D);
+        const xyShape = xy.outputShape as ReferencePoint2D;
+        expect(xyShape.constructionShapes).toHaveLength(2);
+        expect((xyShape.constructionShapes[0] as Line2D).end).toEqual(xy.referencePoint);
+        expect((xyShape.constructionShapes[1] as Line2D).end).toEqual(xy.referencePoint);
+
+        const intersection = new DrawnDesignElement({
+            id: 'intersection',
+            designServices,
+            drawingTool: new ToolPointIntersectionOfLines('TPIOL', { designServices }),
+            inputParameters: [
+                { id: 'Line1Point1', value: points[0] },
+                { id: 'Line1Point2', value: points[1] },
+                { id: 'Line2Point1', value: points[2] },
+                { id: 'Line2Point2', value: points[3] }
+            ]
+        });
+        intersection.executeOrderedUpdate();
+        expect(intersection.outputShape).toBeInstanceOf(ReferencePoint2D);
+        const intersectionShape = intersection.outputShape as ReferencePoint2D;
+        expect(intersectionShape.constructionShapes).toHaveLength(2);
+        expect((intersectionShape.constructionShapes[0] as Line2D).start).toEqual(points[0].referencePoint);
+        expect((intersectionShape.constructionShapes[0] as Line2D).end).toEqual(points[1].referencePoint);
+        expect((intersectionShape.constructionShapes[1] as Line2D).start).toEqual(points[2].referencePoint);
+        expect((intersectionShape.constructionShapes[1] as Line2D).end).toEqual(points[3].referencePoint);
+    });
+
     it('creates an arc from the selected center design element reference point', () => {
         const designServices = new DesignServicesContainer();
         const center = new DrawnDesignElement({ id: 'center', designServices });

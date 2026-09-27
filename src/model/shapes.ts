@@ -7,6 +7,13 @@ export type ShapeOutputStyle = {
     dashStyle?: string;
 };
 
+export type ReferencePointStandardStyle = {
+    fillColor: string;
+    strokeColor: string;
+    labelColor: string;
+    strokeWidth: number;
+};
+
 export abstract class Shape2D {
 
     public abstract getBoundingBox(): BoundingBox2D;
@@ -32,9 +39,12 @@ export class Line2D extends Shape2D {
         return new BoundingBox2D(new Point2D(minX, minY), new Point2D(maxX, maxY));
     }
 
-    public createSvgOutput(): G {
+    public createSvgOutput(style?: ShapeOutputStyle): G {
         const output = SVG().group();
-        output.line(this.start.x, this.start.y, this.end.x, this.end.y);
+        const line = output.line(this.start.x, this.start.y, this.end.x, this.end.y)
+            .fill("none")
+            .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
+        if (style?.dashStyle) line.attr("stroke-dasharray", style.dashStyle);
         return output;
     }
 }
@@ -82,9 +92,9 @@ export class ShapeGroup2D extends Shape2D {
         return bbox!;
     }
 
-    public createSvgOutput(): G {
+    public createSvgOutput(style?: ShapeOutputStyle): G {
         const output = SVG().group();
-        for (const shape of this.shapes.values()) output.add(shape.createSvgOutput());
+        for (const shape of this.shapes.values()) output.add(shape.createSvgOutput(style));
         return output;
     }
 }
@@ -107,9 +117,12 @@ export class Circle2D extends Shape2D {
         return new BoundingBox2D(new Point2D(minX, minY), new Point2D(maxX, maxY));
     }
 
-    public createSvgOutput(): G {
+    public createSvgOutput(style?: ShapeOutputStyle): G {
         const output = SVG().group();
-        output.circle(this.radius * 2).center(this.center.x, this.center.y);
+        output.circle(this.radius * 2)
+            .center(this.center.x, this.center.y)
+            .fill("none")
+            .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
         return output;
     }
 }
@@ -194,9 +207,9 @@ export class Text2D extends Shape2D {
         return new BoundingBox2D(this.position, this.position);
     }
 
-    public createSvgOutput(): G {
+    public createSvgOutput(style?: ShapeOutputStyle): G {
         const output = SVG().group();
-        output.text(this.text).move(this.position.x, this.position.y);
+        output.text(this.text).move(this.position.x, this.position.y).fill(style?.lineColor ?? "#000000");
         return output;
     }
 }
@@ -205,8 +218,16 @@ export class Text2D extends Shape2D {
  * Represents a reference point in 2D space with an optional label.
  */
 export class ReferencePoint2D extends Shape2D {
+    static standardStyle: ReferencePointStandardStyle = {
+        fillColor: "#f4f7f6",
+        strokeColor: "#27332f",
+        labelColor: "#172321",
+        strokeWidth: 1
+    };
+
     point: Point2D;
     label: string | null = null;
+    constructionShapes: Shape2D[] = [];
 
     // TODO Consider how to handle the size of the reference point
     pointRadius: number =  4;
@@ -218,6 +239,14 @@ export class ReferencePoint2D extends Shape2D {
         this.pointRadius = 4;
     }
 
+    public static setStandardStyle(style: Partial<ReferencePointStandardStyle>): void {
+        this.standardStyle = { ...this.standardStyle, ...style };
+    }
+
+    public addConstructionShape(shape: Shape2D): void {
+        this.constructionShapes.push(shape);
+    }
+
     public getBoundingBox(): BoundingBox2D {
         return new BoundingBox2D(
             new Point2D(this.point.x - this.pointRadius, this.point.y - this.pointRadius),
@@ -225,12 +254,17 @@ export class ReferencePoint2D extends Shape2D {
         );
     }
 
-    public createSvgOutput(): G {
-        let outputGroup = new ShapeGroup2D();
-
-        outputGroup.addShape("pointMarker", new Circle2D(this.point, this.pointRadius));
-        outputGroup.addShape("textLabel", new Text2D(new Point2D(this.point.x + this.pointRadius + 2, this.point.y - this.pointRadius - 2), this.label ?? ""));
-
-        return outputGroup.createSvgOutput();
+    public createSvgOutput(style?: ShapeOutputStyle): G {
+        const output = SVG().group();
+        const standardStyle = ReferencePoint2D.standardStyle;
+        output.circle(this.pointRadius * 2)
+            .center(this.point.x, this.point.y)
+            .fill(standardStyle.fillColor)
+            .stroke({ color: standardStyle.strokeColor, width: standardStyle.strokeWidth });
+        output.text(this.label ?? "")
+            .move(this.point.x + this.pointRadius + 2, this.point.y - this.pointRadius - 2)
+            .fill(standardStyle.labelColor);
+        for (const shape of this.constructionShapes) output.add(shape.createSvgOutput(style));
+        return output;
     }
 }   

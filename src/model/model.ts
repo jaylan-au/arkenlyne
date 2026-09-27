@@ -374,6 +374,7 @@ export class ScopeResolver {
 export type DesignServicesEvents = {
   'DesignElement:DataUpdate': DesignElement;
     'DesignElement:Deleted': DesignElement;
+        'User:ElementsSelected': { designElements: DrawnDesignElement[] };
     'User:ElementClicked': { e: MouseEvent; designElement: DrawnDesignElement };
 };
 
@@ -679,6 +680,10 @@ export class DrawnDesignElement extends DesignElement {
     public getReferencePoint(): Point2D {
         return this.referencePoint;
     };
+
+    public getEffectiveStyle(): LineStyleDescriptor {
+        return this.designStyle?.styleDescriptor ?? this.localStyle;
+    }
 
     public getBoundingBox(): BoundingBox2D {
         // TODO Implement the logic to calculate and return the bounding box of the drawn design element

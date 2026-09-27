@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
+import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D } from './geometry';
 import { Arc2D, ReferencePoint2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
@@ -14,7 +15,7 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA'
+            'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
         ]);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
     });
@@ -154,6 +155,61 @@ describe('PatternEngine design element clicks', () => {
         expect(classes.get(outOfScope.id)?.has('design-element-selectable')).toBe(false);
     });
 
+    it('selects every rendered element intersecting a drag box', () => {
+        const first = new DrawnDesignElement({ id: 'first' });
+        const second = new DrawnDesignElement({ id: 'second' });
+        const outside = new DrawnDesignElement({ id: 'outside' });
+        first.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 90);
+        second.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 90);
+        outside.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 90);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [first, second, outside] });
+        const selectedIds = new Map<string, Set<string>>();
+        const bounds = new Map([
+            [first.id, { x: 1, y: 1, width: 3, height: 3 }],
+            [second.id, { x: 8, y: 8, width: 3, height: 3 }],
+            [outside.id, { x: 30, y: 30, width: 3, height: 3 }]
+        ]);
+        (engine as any).renderedElementGroups = new Map([first, second, outside].map(element => {
+            const classes = new Set<string>();
+            selectedIds.set(element.id, classes);
+            return [element.id, {
+                node: { getBBox: () => bounds.get(element.id) },
+                addClass: (className: string) => classes.add(className),
+                removeClass: (className: string) => classes.delete(className)
+            }];
+        }));
+        let selection: DrawnDesignElement[] | undefined;
+        engine.designServices.emitter.on('User:ElementsSelected', payload => { selection = payload.designElements; });
+
+        const result = engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 10, maxY: 10 });
+
+        expect(result).toEqual([first, second]);
+        expect(selection).toEqual([first, second]);
+        expect(selectedIds.get(first.id)?.has('design-element-selected')).toBe(true);
+        expect(selectedIds.get(second.id)?.has('design-element-selected')).toBe(true);
+        expect(selectedIds.get(outside.id)?.has('design-element-selected')).toBe(false);
+    });
+
+    it('restricts drag selection to an active multiple-select scope', () => {
+        const inScope = new DrawnDesignElement({ id: 'in-scope' });
+        const outOfScope = new DrawnDesignElement({ id: 'out-of-scope' });
+        inScope.outputShape = new ReferencePoint2D(new Point2D(1, 1), inScope.id);
+        outOfScope.outputShape = new ReferencePoint2D(new Point2D(2, 2), outOfScope.id);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [inScope, outOfScope] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        (engine as any).selectionOverlayGroup = { clear: () => {} };
+        (engine as any).renderedElementGroups = new Map([inScope, outOfScope].map(element => [element.id, {
+            node: { getBBox: () => ({ x: 0, y: 0, width: 5, height: 5 }) },
+            addClass: () => {},
+            removeClass: () => {}
+        }]));
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, () => {}, [inScope], { allowMultiple: true });
+
+        expect(engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 10, maxY: 10 })).toEqual([inScope]);
+    });
+
     it('returns a design-space point when a location is selected', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.designServices = new DesignServicesContainer();
@@ -167,10 +223,70 @@ describe('PatternEngine design element clicks', () => {
         engine.designElementClick({
             target: { closest: () => null },
             clientX: 100,
-            clientY: 80
+            clientY: 80,
+            shiftKey: false
+        } as unknown as MouseEvent);
+        expect(selected).toBeUndefined();
+
+        engine.designElementClick({
+            target: { closest: () => null },
+            clientX: 100,
+            clientY: 80,
+            shiftKey: true
         } as unknown as MouseEvent);
 
         expect(selected).toEqual(new Point2D(50, 20));
+    });
+
+    it('creates a location from Shift+primary pointer-down but not an unmodified primary down', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        (engine as any).canvas = {
+            node: { style: { cursor: '' } },
+            point: (x: number, y: number) => ({ x: x / 2, y: y / 4 })
+        };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION, value => { selected = value; });
+        const pointerEvent = (button: number, shiftKey: boolean) => ({
+            button,
+            shiftKey,
+            altKey: false,
+            target: null,
+            clientX: 100,
+            clientY: 80,
+            preventDefault: () => {}
+        } as unknown as PointerEvent);
+
+        expect((engine as any).handleDesignAreaPointerDown(pointerEvent(0, false))).toBe(true);
+        expect(selected).toBeUndefined();
+
+        expect((engine as any).handleDesignAreaPointerDown(pointerEvent(0, true))).toBe(true);
+        expect(selected).toEqual(new Point2D(50, 20));
+    });
+
+    it('supports a configurable modifier for location picks', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        (engine as any).canvas = {
+            node: { style: { cursor: '' } },
+            point: (x: number, y: number) => ({ x, y })
+        };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(
+            DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION,
+            value => { selected = value; },
+            undefined,
+            { locationModifierKey: 'altKey' }
+        );
+
+        engine.designElementClick({
+            target: { closest: () => null },
+            clientX: 8,
+            clientY: 12,
+            altKey: true
+        } as unknown as MouseEvent);
+
+        expect(selected).toEqual(new Point2D(8, 12));
     });
 
     it('returns an existing point in reference-point-or-location mode', () => {
@@ -231,6 +347,56 @@ describe('PatternEngine design element clicks', () => {
             'update:dependant',
             'render:dependant'
         ]);
+    });
+});
+
+describe('PatternEngine design style operations', () => {
+    it('creates and edits design styles while rerendering elements that use them', () => {
+        const designStyle = new DesignStyle({
+            styleName: 'Original',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#112233', lineWidth: 1 })
+        });
+        const element = new DrawnDesignElement({ id: 'element', designStyle });
+        const designServices = new DesignServicesContainer({ designElements: [element] });
+        const designFile = { styles: [designStyle], designElements: [element] } as DesignFile;
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        const rendered: string[] = [];
+        (engine as any).renderDesignElement = (item: DrawnDesignElement) => rendered.push(item.id);
+
+        const saved = engine.saveDesignStyle(
+            'Renamed',
+            new LineStyleDescriptor({ lineColor: '#abcdef', lineWidth: 2 }),
+            'Original'
+        );
+
+        expect(saved).toBe(designStyle);
+        expect(designStyle.styleName).toBe('Renamed');
+        expect(element.getEffectiveStyle().lineColor).toBe('#abcdef');
+        expect(rendered).toEqual(['element']);
+    });
+
+    it('deletes styles and preserves their appearance as local style', () => {
+        const designStyle = new DesignStyle({
+            styleName: 'Accent',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#445566', lineWidth: 2, dashStyle: '4 2' })
+        });
+        const element = new DrawnDesignElement({ id: 'element', designStyle });
+        const designFile = { styles: [designStyle], designElements: [element], deleteStyle(name: string) {
+            this.styles = this.styles.filter(style => style.styleName !== name);
+        } } as unknown as DesignFile;
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        engine.currentDesignFile = designFile;
+        const rendered: string[] = [];
+        (engine as any).renderDesignElement = (item: DrawnDesignElement) => rendered.push(item.id);
+
+        expect(engine.deleteDesignStyle('Accent')).toBe(true);
+        expect(designFile.styles).toEqual([]);
+        expect(element.designStyle).toBeUndefined();
+        expect(element.localStyle).toMatchObject({ lineColor: '#445566', lineWidth: 2, dashStyle: '4 2' });
+        expect(rendered).toEqual(['element']);
     });
 });
 

@@ -1,5 +1,5 @@
 import { Component, h, type ComponentChildren } from 'preact';
-import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement } from '../model/model';
+import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignStyle, LineStyleDescriptor } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
@@ -11,6 +11,8 @@ import pointAngleDistanceFromLineIcon from '../assets/icon-point-angle-distance-
 import pointIntersectionXYIcon from '../assets/icon-point-intersection-xy.svg';
 import pointIntersectionOfLinesIcon from '../assets/icon-point-intersection-lines.svg';
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
+import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
+import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
 
 export type ToastType = 'info' | 'success' | 'error';
 
@@ -40,6 +42,8 @@ const toolIcons: Record<string, string> = {
     'icon-point-intersection': pointIntersectionXYIcon,
     'icon-point-intersection-lines': pointIntersectionOfLinesIcon,
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
+    'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
+    'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
 };
 
 /**
@@ -202,8 +206,10 @@ export class ModalDialog extends Component<{
  */
 export class PropertyInspector extends Component<{
     selectedElement?: DrawnDesignElement;
+    designStyles?: DesignStyle[];
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
+    onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
 }, { isDependencyDialogOpen: boolean }> {
     constructor(props: PropertyInspector['props']) {
@@ -417,6 +423,7 @@ export class PropertyInspector extends Component<{
         );
         const hasDependants = (designServices?.designElementGraph.getDependants(selectedElement.id).length ?? 0) > 0;
         const deleteTooltip = 'Cannot delete this element because other elements depend on it.';
+        const localStyle = selectedElement.localStyle;
 
         return (
             <div class="property-inspector-root">
@@ -468,6 +475,69 @@ export class PropertyInspector extends Component<{
                         </div>
                     </div>
                 )}
+
+                <div class="inspector-section">
+                    <div class="section-header">Style</div>
+                    <div class="section-content element-style-controls">
+                        <label class="param-label" for="design-element-style">Design style</label>
+                        <select
+                            id="design-element-style"
+                            value={selectedElement.designStyle?.styleName ?? ''}
+                            onChange={event => {
+                                const styleName = (event.currentTarget as HTMLSelectElement).value;
+                                const designStyle = this.props.designStyles?.find(style => style.styleName === styleName);
+                                this.props.onStyleChange?.(designStyle, localStyle);
+                            }}
+                        >
+                            <option value="">Local style</option>
+                            {this.props.designStyles?.map(style => (
+                                <option key={style.styleName} value={style.styleName}>{style.styleName}</option>
+                            ))}
+                        </select>
+                        {!selectedElement.designStyle && (
+                            <>
+                                <label class="param-label" for="local-style-color">Line color</label>
+                                <input
+                                    id="local-style-color"
+                                    type="color"
+                                    value={localStyle.lineColor.slice(0, 7)}
+                                    onInput={event => this.props.onStyleChange?.(
+                                        undefined,
+                                        new LineStyleDescriptor({ ...localStyle, lineColor: (event.currentTarget as HTMLInputElement).value })
+                                    )}
+                                />
+                                <label class="param-label" for="local-style-width">Line width</label>
+                                <input
+                                    id="local-style-width"
+                                    type="number"
+                                    min="0.1"
+                                    step="0.1"
+                                    value={localStyle.lineWidth}
+                                    onInput={event => {
+                                        const lineWidth = Number((event.currentTarget as HTMLInputElement).value);
+                                        if (Number.isFinite(lineWidth) && lineWidth > 0) {
+                                            this.props.onStyleChange?.(
+                                                undefined,
+                                                new LineStyleDescriptor({ ...localStyle, lineWidth })
+                                            );
+                                        }
+                                    }}
+                                />
+                                <label class="param-label" for="local-style-dash">Dash pattern</label>
+                                <input
+                                    id="local-style-dash"
+                                    type="text"
+                                    value={localStyle.dashStyle}
+                                    placeholder="Solid"
+                                    onInput={event => this.props.onStyleChange?.(
+                                        undefined,
+                                        new LineStyleDescriptor({ ...localStyle, dashStyle: (event.currentTarget as HTMLInputElement).value })
+                                    )}
+                                />
+                            </>
+                        )}
+                    </div>
+                </div>
 
                 <div class="inspector-actions">
                     <button type="button" class="apply-parameters" onClick={this.handleParameterCommit}>

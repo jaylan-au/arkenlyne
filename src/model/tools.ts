@@ -1,5 +1,5 @@
 import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement } from "./model";
-import { Shape2D,ReferencePoint2D, Arc2D } from "./shapes";
+import { Shape2D, ReferencePoint2D, Arc2D, Line2D } from "./shapes";
 import { Point2D, GeometryUtils } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
@@ -62,13 +62,9 @@ export class ToolPointAbsolute extends DrawingTool {
     }
 
     public createSvgOutput(designElement: DrawnDesignElement): G {
-        const point = designElement.getReferencePoint();
-        const output = SVG().group();
-        output.circle(8).center(point.x, point.y).fill(designElement.localStyle.lineColor);
-        output.text(designElement.id)
-            .move(point.x + 6, point.y - 6)
-            .fill(designElement.localStyle.lineColor);
-        return output;
+        return designElement.outputShape instanceof ReferencePoint2D
+            ? designElement.outputShape.createSvgOutput(designElement.getEffectiveStyle())
+            : SVG().group();
     }
 
 
@@ -129,6 +125,7 @@ export class ToolPointAtAngleAndDistance extends DrawingTool {
 
         let calculatedPoint = GeometryUtils.pointAtAngleDAndDistance(referencePoint.point, angle, distance);
         let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
+        returnedShape.addConstructionShape(new Line2D(referencePoint.point, calculatedPoint));
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
         designElement.outputShape = returnedShape;
@@ -270,6 +267,7 @@ export class ToolPointBisector extends DrawingTool {
         // Calculate the point on the bisector line at a default distance (e.g., 1 unit) from pointB
         let calculatedPoint = GeometryUtils.pointAtAngleDAndDistance(pointB.point, calculatedAngle, 1); 
         let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
+        returnedShape.addConstructionShape(new Line2D(pointB.point, calculatedPoint));
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
         designElement.outputShape = returnedShape;
@@ -327,6 +325,7 @@ export class ToolPointAtAngleAndDistanceFromLine extends DrawingTool {
 
         let calculatedPoint = GeometryUtils.pointAtAngleDAndDistanceFromLine(pointA.point, pointB.point, angleD, distance);
         let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
+        returnedShape.addConstructionShape(new Line2D(pointA.point, calculatedPoint));
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
         designElement.outputShape = returnedShape;
@@ -364,6 +363,8 @@ export class ToolPointIntersectionXY extends DrawingTool {
 
         let intersectionPoint = new Point2D(pointX.point.x, pointY.point.y);
         let returnedShape = new ReferencePoint2D(intersectionPoint, designElement.id);
+        returnedShape.addConstructionShape(new Line2D(pointX.point, intersectionPoint));
+        returnedShape.addConstructionShape(new Line2D(pointY.point, intersectionPoint));
 
         designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
         designElement.outputShape = returnedShape;
@@ -414,6 +415,8 @@ export class ToolPointIntersectionOfLines extends DrawingTool {
         }
 
         let returnedShape = new ReferencePoint2D(intersectionPoint, designElement.id);
+        returnedShape.addConstructionShape(new Line2D(line1Point1.point, line1Point2.point));
+        returnedShape.addConstructionShape(new Line2D(line2Point1.point, line2Point2.point));
 
         designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
         designElement.outputShape = returnedShape;
@@ -483,6 +486,89 @@ export class ToolArcFromCenterRadiusAngles extends DrawingTool {
     }
 }
 //TODO create a tool that creates an arc using two points and a specified height
+export class ToolArcBetweenPointsWithHeight extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Arc Between Points with Height";
+        this.description = "Creates an arc between two reference points with a specified height.";
+        this.icon = "icon-arc-between-points-height";
+        this.category = "Arc";
+        this.initializeParameters();
+    }
+
+    initializeParameters(): void {
+        this.addReferencePointParameter("PointA", "Start Point");
+        this.addReferencePointParameter("PointB", "End Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Height",
+            name: "Height",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 10,
+            description: "Distance the arc rises from the chord between the points"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const pointA: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointA"], "PointA", designElement.id);
+        const pointB: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointB"], "PointB", designElement.id);
+        const height = this.resolveInputParameterValue(inputParameters["Height"], "Height", designElement.id);
+        if (!pointA || !pointB || height === undefined) {
+            throw new Error("Start point, end point, and arc height are required.");
+        }
+
+        const arc = Arc2D.fromArcTypeR2D(
+            GeometryUtils.arcBetweenPointsWithHeight(pointA.point, pointB.point, height)
+        );
+        designElement.setReferencePoint(arc.center);
+        designElement.outputShape = arc;
+        return arc;
+    }
+}
+
+
+//TODO create a tool that creates a fillet between two lines
+export class ToolFilletBetweenLines extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Fillet Between Lines";
+        this.description = "Creates a tangent fillet arc between two lines meeting at a point.";
+        this.icon = "icon-arc-fillet-between-lines";
+        this.category = "Arc";
+        this.initializeParameters();
+    }
+
+    initializeParameters(): void {
+        this.addReferencePointParameter("PointA", "First Line Point");
+        this.addReferencePointParameter("Corner", "Corner Point");
+        this.addReferencePointParameter("PointC", "Second Line Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Radius",
+            name: "Radius",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 10,
+            description: "Radius of the tangent fillet"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const pointA: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointA"], "PointA", designElement.id);
+        const corner: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Corner"], "Corner", designElement.id);
+        const pointC: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointC"], "PointC", designElement.id);
+        const radius = this.resolveInputParameterValue(inputParameters["Radius"], "Radius", designElement.id);
+        if (!pointA || !corner || !pointC || radius === undefined) {
+            throw new Error("Both line points, the corner point, and fillet radius are required.");
+        }
+
+        const arc = Arc2D.fromArcTypeR2D(
+            GeometryUtils.filletBetweenLines(pointA.point, corner.point, pointC.point, radius)
+        );
+        designElement.setReferencePoint(arc.center);
+        designElement.outputShape = arc;
+        return arc;
+    }
+}
 
 
 // export const AvailableTools = [

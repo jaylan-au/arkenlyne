@@ -20,6 +20,20 @@ export class Point2D {
     }
 }
 
+export class LineType2D {
+    start: Point2D;
+    end: Point2D;
+
+    constructor(start: Point2D, end: Point2D) {
+        this.start = start;
+        this.end = end;
+    }
+
+    public static fromPoints(start: Point2D, end: Point2D): LineType2D {
+        return new LineType2D(start, end);
+    }
+}
+
 export class BoundingBox2D {
     min: Point2D;
     max: Point2D;
@@ -200,10 +214,14 @@ export class GeometryUtils {
      * @returns An Arc2D object representing the arc between pointA and pointB with the specified height.
      */
     public static arcBetweenPointsWithHeight(pointA: Point2D, pointB: Point2D, height: number): ArcTypeR2D {
+        if (!Number.isFinite(height) || height <= 0) {
+            throw new Error("Arc height must be a positive finite number.");
+        }
         const midPoint = GeometryUtils.midpointBetweenPoints(pointA, pointB);
         const dx = pointB.x - pointA.x;
         const dy = pointB.y - pointA.y;
         const q = Math.sqrt(dx * dx + dy * dy);
+        if (q === 0) throw new Error("Arc endpoints must be different points.");
         const r = (q * q) / (8 * height) + height / 2;
         const angle = Math.atan2(dy, dx);
         const centerX = midPoint.x - (r - height) * Math.sin(angle);
@@ -212,5 +230,83 @@ export class GeometryUtils {
         const startAngle = Math.atan2(pointA.y - centerY, pointA.x - centerX);
         const endAngle = Math.atan2(pointB.y - centerY, pointB.x - centerX);
         return new ArcTypeR2D(center, r, startAngle, endAngle);
+    }
+
+    public static filletBetweenLines(pointA: Point2D, pointB: Point2D, pointC: Point2D, radius: number): ArcTypeR2D {
+        if (!Number.isFinite(radius) || radius <= 0) {
+            throw new Error("Fillet radius must be a positive finite number.");
+        }
+
+        const vectorA = new Point2D(pointA.x - pointB.x, pointA.y - pointB.y);
+        const vectorC = new Point2D(pointC.x - pointB.x, pointC.y - pointB.y);
+        const lengthA = Math.hypot(vectorA.x, vectorA.y);
+        const lengthC = Math.hypot(vectorC.x, vectorC.y);
+        if (lengthA === 0 || lengthC === 0) {
+            throw new Error("Fillet points must define two non-zero line segments.");
+        }
+
+        const unitA = new Point2D(vectorA.x / lengthA, vectorA.y / lengthA);
+        const unitC = new Point2D(vectorC.x / lengthC, vectorC.y / lengthC);
+        const dot = Math.max(-1, Math.min(1, unitA.x * unitC.x + unitA.y * unitC.y));
+        const halfAngle = Math.acos(dot) / 2;
+        const tangent = Math.tan(halfAngle);
+        const bisectorLength = Math.hypot(unitA.x + unitC.x, unitA.y + unitC.y);
+        if (tangent === 0 || bisectorLength === 0) {
+            throw new Error("Fillet cannot be constructed for collinear lines.");
+        }
+
+        const tangentDistance = radius / tangent;
+        if (tangentDistance > lengthA || tangentDistance > lengthC) {
+            throw new Error("Fillet radius is too large for the available line segments.");
+        }
+
+        const tangentA = new Point2D(
+            pointB.x + unitA.x * tangentDistance,
+            pointB.y + unitA.y * tangentDistance
+        );
+        const tangentC = new Point2D(
+            pointB.x + unitC.x * tangentDistance,
+            pointB.y + unitC.y * tangentDistance
+        );
+        const bisectorScale = radius / Math.sin(halfAngle) / bisectorLength;
+        const center = new Point2D(
+            pointB.x + (unitA.x + unitC.x) * bisectorScale,
+            pointB.y + (unitA.y + unitC.y) * bisectorScale
+        );
+
+        const angleA = Math.atan2(tangentA.y - center.y, tangentA.x - center.x);
+        const angleC = Math.atan2(tangentC.y - center.y, tangentC.x - center.x);
+        const cross = unitA.x * unitC.y - unitA.y * unitC.x;
+        return cross > 0
+            ? new ArcTypeR2D(center, radius, angleC, angleA)
+            : new ArcTypeR2D(center, radius, angleA, angleC);
+    }
+
+    public static chamferBetweenLines(pointA: Point2D, pointB: Point2D, pointC: Point2D, distance: number): LineType2D {
+        // Calculate the direction vectors of the two lines
+        const v1x = pointB.x - pointA.x;
+        const v1y = pointB.y - pointA.y;
+        const v2x = pointB.x - pointC.x;
+        const v2y = pointB.y - pointC.y;
+
+        // Normalize the direction vectors
+        const magV1 = Math.sqrt(v1x * v1x + v1y * v1y);
+        const magV2 = Math.sqrt(v2x * v2x + v2y * v2y);
+        const nV1x = v1x / magV1;
+        const nV1y = v1y / magV1;
+        const nV2x = v2x / magV2;
+        const nV2y = v2y / magV2;
+
+        // Calculate the chamfer points
+        const chamferPoint1X = pointB.x - nV1x * distance;
+        const chamferPoint1Y = pointB.y - nV1y * distance;
+        const chamferPoint2X = pointB.x - nV2x * distance;
+        const chamferPoint2Y = pointB.y - nV2y * distance;
+
+        const chamferPoint1 = new Point2D(chamferPoint1X, chamferPoint1Y);
+        const chamferPoint2 = new Point2D(chamferPoint2X, chamferPoint2Y);
+
+        return new LineType2D(chamferPoint1, chamferPoint2);
+    
     }
 }

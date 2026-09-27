@@ -1,8 +1,10 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DrawnDesignElement } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor } from "./model";
 import { DrawingTool } from "./model";
 import {
+    ToolArcBetweenPointsWithHeight,
     ToolArcFromCenterRadiusAngles,
+    ToolFilletBetweenLines,
     ToolPointAbsolute,
     ToolPointAtAngleAndDistance,
     ToolPointAtAngleAndDistanceFromLine,
@@ -37,6 +39,10 @@ export const DesignAreaSelectMode = {
 
 export type DesignAreaSelectMode = typeof DesignAreaSelectMode[keyof typeof DesignAreaSelectMode];
 export type DesignAreaSelection = Point2D | ReferencePoint2D;
+export type DesignAreaSelectionOptions = {
+    allowMultiple?: boolean;
+    locationModifierKey?: 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
+};
 
 
 
@@ -53,7 +59,11 @@ export class PatternEngine {
     currentDesignFile: DesignFile | undefined;
     currentDesignBoard: DesignBoard | undefined;
     selectedDesignElement: DrawnDesignElement | undefined;
+    selectedDesignElements: DrawnDesignElement[] = [];
     private renderedElementGroups = new Map<string, G>();
+    private selectionOverlayGroup!: G;
+    private pendingClickElementId?: string;
+    private suppressNextClick = false;
     private hoveredDesignElementId: string | undefined;
     defaultViewBox: { x: number; y: number; width: number; height: number };
     zoomFactor: number;
@@ -63,6 +73,8 @@ export class PatternEngine {
         mode: DesignAreaSelectMode;
         onSelect: (selection: DesignAreaSelection) => void;
         scope?: DesignElement[];
+        allowMultiple: boolean;
+        locationModifierKey: 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
     };
 
     //TODO Add some default layers and styles for new design files
@@ -92,48 +104,123 @@ export class PatternEngine {
             .size("100%", "100%")
             .viewbox(this.defaultViewBox);
         this.primaryGroup = this.canvas.group().id("primaryGroup");
+    this.selectionOverlayGroup = this.canvas.group().id("selectionOverlay").attr("pointer-events", "none");
 
         this.enableCanvasNavigation();
     }
 
     private enableCanvasNavigation(): void {
         const svgElement = this.canvas.node;
-        let lastPointer: { x: number; y: number } | undefined;
+        let panGesture: { pointerId: number; x: number; y: number } | undefined;
+        let selectionGesture: {
+            pointerId: number;
+            startClientX: number;
+            startClientY: number;
+            startPoint: Point2D;
+            currentPoint: Point2D;
+            moved: boolean;
+        } | undefined;
+        const dragThreshold = 3;
+        const restoreCursor = () => {
+            const selectionMode = this.activeDesignAreaSelection;
+            svgElement.style.cursor = selectionMode
+                ? selectionMode.mode === DesignAreaSelectMode.REFERENCE_POINT ? "pointer" : "crosshair"
+                : "grab";
+        };
+        const releasePointer = (pointerId: number) => {
+            if (svgElement.hasPointerCapture(pointerId)) svgElement.releasePointerCapture(pointerId);
+        };
 
         svgElement.addEventListener("pointerdown", (event: PointerEvent) => {
+            this.suppressNextClick = false;
+            const shouldPan = event.button === 1 || (event.button === 0 && event.altKey);
+            if (shouldPan) {
+                event.preventDefault();
+                panGesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+                this.pendingClickElementId = undefined;
+                svgElement.setPointerCapture(event.pointerId);
+                svgElement.style.cursor = "grabbing";
+                return;
+            }
+            if (this.handleDesignAreaPointerDown(event)) return;
             if (event.button !== 0) return;
-            if (this.activeDesignAreaSelection) return;
+
             const target = event.target as Element | null;
-            if (target?.closest?.("[data-design-element-id]")) return;
-            lastPointer = { x: event.clientX, y: event.clientY };
+            const elementGroup = target?.closest?.("[data-design-element-id]");
+            this.pendingClickElementId = elementGroup?.getAttribute("data-design-element-id") ?? undefined;
+            const startPoint = this.canvas.point(event.clientX, event.clientY);
+            selectionGesture = {
+                pointerId: event.pointerId,
+                startClientX: event.clientX,
+                startClientY: event.clientY,
+                startPoint: new Point2D(startPoint.x, startPoint.y),
+                currentPoint: new Point2D(startPoint.x, startPoint.y),
+                moved: false
+            };
             svgElement.setPointerCapture(event.pointerId);
-            svgElement.style.cursor = "grabbing";
         });
 
         svgElement.addEventListener("pointermove", (event: PointerEvent) => {
-            if (!lastPointer) return;
+            if (panGesture?.pointerId === event.pointerId) {
+                const bounds = svgElement.getBoundingClientRect();
+                const viewBox = this.canvas.viewbox();
+                const deltaX = (event.clientX - panGesture.x) * viewBox.width / bounds.width;
+                const deltaY = (event.clientY - panGesture.y) * viewBox.height / bounds.height;
+                this.canvas.viewbox(viewBox.x - deltaX, viewBox.y - deltaY, viewBox.width, viewBox.height);
+                panGesture.x = event.clientX;
+                panGesture.y = event.clientY;
+                return;
+            }
 
-            const bounds = svgElement.getBoundingClientRect();
-            const viewBox = this.canvas.viewbox();
-            const deltaX = (event.clientX - lastPointer.x) * viewBox.width / bounds.width;
-            const deltaY = (event.clientY - lastPointer.y) * viewBox.height / bounds.height;
-            this.canvas.viewbox(viewBox.x - deltaX, viewBox.y - deltaY, viewBox.width, viewBox.height);
-            lastPointer = { x: event.clientX, y: event.clientY };
+            if (selectionGesture?.pointerId !== event.pointerId) return;
+            const deltaX = event.clientX - selectionGesture.startClientX;
+            const deltaY = event.clientY - selectionGesture.startClientY;
+            if (!selectionGesture.moved && Math.hypot(deltaX, deltaY) >= dragThreshold) {
+                selectionGesture.moved = true;
+            }
+            const point = this.canvas.point(event.clientX, event.clientY);
+            selectionGesture.currentPoint = new Point2D(point.x, point.y);
+            if (selectionGesture.moved) this.renderSelectionBox(selectionGesture.startPoint, selectionGesture.currentPoint);
         });
 
-        const stopPanning = (event: PointerEvent) => {
-            if (!lastPointer) return;
-            lastPointer = undefined;
-            if (svgElement.hasPointerCapture(event.pointerId)) {
-                svgElement.releasePointerCapture(event.pointerId);
+        const stopGesture = (event: PointerEvent, cancelled = false) => {
+            if (panGesture?.pointerId === event.pointerId) {
+                panGesture = undefined;
+                releasePointer(event.pointerId);
+                restoreCursor();
+                this.suppressNextClick = !cancelled;
+                if (this.suppressNextClick) setTimeout(() => { this.suppressNextClick = false; }, 0);
+                return;
             }
-            svgElement.style.cursor = "grab";
+
+            if (selectionGesture?.pointerId !== event.pointerId) return;
+            const gesture = selectionGesture;
+            selectionGesture = undefined;
+            releasePointer(event.pointerId);
+            this.selectionOverlayGroup.clear();
+            restoreCursor();
+            if (cancelled) {
+                this.pendingClickElementId = undefined;
+                return;
+            }
+            if (gesture.moved) {
+                const minX = Math.min(gesture.startPoint.x, gesture.currentPoint.x);
+                const minY = Math.min(gesture.startPoint.y, gesture.currentPoint.y);
+                const maxX = Math.max(gesture.startPoint.x, gesture.currentPoint.x);
+                const maxY = Math.max(gesture.startPoint.y, gesture.currentPoint.y);
+                this.selectDesignElementsInBox({ minX, minY, maxX, maxY });
+                this.pendingClickElementId = undefined;
+                this.suppressNextClick = true;
+                setTimeout(() => { this.suppressNextClick = false; }, 0);
+            }
         };
-        svgElement.addEventListener("pointerup", stopPanning);
-        svgElement.addEventListener("pointercancel", stopPanning);
+        svgElement.addEventListener("pointerup", event => stopGesture(event));
+        svgElement.addEventListener("pointercancel", event => stopGesture(event, true));
         svgElement.addEventListener("lostpointercapture", () => {
-            lastPointer = undefined;
-            svgElement.style.cursor = "grab";
+            panGesture = undefined;
+            selectionGesture = undefined;
+            this.selectionOverlayGroup.clear();
+            restoreCursor();
         });
 
         svgElement.addEventListener("wheel", (event: WheelEvent) => {
@@ -162,9 +249,92 @@ export class PatternEngine {
         }, { passive: false });
 
         svgElement.addEventListener("click", (event: MouseEvent) => this.designElementClick(event));
+        svgElement.addEventListener("contextmenu", (event: MouseEvent) => {
+            const selection = this.activeDesignAreaSelection;
+            if (selection?.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION &&
+                selection.locationModifierKey === 'ctrlKey' && event.ctrlKey) {
+                event.preventDefault();
+            }
+        });
         svgElement.addEventListener("pointerover", (event: PointerEvent) => this.designElementHover(event, true));
         svgElement.addEventListener("pointerout", (event: PointerEvent) => this.designElementHover(event, false));
         svgElement.style.cursor = "grab";
+    }
+
+    private handleDesignAreaPointerDown(event: PointerEvent): boolean {
+        const selection = this.activeDesignAreaSelection;
+        if (!selection || selection.allowMultiple) return false;
+
+        const isModifiedSecondaryClick = selection.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION &&
+            event.button === 2 && event[selection.locationModifierKey];
+        if (event.button !== 0 && !isModifiedSecondaryClick) return false;
+
+        event.preventDefault();
+        const target = event.target as Element | null;
+        const elementGroup = target?.closest?.("[data-design-element-id]");
+        const elementId = elementGroup?.getAttribute("data-design-element-id");
+        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        if (designElement && this.isDesignElementSelectable(designElement)) {
+            const referencePoint = (designElement as DrawnDesignElement).outputShape as ReferencePoint2D;
+            this.cancelDesignAreaSelection();
+            selection.onSelect(referencePoint);
+            this.suppressNextClick = true;
+            return true;
+        }
+
+        if (
+            selection.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION &&
+            event[selection.locationModifierKey]
+        ) {
+            const point = this.canvas.point(event.clientX, event.clientY);
+            this.cancelDesignAreaSelection();
+            selection.onSelect(new Point2D(point.x, point.y));
+            this.suppressNextClick = true;
+        }
+        return true;
+    }
+
+    private renderSelectionBox(startPoint: Point2D, endPoint: Point2D): void {
+        const minX = Math.min(startPoint.x, endPoint.x);
+        const minY = Math.min(startPoint.y, endPoint.y);
+        const width = Math.abs(endPoint.x - startPoint.x);
+        const height = Math.abs(endPoint.y - startPoint.y);
+        this.selectionOverlayGroup.clear();
+        this.selectionOverlayGroup.rect(width, height)
+            .move(minX, minY)
+            .fill({ color: "#6ed0bb", opacity: 0.16 })
+            .stroke({ color: "#288b78", width: 0.6, dasharray: "3 2" });
+    }
+
+    public selectDesignElementsInBox(box: { minX: number; minY: number; maxX: number; maxY: number }): DrawnDesignElement[] {
+        const selectionMode = this.activeDesignAreaSelection;
+        const selected = this.designServices.designElements.filter((element): element is DrawnDesignElement => {
+            if (!(element instanceof DrawnDesignElement) || !element.outputShape) return false;
+            if (selectionMode && (!selectionMode.allowMultiple || !this.isDesignElementSelectable(element))) return false;
+
+            const node = this.renderedElementGroups.get(element.id)?.node;
+            if (!node) return false;
+            try {
+                const bounds = node.getBBox();
+                return bounds.x <= box.maxX && bounds.x + bounds.width >= box.minX &&
+                    bounds.y <= box.maxY && bounds.y + bounds.height >= box.minY;
+            } catch {
+                return false;
+            }
+        });
+
+        this.setSelectedDesignElements(selected);
+        this.designServices.emitter.emit("User:ElementsSelected", { designElements: selected });
+        return selected;
+    }
+
+    private setSelectedDesignElements(elements: DrawnDesignElement[]): void {
+        for (const selected of this.selectedDesignElements ?? []) {
+            this.renderedElementGroups.get(selected.id)?.removeClass("design-element-selected");
+        }
+        this.selectedDesignElements = elements;
+        this.selectedDesignElement = elements[0];
+        for (const element of elements) this.renderedElementGroups.get(element.id)?.addClass("design-element-selected");
     }
 
     public applyDataChange(updatedDesignElement: DesignElement): void {
@@ -175,6 +345,55 @@ export class PatternEngine {
             this.renderDesignElement(element);
         }
     }   
+
+    public saveDesignStyle(
+        styleName: string,
+        styleDescriptor: LineStyleDescriptor,
+        existingName?: string
+    ): DesignStyle {
+        if (!this.currentDesignFile) throw new Error("No current design file set.");
+        const normalizedName = styleName.trim();
+        if (!normalizedName) throw new Error("A design style name is required.");
+        if (!Number.isFinite(styleDescriptor.lineWidth) || styleDescriptor.lineWidth <= 0) {
+            throw new Error("Line width must be a positive number.");
+        }
+
+        const styles = this.currentDesignFile.styles;
+        const existingStyle = existingName
+            ? styles.find(style => style.styleName === existingName)
+            : undefined;
+        if (existingName && !existingStyle) throw new Error(`Design style "${existingName}" no longer exists.`);
+        const duplicate = styles.find(style => style.styleName === normalizedName && style !== existingStyle);
+        if (duplicate) throw new Error(`A design style named "${normalizedName}" already exists.`);
+
+        const savedStyle = existingStyle ?? new DesignStyle();
+        savedStyle.styleName = normalizedName;
+        savedStyle.styleDescriptor = new LineStyleDescriptor(styleDescriptor);
+        if (!existingStyle) this.currentDesignFile.addStyle(savedStyle);
+
+        for (const element of this.currentDesignFile.designElements) {
+            if (element instanceof DrawnDesignElement && element.designStyle === savedStyle) {
+                this.renderDesignElement(element);
+            }
+        }
+        return savedStyle;
+    }
+
+    public deleteDesignStyle(styleName: string): boolean {
+        if (!this.currentDesignFile) return false;
+        const style = this.currentDesignFile.styles.find(item => item.styleName === styleName);
+        if (!style) return false;
+
+        for (const element of this.currentDesignFile.designElements) {
+            if (element instanceof DrawnDesignElement && element.designStyle === style) {
+                element.localStyle = new LineStyleDescriptor(style.styleDescriptor);
+                element.designStyle = undefined;
+                this.renderDesignElement(element);
+            }
+        }
+        this.currentDesignFile.deleteStyle(styleName);
+        return true;
+    }
 
     public getNextDesignParameterId(): string {
         if (!this.currentDesignFile) throw new Error("No current design file set.");
@@ -292,7 +511,13 @@ export class PatternEngine {
 
         this.renderedElementGroups.get(designElement.id)?.remove();
         this.renderedElementGroups.delete(designElement.id);
-        if (this.selectedDesignElement?.id === designElement.id) this.selectedDesignElement = undefined;
+        const selectedDesignElements = this.selectedDesignElements ?? [];
+        if (selectedDesignElements.some(element => element.id === designElement.id)) {
+            this.setSelectedDesignElements(selectedDesignElements.filter(element => element.id !== designElement.id));
+        }
+        if (this.selectedDesignElement?.id === designElement.id) {
+            this.selectedDesignElement = this.selectedDesignElements?.[0];
+        }
         if (this.hoveredDesignElementId === designElement.id) this.hoveredDesignElementId = undefined;
         if (this.activeDesignAreaSelection?.scope) {
             this.activeDesignAreaSelection.scope = this.activeDesignAreaSelection.scope.filter(
@@ -307,10 +532,17 @@ export class PatternEngine {
     public beginDesignAreaSelection(
         mode: DesignAreaSelectMode,
         onSelect: (selection: DesignAreaSelection) => void,
-        scope?: DesignElement[]
+        scope?: DesignElement[],
+        options: DesignAreaSelectionOptions = {}
     ): void {
         this.cancelDesignAreaSelection();
-        this.activeDesignAreaSelection = { mode, onSelect, scope };
+        this.activeDesignAreaSelection = {
+            mode,
+            onSelect,
+            scope,
+            allowMultiple: options.allowMultiple ?? false,
+            locationModifierKey: options.locationModifierKey ?? 'shiftKey'
+        };
         for (const [elementId, elementGroup] of this.renderedElementGroups?.entries() ?? []) {
             this.updateDesignElementSelectableClass(elementId, elementGroup);
         }
@@ -319,6 +551,7 @@ export class PatternEngine {
 
     public cancelDesignAreaSelection(): void {
         this.activeDesignAreaSelection = undefined;
+        this.selectionOverlayGroup?.clear();
         for (const elementGroup of this.renderedElementGroups?.values() ?? []) {
             elementGroup.removeClass("design-element-selectable");
         }
@@ -344,7 +577,7 @@ export class PatternEngine {
 
     private handleDesignAreaSelection(event: MouseEvent): boolean {
         const activeSelection = this.activeDesignAreaSelection;
-        if (!activeSelection) return false;
+        if (!activeSelection || activeSelection.allowMultiple) return false;
 
         const target = event.target as Element | null;
         const elementGroup = target?.closest?.("[data-design-element-id]");
@@ -359,7 +592,8 @@ export class PatternEngine {
             activeSelection.onSelect(referencePoint);
         } else if (
             !elementGroup &&
-            activeSelection.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION
+            activeSelection.mode === DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION &&
+            event[activeSelection.locationModifierKey]
         ) {
             const point = this.canvas.point(event.clientX, event.clientY);
             this.cancelDesignAreaSelection();
@@ -370,23 +604,30 @@ export class PatternEngine {
     }
 
     public designElementClick(e : MouseEvent): void {
+        if (this.suppressNextClick) {
+            this.suppressNextClick = false;
+            this.pendingClickElementId = undefined;
+            return;
+        }
         if (this.handleDesignAreaSelection(e)) return;
 
         const target = e.target as Element | null;
         const elementGroup = target?.closest?.("[data-design-element-id]");
-        const elementId = elementGroup?.getAttribute("data-design-element-id");
-        if (!elementId) return;
+        const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
+        this.pendingClickElementId = undefined;
+        if (!elementId) {
+            this.setSelectedDesignElements([]);
+            this.designServices.emitter.emit("User:ElementsSelected", { designElements: [] });
+            return;
+        }
 
         const designElement = this.designServices.designElements.find(
             element => element.id === elementId
         );
         if (!(designElement instanceof DrawnDesignElement) || !designElement.outputShape) return;
+        if (this.activeDesignAreaSelection?.allowMultiple && !this.isDesignElementSelectable(designElement)) return;
 
-        if (this.selectedDesignElement) {
-            this.renderedElementGroups.get(this.selectedDesignElement.id)?.removeClass("design-element-selected");
-        }
-        this.selectedDesignElement = designElement;
-        this.renderedElementGroups.get(designElement.id)?.addClass("design-element-selected");
+        this.setSelectedDesignElements([designElement]);
         this.designServices.emitter.emit("User:ElementClicked", { e, designElement });
     }
 
@@ -452,11 +693,13 @@ export class PatternEngine {
         });
         this.currentDesignFile = designFile;
         this.selectedDesignElement = undefined;
+        this.selectedDesignElements = [];
         this.hoveredDesignElementId = undefined;
         //Default to the first design board in the new design file (which by default is created)
         this.currentDesignBoard = designFile.designBoards[0];
 
         this.primaryGroup.clear();
+        this.selectionOverlayGroup?.clear();
         this.renderedElementGroups.clear();
         for (const element of designFile.designElements) {
             element.executeOrderedUpdate(false);
@@ -485,8 +728,10 @@ export class PatternEngine {
             this.currentDesignFile = designFile;
             this.currentDesignBoard = designFile.designBoards[0];
             this.selectedDesignElement = undefined;
+            this.selectedDesignElements = [];
             this.hoveredDesignElementId = undefined;
             this.primaryGroup.clear();
+            this.selectionOverlayGroup?.clear();
             this.renderedElementGroups.clear();
             for (const element of designFile.designElements) this.renderDesignElement(element);
             return designFile;
@@ -516,7 +761,7 @@ export class PatternEngine {
         if (element.drawingTool instanceof ToolPointAbsolute) {
             elementGroup.add(element.drawingTool.createSvgOutput(element));
         } else if (element.outputShape) {
-            elementGroup.add(element.outputShape.createSvgOutput(element.localStyle));
+            elementGroup.add(element.outputShape.createSvgOutput(element.getEffectiveStyle()));
         }
     }
 
@@ -550,5 +795,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolPointIntersectionXY('TPIXY'));
         this.addToolToLibrary(new ToolPointIntersectionOfLines('TPIOL'));
         this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
+        this.addToolToLibrary(new ToolArcBetweenPointsWithHeight('TABPWH'));
+        this.addToolToLibrary(new ToolFilletBetweenLines('TFBL'));
     }
 }

@@ -5,7 +5,8 @@ import './style.scss';
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
 import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
-import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType } from './model/model';
+import { DesignSetupPage } from './ui/design-setup-page';
+import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignStyle, LineStyleDescriptor } from './model/model';
 import { ValueExpression } from './model/value-expression';
 import { Point2D } from './model/geometry';
 import { ReferencePoint2D } from './model/shapes';
@@ -21,6 +22,7 @@ type DesignWorkspaceProps = {
     path?: string;
     patternEngine: PatternEngine;
     selectedElement?: DrawnDesignElement;
+    designStyles: DesignStyle[];
     toolPalettePosition: { x: number; y: number };
     isToolPaletteDragging: boolean;
     creationSession?: ToolCreationSession;
@@ -28,6 +30,7 @@ type DesignWorkspaceProps = {
     onToolSelect: (tool: DrawingTool) => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
+    onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
     onToolPalettePointerDown: (event: PointerEvent) => void;
     onToolPalettePointerMove: (event: PointerEvent) => void;
@@ -51,8 +54,10 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                 <SidebarSection title="Property Inspector">
                     <PropertyInspector
                         selectedElement={selectedElement}
+                        designStyles={props.designStyles}
                         onParameterChange={props.onParameterChange}
                         onParameterCommit={props.onParameterCommit}
+                        onStyleChange={props.onStyleChange}
                         onElementDelete={props.onElementDelete}
                     />
                 </SidebarSection>
@@ -77,7 +82,7 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                 <div class="floating-tool-palette-content">
                     {nextReferenceParameter && (
                         <div class="tool-creation-prompt" role="status">
-                            Select {nextReferenceParameter.name} from a reference point or canvas location. Press Esc to cancel.
+                                Select {nextReferenceParameter.name} from a reference point, or hold Shift and click a canvas location. Press Esc to cancel.
                         </div>
                     )}
                     <ToolPalette
@@ -131,6 +136,10 @@ class App extends Component<
             designServices.emitter.on('User:ElementClicked', ({ designElement }) => {
                 this.handleParameterCommit();
                 this.setState({ selectedElement: designElement });
+            });
+            designServices.emitter.on('User:ElementsSelected', ({ designElements }) => {
+                this.handleParameterCommit();
+                this.setState({ selectedElement: designElements.length === 1 ? designElements[0] : undefined });
             });
             designServices.emitter.on('DesignElement:Deleted', designElement => {
                 if (this.state.selectedElement?.id === designElement.id) {
@@ -312,9 +321,10 @@ class App extends Component<
             input.value instanceof ValueExpression &&
             !input.value.isExpressionValid()
         );
-        if (failedExpression) {
+        const failedExpressionValue = failedExpression?.value;
+        if (failedExpression && failedExpressionValue instanceof ValueExpression) {
             const parameter = selectedElement.drawingTool?.getToolParameters().find(item => item.id === failedExpression.id);
-            const reason = failedExpression.value.errorMessage || 'Expression could not be evaluated.';
+            const reason = failedExpressionValue.errorMessage || 'Expression could not be evaluated.';
             this.showToast(`${parameter?.name || failedExpression.id}: ${reason}`, 'error');
         } else if (updateError) {
             const message = updateError instanceof Error ? updateError.message : 'The parameter update failed.';
@@ -322,6 +332,21 @@ class App extends Component<
         }
 
         this.setState({ selectedElement });
+    };
+
+    handleElementStyleChange = (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => {
+        const { selectedElement } = this.state;
+        if (!selectedElement) return;
+
+        selectedElement.designStyle = designStyle;
+        selectedElement.localStyle = localStyle;
+        try {
+            this.props.patternEngine.applyDataChange(selectedElement);
+            this.setState({ selectedElement });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not update the element style.';
+            this.showToast(message, 'error');
+        }
     };
 
     showToast = (message: string, type: ToastType = 'info') => {
@@ -386,6 +411,7 @@ class App extends Component<
 
     setRouteClass = (path: string) => {
         document.body.classList.toggle('parameters-page-active', path === '/parameters');
+        document.body.classList.toggle('design-setup-page-active', path === '/setup');
     };
 
     handleRouteChange = ({ url }: { url: string }) => {
@@ -414,8 +440,9 @@ class App extends Component<
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
-                    <Link href="/design" class={currentPath === '/parameters' ? '' : 'active'}>Design</Link>
+                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' ? '' : 'active'}>Design</Link>
                     <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
+                    <Link href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</Link>
                     <div
                         class="file-menu"
                         onBlur={event => {
@@ -458,6 +485,7 @@ class App extends Component<
                             path="/"
                             patternEngine={patternEngine}
                             selectedElement={selectedElement}
+                            designStyles={patternEngine.currentDesignFile?.styles ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
                             creationSession={creationSession}
@@ -465,6 +493,7 @@ class App extends Component<
                             onToolSelect={this.handleToolSelect}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
@@ -475,6 +504,7 @@ class App extends Component<
                             path="/design"
                             patternEngine={patternEngine}
                             selectedElement={selectedElement}
+                            designStyles={patternEngine.currentDesignFile?.styles ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
                             creationSession={creationSession}
@@ -482,6 +512,7 @@ class App extends Component<
                             onToolSelect={this.handleToolSelect}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
@@ -489,6 +520,7 @@ class App extends Component<
                             onToolPaletteKeyDown={this.handleToolPaletteKeyDown}
                         />
                         <DesignParametersPage path="/parameters" patternEngine={patternEngine} />
+                        <DesignSetupPage path="/setup" patternEngine={patternEngine} />
                     </Router>
                 </div>
                 <ToastNotification message={toast?.message} type={toast?.type} />
