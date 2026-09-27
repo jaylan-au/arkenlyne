@@ -4,6 +4,7 @@ import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, De
 import { Point2D } from './geometry';
 import { ReferencePoint2D } from './shapes';
 import { ToolPointAbsolute } from './tools';
+import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
     it('preserves event listeners when design services are reset', () => {
@@ -286,6 +287,40 @@ describe('PatternEngine design parameter operations', () => {
 
         expect(() => engine.saveDesignParameterElement('1', 'badName', '', '$missingValue + 1')).toThrow();
         expect(designFile.getDesignParameters()).toEqual([]);
+    });
+});
+
+describe('PatternEngine JSON persistence', () => {
+    it('saves and loads through the engine while preserving its tool library', () => {
+        const designServices = new DesignServicesContainer();
+        const tool = new ToolPointAbsolute('TPA', { designServices });
+        designServices.toolLibrary.push(tool);
+        const designFile = new DesignFile({
+            designName: 'Persisted',
+            designServices,
+            designBoards: [new DesignBoard({ boardName: 'Main', idPrefix: 'A' })]
+        });
+        designFile.addDesignElement(new DesignParameterElement({
+            id: '1',
+            name: 'width',
+            designServices,
+            valueExpression: new ValueExpression('96', { designServices })
+        }));
+
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        engine.primaryGroup = { clear: () => {} } as any;
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+        const json = engine.saveDesignFileToJSON();
+
+        const restoredFile = engine.loadDesignFileFromJSON(json);
+
+        expect(restoredFile.designName).toBe('Persisted');
+        expect(restoredFile.getDesignParameters()[0].name).toBe('width');
+        expect(engine.getToolLibrary()).toContain(tool);
+        expect(tool.designServices).toBe(engine.designServices);
     });
 });
 

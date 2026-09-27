@@ -569,9 +569,65 @@ export abstract class DesignElement {
     // TODO Design elements need a specific command to trigger updating based on dependancies - without triggering more updates (since we alreayd know the list)
 
     public abstract executeOrderedUpdate(sendEvents: boolean): void;
+    public abstract toJSONForSave(orderInDesign: number): DesignElementJSON;
 }
 
 export type DesignInputParameter = Record<string, any>;
+
+export type DesignElementJSON = {
+    type: 'drawn-design-element' | 'design-parameter-element';
+    id: string;
+    name: string;
+    description: string;
+    orderInDesign: number;
+    [key: string]: any;
+};
+
+function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
+    if (value === null || value === undefined || typeof value !== 'object') return value;
+    if (value instanceof ValueExpression) return value.toJSONForSave(orderInDesign);
+    if (value instanceof DesignElement) return { type: 'design-element-reference', id: value.id };
+    if (value instanceof ReferencePoint2D) {
+        return value.label
+            ? { type: 'design-element-reference', id: value.label }
+            : { type: 'reference-point', x: value.point.x, y: value.point.y };
+    }
+    if (typeof value.id === 'string') return { type: 'design-element-reference', id: value.id };
+    if (seen.has(value)) throw new Error('Cannot serialize a cyclic object without an ID.');
+    seen.add(value);
+    if (Array.isArray(value)) {
+        const result = value.map(item => serializeDesignValue(item, orderInDesign, seen));
+        seen.delete(value);
+        return result;
+    }
+    const result: Record<string, any> = {};
+    for (const [key, item] of Object.entries(value)) {
+        if (key === 'designServices' || key === 'drawingTool' || key === 'designBoard') continue;
+        result[key] = serializeDesignValue(item, orderInDesign, seen);
+    }
+    seen.delete(value);
+    return result;
+}
+
+function restoreDesignValue(value: any, elementsById: Map<string, DesignElement>, designServices: DesignServicesContainer): any {
+    if (value === null || value === undefined || typeof value !== 'object') return value;
+    if (value.type === 'value-expression') {
+        return ValueExpression.fromJSONForLoad(value, { designServices });
+    }
+    if (value.type === 'design-element-reference') {
+        const reference = elementsById.get(value.id);
+        if (!reference) throw new Error(`Missing referenced design element "${value.id}".`);
+        return reference;
+    }
+    if (value.type === 'reference-point') {
+        return new ReferencePoint2D(new Point2D(value.x, value.y));
+    }
+    if (Array.isArray(value)) return value.map(item => restoreDesignValue(item, elementsById, designServices));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+        key,
+        restoreDesignValue(item, elementsById, designServices)
+    ]));
+}
 
 export class DrawnDesignElement extends DesignElement {
     // Additional properties and methods specific to drawn design elements can be added here
@@ -724,6 +780,24 @@ export class DrawnDesignElement extends DesignElement {
         }
         return result;
     }
+
+    public toJSONForSave(orderInDesign: number): DesignElementJSON {
+        return {
+            type: 'drawn-design-element',
+            id: this.id,
+            name: this.name,
+            description: this.description,
+            orderInDesign,
+            boardId: this.designBoard?.idPrefix,
+            drawingToolId: this.drawingTool?.id ?? this.drawingToolId,
+            designStyleName: this.designStyle?.styleName,
+            designLayerNames: this.designLayers?.map(layer => layer.layerName),
+            localStyle: serializeDesignValue(this.localStyle, orderInDesign),
+            inputParameters: this.inputParameters.map(input => Object.fromEntries(
+                Object.entries(input).map(([key, value]) => [key, serializeDesignValue(value, orderInDesign)])
+            ))
+        };
+    }
 }
 
 /**
@@ -754,8 +828,30 @@ export class DesignParameterElement extends DesignElement{
     }
 
     public executeOrderedUpdate(sendEvents: boolean = false): void {
-        // TODO validate this works lol
+        this.valueExpression.designServices = this.designServices;
         this.valueExpression.evaluate(this.designServices.getValuesInScopeForElementId(this.id));
+        const graph = this.designServices.designElementGraph;
+        graph.clearDependencies(this.id);
+        const scope = this.designServices.getElementsInScopeForElementId(this.id)
+            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement);
+        for (const variable of this.valueExpression.dependsOnElements()) {
+            const parameterName = ValueExpression.getParameterName(variable);
+            const dependency = parameterName
+                ? scope.find(element => element.name === parameterName)
+                : undefined;
+            if (dependency) graph.addDependency(this.id, dependency);
+        }
+    }
+
+    public toJSONForSave(orderInDesign: number): DesignElementJSON {
+        return {
+            type: 'design-parameter-element',
+            id: this.id,
+            name: this.name,
+            description: this.description,
+            orderInDesign,
+            valueExpression: this.valueExpression.toJSONForSave(orderInDesign)
+        };
     }
 
 }
@@ -776,6 +872,14 @@ export class DesignBoard {
     public getNextElementId(): string {
         return this.idGenerator.generateId();
     }
+
+    public toJSONForSave(): { boardName: string; idPrefix: string } {
+        return { boardName: this.boardName, idPrefix: this.idPrefix };
+    }
+
+    public static fromJSONForLoad(data: { boardName: string; idPrefix: string }): DesignBoard {
+        return new DesignBoard({ boardName: data.boardName, idPrefix: data.idPrefix });
+    }
 }
 
 /**
@@ -793,7 +897,7 @@ export class DesignFile {
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
 
-    constructor(init?: Partial<DesignFile>) {
+    constructor(init?: Partial<DesignFile>, initializeDefaultBoard = true) {
         //Initialize with any provided values from the init object
         Object.assign(this, init);
         //setup the id generator
@@ -822,7 +926,7 @@ export class DesignFile {
         this.boardPrefixGenerator.calculateNextPrefix(this.designBoards.map(board => board.idPrefix));
 
         // Initialize the design content, ensuring at least one design board exists
-        this.initializeDesignContent();
+        if (initializeDefaultBoard) this.initializeDesignContent();
     }
 
     private initializeDesignContent(): void {
@@ -941,16 +1045,113 @@ export class DesignFile {
         return designElement;
     }
 
-    public toJSONForSave(): string {
-        // Convert the design file to a JSON string for saving
-        // through each design board, layer, and style to construct the JSON representation
-        return JSON.stringify({
+    public toJSONDataForSave(): Record<string, any> {
+        return {
+            formatVersion: 1,
             designName: this.designName,
-            layers: this.layers,
-            styles: this.styles,
-            designBoards: this.designBoards,
-            designServices: this.designServices
+            layers: this.layers.map(layer => ({ layerName: layer.layerName, visible: layer.visible })),
+            styles: this.styles.map(style => ({
+                styleName: style.styleName,
+                styleDescriptor: serializeDesignValue(style.styleDescriptor, 0)
+            })),
+            designBoards: this.designBoards.map(board => board.toJSONForSave()),
+            designElements: this.designElements.map((element, index) => {
+                element.updateOrderIndex = index;
+                return element.toJSONForSave(index);
+            })
+        };
+    }
+
+    public toJSONForSave(): string {
+        return JSON.stringify(this.toJSONDataForSave());
+    }
+
+    public static fromJSONForLoad(
+        json: string | Record<string, any>,
+        designServices: DesignServicesContainer
+    ): DesignFile {
+        const data = typeof json === 'string' ? JSON.parse(json) : json;
+        const designBoards: DesignBoard[] = (data.designBoards ?? []).map((board: any) => DesignBoard.fromJSONForLoad(board));
+        const boardsById = new Map<string, DesignBoard>(designBoards.map(board => [board.idPrefix, board]));
+        const layers: DesignLayer[] = (data.layers ?? []).map((layer: any) => new DesignLayer(layer));
+        const styles: DesignStyle[] = (data.styles ?? []).map((style: any) => new DesignStyle({
+            styleName: style.styleName,
+            styleDescriptor: new LineStyleDescriptor(style.styleDescriptor)
+        }));
+        const stylesByName = new Map<string, DesignStyle>(styles.map(style => [style.styleName, style]));
+        const layersByName = new Map<string, DesignLayer>(layers.map(layer => [layer.layerName, layer]));
+        const orderedRecords: { element: any; originalOrder: number }[] = (data.designElements ?? [])
+            .map((element: any, originalOrder: number) => ({ element, originalOrder }))
+            .sort((left: any, right: any) =>
+                (left.element.orderInDesign ?? left.originalOrder) - (right.element.orderInDesign ?? right.originalOrder)
+            );
+
+        const elements: DesignElement[] = orderedRecords.map(({ element, originalOrder }) => {
+            const orderInDesign = element.orderInDesign ?? originalOrder;
+            if (element.type === 'design-parameter-element') {
+                const expressionData = element.valueExpression;
+                const valueExpression = expressionData?.type === 'value-expression'
+                    ? ValueExpression.fromJSONForLoad(expressionData, { designServices })
+                    : new ValueExpression(String(expressionData ?? ''), { designServices, orderInDesign });
+                return new DesignParameterElement({
+                    id: element.id,
+                    name: element.name,
+                    description: element.description,
+                    updateOrderIndex: orderInDesign,
+                    designServices,
+                    valueExpression
+                });
+            }
+            if (element.type !== 'drawn-design-element') {
+                throw new Error(`Unknown design element type "${element.type}".`);
+            }
+
+            const drawingTool = designServices.toolLibrary.find(tool => tool.id === element.drawingToolId);
+            if (!drawingTool) throw new Error(`Drawing tool "${element.drawingToolId}" is not available.`);
+            return new DrawnDesignElement({
+                id: element.id,
+                name: element.name,
+                description: element.description,
+                updateOrderIndex: orderInDesign,
+                designBoard: element.boardId ? boardsById.get(element.boardId) ?? null : null,
+                designServices,
+                drawingToolId: element.drawingToolId,
+                drawingTool,
+                designStyle: element.designStyleName ? stylesByName.get(element.designStyleName) : undefined,
+                designLayers: (element.designLayerNames ?? []).map((name: string) => layersByName.get(name)).filter(Boolean),
+                localStyle: new LineStyleDescriptor(element.localStyle),
+                inputParameters: []
+            });
         });
+
+        const designFile = new DesignFile({
+            designName: data.designName,
+            layers,
+            styles,
+            designBoards,
+            designElements: elements,
+            designServices
+        }, false);
+        const elementsById = new Map<string, DesignElement>(elements.map(element => [element.id, element]));
+
+        orderedRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
+            const restoredElement = elementsById.get(element.id);
+            if (restoredElement instanceof DrawnDesignElement) {
+                restoredElement.inputParameters = (element.inputParameters ?? []).map((input: any) =>
+                    Object.fromEntries(Object.entries(input).map(([key, value]) => [
+                        key,
+                        restoreDesignValue(value, elementsById, designServices)
+                    ]))
+                );
+            }
+            restoredElement?.executeOrderedUpdate(false);
+        });
+
+        for (const board of designBoards) {
+            const boardElements = elements.filter(element => element.designBoard === board);
+            if (boardElements.length) board.idGenerator.calculateNextIdFromElements(boardElements);
+        }
+        return designFile;
     }
 
     public addDesignElement(designElement: DesignElement): void {

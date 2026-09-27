@@ -61,6 +61,20 @@ describe('ValueExpression', () => {
         }
     });
 
+    it('round-trips the expression body and its design order', () => {
+        const original = new ValueExpression('$waist / 4');
+        const saved = original.toJSONForSave(3);
+        const restored = ValueExpression.fromJSONForLoad(saved);
+
+        expect(saved).toEqual({
+            type: 'value-expression',
+            expression: '$waist / 4',
+            orderInDesign: 3
+        });
+        expect(restored.getExpressionString()).toBe('=$waist / 4');
+        expect(restored.orderInDesign).toBe(3);
+    });
+
     it('recognizes the configurable identifier and evaluates the expression body', () => {
         const valueExpression = ValueExpression.fromInputString('=2 + 3');
 

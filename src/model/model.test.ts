@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DesignBoard, DesignParameterElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer } from './model';
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
@@ -174,5 +174,70 @@ describe('DrawnDesignElement input updates', () => {
         ]);
 
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([firstParameter]);
+    });
+});
+
+describe('DesignFile JSON persistence', () => {
+    it('round-trips ordered elements, expressions, boards, and flattened element references', () => {
+        const designServices = new DesignServicesContainer();
+        const pointTool = new ToolPointAbsolute('TPA', { designServices });
+        const offsetTool = new ToolPointAtAngleAndDistance('TPAAD', { designServices });
+        designServices.toolLibrary.push(pointTool, offsetTool);
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices, designBoards: [board] });
+
+        const width = new DesignParameterElement({
+            id: '1',
+            name: 'width',
+            description: 'Pattern width',
+            designServices,
+            valueExpression: new ValueExpression('96', { designServices })
+        });
+        file.addDesignElement(width);
+        width.executeOrderedUpdate();
+
+        const origin = file.addNewDrawnDesignElement(pointTool, board) as DrawnDesignElement;
+        origin.name = 'Origin';
+        origin.setInputParameterValue('X', new ValueExpression('$width / 4', { designServices }), false);
+        origin.setInputParameterValue('Y', 12, false);
+        origin.executeOrderedUpdate();
+
+        const offset = file.addNewDrawnDesignElement(offsetTool, board) as DrawnDesignElement;
+        offset.setInputParameterValue('From', origin, false);
+        offset.setInputParameterValue('Angle', 90, false);
+        offset.setInputParameterValue('Distance', 5, false);
+        offset.executeOrderedUpdate();
+
+        const json = file.toJSONForSave();
+        const saved = JSON.parse(json);
+        expect(saved.designElements.map((element: any) => element.orderInDesign)).toEqual([0, 1, 2]);
+        expect(saved.designElements[1].inputParameters[0].value).toMatchObject({
+            type: 'value-expression',
+            expression: '$width / 4',
+            orderInDesign: 1
+        });
+        expect(saved.designElements[2].inputParameters[0].value).toEqual({
+            type: 'design-element-reference',
+            id: origin.id
+        });
+        expect(json).not.toContain('designServices');
+
+        const restoredServices = new DesignServicesContainer({ toolLibrary: [pointTool, offsetTool] });
+        const restoredFile = DesignFile.fromJSONForLoad(json, restoredServices);
+        const [restoredWidth, restoredOrigin, restoredOffset] = restoredFile.designElements as [
+            DesignParameterElement,
+            DrawnDesignElement,
+            DrawnDesignElement
+        ];
+        const restoredExpression = restoredOrigin.inputParameters[0].value;
+
+        expect(restoredFile.designBoards[0]).toMatchObject({ boardName: 'Main', idPrefix: 'A' });
+        expect(restoredOrigin.inputParameters[0].value).toBeInstanceOf(ValueExpression);
+        expect(restoredExpression.orderInDesign).toBe(1);
+        expect(restoredOffset.inputParameters.find(input => input.id === 'From')?.value).toBe(restoredOrigin);
+        expect(restoredOrigin.referencePoint.x).toBe(24);
+        expect(restoredOffset.referencePoint.y).toBe(17);
+        expect(restoredServices.designElementGraph.getDependencies(restoredOrigin.id)).toEqual([restoredWidth]);
+        expect(restoredServices.designElementGraph.getDependencies(restoredOffset.id)).toEqual([restoredOrigin]);
     });
 });

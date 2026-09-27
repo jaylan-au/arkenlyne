@@ -1,6 +1,11 @@
 import { DesignServicesContainer } from "./model";
 import * as math from 'mathjs/number';
 
+export interface ValueExpressionJSON {
+    type: 'value-expression';
+    expression: string;
+    orderInDesign: number;
+}
 
 export class ValueExpression {
     private static expressionIdentifier = "=";
@@ -15,6 +20,7 @@ export class ValueExpression {
     designServices!: DesignServicesContainer;
     // TODO remove the local depends on and post into the designService container (or push up to the design element)
     dependsOn!: string[];
+    orderInDesign = 0;
 
     public static setExpressionIdentifier(identifier: string): void {
         if (!identifier) {
@@ -70,6 +76,21 @@ export class ValueExpression {
 
     public getExpressionString(): string {
         return `${ValueExpression.getExpressionIdentifier()}${this.expressionString}`;
+    }
+
+    public toJSONForSave(orderInDesign = this.orderInDesign): ValueExpressionJSON {
+        this.orderInDesign = orderInDesign;
+        return {
+            type: 'value-expression',
+            expression: this.expressionString,
+            orderInDesign
+        };
+    }
+
+    public static fromJSONForLoad(data: ValueExpressionJSON, init?: Partial<ValueExpression>): ValueExpression {
+        const valueExpression = new ValueExpression(data.expression, init);
+        valueExpression.orderInDesign = data.orderInDesign;
+        return valueExpression;
     }
 
     public setExpressionString(expressionString: string): void {

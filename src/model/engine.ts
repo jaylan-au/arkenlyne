@@ -237,17 +237,6 @@ export class PatternEngine {
         savedParameter.setExpressionString(expression);
         savedParameter.executeOrderedUpdate();
 
-        graph.clearDependencies(savedParameter.id);
-        const parameterScope = this.designServices.getElementsInScopeForElementId(savedParameter.id)
-            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement);
-        for (const variable of savedParameter.valueExpression.dependsOnElements()) {
-            const parameterName = ValueExpression.getParameterName(variable);
-            const dependency = parameterName
-                ? parameterScope.find(element => element.name === parameterName)
-                : undefined;
-            if (dependency) graph.addDependency(savedParameter.id, dependency);
-        }
-
         for (const dependant of renamedDependants) {
             if (dependant instanceof DesignParameterElement) {
                 dependant.executeOrderedUpdate();
@@ -466,6 +455,24 @@ export class PatternEngine {
             this.renderDesignElement(element);
         }
 
+        return designFile;
+    }
+
+    public saveDesignFileToJSON(): string {
+        if (!this.currentDesignFile) throw new Error("No current design file set.");
+        return this.currentDesignFile.toJSONForSave();
+    }
+
+    public loadDesignFileFromJSON(json: string): DesignFile {
+        this.resetDesignServices();
+        const designFile = DesignFile.fromJSONForLoad(json, this.designServices);
+        this.currentDesignFile = designFile;
+        this.currentDesignBoard = designFile.designBoards[0];
+        this.selectedDesignElement = undefined;
+        this.hoveredDesignElementId = undefined;
+        this.primaryGroup.clear();
+        this.renderedElementGroups.clear();
+        for (const element of designFile.designElements) this.renderDesignElement(element);
         return designFile;
     }
 
