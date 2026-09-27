@@ -105,6 +105,47 @@ export class ToolTranslateCopy extends DrawingTool {
     }
 }
 
+export class ToolRotateCopy extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Rotate Copy";
+        this.description = "Creates an associative copy rotated around a reference point.";
+        this.icon = "icon-rotate-copy";
+        this.category = "Transform";
+        this.addReferencePointParameter("Center", "Center Point");
+        this.addDesignElementsParameter("Sources", "Design elements");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Angle",
+            name: "Angle",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 90,
+            description: "Rotation angle in degrees"
+        }));
+    }
+
+    public execute(): Shape2D {
+        throw new Error("Rotate Copy creates one associative design element per source.");
+    }
+}
+
+export class ToolReflectCopy extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Reflect Copy";
+        this.description = "Creates an associative copy reflected over a line through two reference points.";
+        this.icon = "icon-reflect-copy";
+        this.category = "Transform";
+        this.addReferencePointParameter("LinePointA", "Reflection Line Point A");
+        this.addReferencePointParameter("LinePointB", "Reflection Line Point B");
+        this.addDesignElementsParameter("Sources", "Design elements");
+    }
+
+    public execute(): Shape2D {
+        throw new Error("Reflect Copy creates one associative design element per source.");
+    }
+}
+
 export class ToolTranslatedCopy extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
@@ -128,13 +169,32 @@ export class ToolTranslatedCopy extends DrawingTool {
         if (!(operation instanceof TransformOperationElement) || !operation.sourceElements.includes(source)) {
             throw new Error("A matching transform operation is required.");
         }
-        const deltaX = operation.parameters.DeltaX;
-        const deltaY = operation.parameters.DeltaY;
-        if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
-            throw new Error("Translation values must be finite numbers.");
+        let transform: Transform2D;
+        if (operation.operationToolId === "TTRANSLATE") {
+            const deltaX = operation.parameters.DeltaX;
+            const deltaY = operation.parameters.DeltaY;
+            if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
+                throw new Error("Translation values must be finite numbers.");
+            }
+            transform = Transform2D.translation(deltaX, deltaY);
+        } else if (operation.operationToolId === "TROTATE") {
+            const center = operation.referenceElements[0]?.getReferencePoint();
+            const angle = operation.parameters.Angle;
+            if (!center || !Number.isFinite(angle)) throw new Error("A rotation center and finite angle are required.");
+            transform = Transform2D.rotationAround(center, angle);
+        } else if (operation.operationToolId === "TREFLECT") {
+            const [linePointA, linePointB] = operation.referenceElements;
+            if (!linePointA?.hasReferencePoint() || !linePointB?.hasReferencePoint()) {
+                throw new Error("Two distinct reference points are required to define the reflection line.");
+            }
+            transform = Transform2D.reflectionAcrossLine(
+                linePointA.getReferencePoint(),
+                linePointB.getReferencePoint()
+            );
+        } else {
+            throw new Error(`Unsupported transform operation "${operation.operationToolId}".`);
         }
 
-        const transform = Transform2D.translation(deltaX, deltaY);
         const outputShape = source.outputShape.transformed(transform);
         designElement.name = `${designElement.id} [${operation.id}, ${source.id}]`;
         if (outputShape instanceof ReferencePoint2D) outputShape.label = designElement.name;
@@ -546,12 +606,15 @@ export class ToolArcFromCenterRadiusAngles extends DrawingTool {
 
     public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
         const center: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["Center"], "Center", designElement.id);
-        const radius = inputParameters["Radius"];
-        const startAngle = inputParameters["StartAngle"];
-        const endAngle = inputParameters["EndAngle"];
+        const radius = this.resolveInputParameterValue(inputParameters["Radius"], "Radius", designElement.id);
+        const startAngle = this.resolveInputParameterValue(inputParameters["StartAngle"], "StartAngle", designElement.id);
+        const endAngle = this.resolveInputParameterValue(inputParameters["EndAngle"], "EndAngle", designElement.id);
 
         if (center === undefined || radius === undefined || startAngle === undefined || endAngle === undefined) {
             throw new Error("Missing required input parameters.");
+        }
+        if (!Number.isFinite(radius) || radius <= 0 || !Number.isFinite(startAngle) || !Number.isFinite(endAngle)) {
+            throw new Error("Arc radius and angles must resolve to finite numbers, with a positive radius.");
         }
 
         const arc = new Arc2D(center.point, radius, startAngle, endAngle);

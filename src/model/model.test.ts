@@ -215,6 +215,67 @@ describe('DrawnDesignElement input updates', () => {
         expect((element.outputShape as Arc2D).center).toEqual(center.referencePoint);
     });
 
+    it('resolves value expressions for the arc radius and both angles', () => {
+        const designServices = new DesignServicesContainer();
+        const parameters = [
+            new DesignParameterElement({
+                id: 'radius-param',
+                name: 'radius',
+                designServices,
+                valueExpression: new ValueExpression('12', { designServices })
+            }),
+            new DesignParameterElement({
+                id: 'start-angle-param',
+                name: 'startAngle',
+                designServices,
+                valueExpression: new ValueExpression('30', { designServices })
+            }),
+            new DesignParameterElement({
+                id: 'end-angle-param',
+                name: 'endAngle',
+                designServices,
+                valueExpression: new ValueExpression('120', { designServices })
+            })
+        ];
+        for (const parameter of parameters) {
+            designServices.designElements.push(parameter);
+            parameter.executeOrderedUpdate();
+        }
+
+        const center = new DrawnDesignElement({ id: 'center', designServices });
+        center.setReferencePoint(new Point2D(4, 5));
+        center.outputShape = new ReferencePoint2D(center.referencePoint, center.id);
+        designServices.designElements.push(center);
+
+        const tool = new ToolArcFromCenterRadiusAngles('TACRA', { designServices });
+        const arcElement = new DrawnDesignElement({
+            id: 'expression-arc',
+            designServices,
+            drawingTool: tool,
+            inputParameters: [
+                { id: 'Center', value: center },
+                { id: 'Radius', value: new ValueExpression('$radius') },
+                { id: 'StartAngle', value: new ValueExpression('$startAngle') },
+                { id: 'EndAngle', value: new ValueExpression('$endAngle') }
+            ]
+        });
+        designServices.designElements.push(arcElement);
+
+        arcElement.executeOrderedUpdate();
+
+        expect(arcElement.outputShape).toBeInstanceOf(Arc2D);
+        expect(arcElement.outputShape).toMatchObject({
+            center: new Point2D(4, 5),
+            radius: 12,
+            startAngleD: 30,
+            endAngleD: 120
+        });
+        expect(designServices.designElementGraph.getDependencies(arcElement.id)).toEqual([
+            center,
+            ...parameters
+        ]);
+    });
+
     it('defers tool execution until required reference-point inputs are supplied', () => {
         const tool = new ToolPointAtAngleAndDistance('TPAAD');
         const element = tool.createNewDesignElement(new DesignBoard({ idPrefix: 'A' }));

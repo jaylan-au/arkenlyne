@@ -15,7 +15,7 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
         ]);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
     });
@@ -520,6 +520,109 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.deleteDesignElement(operation)).toBe(true);
         expect(engine.deleteDesignElement(sourceArc)).toBe(true);
         expect(engine.deleteDesignElement(sourcePoint)).toBe(true);
+    });
+
+    it('creates associative rotated and reflected copies using selected reference points', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const designFile = new DesignFile({ designServices: engine.designServices, designBoards: [board] });
+        engine.currentDesignFile = designFile;
+        engine.currentDesignBoard = board;
+        (engine as any).renderedElementGroups = new Map();
+        engine.applyDataChange = (updatedElement: any) => {
+            for (const element of engine.designServices.getOrderedUpdateListForElement(updatedElement)) {
+                element.executeOrderedUpdate(false);
+            }
+        };
+
+        const addPoint = (id: string, x: number, y: number) => {
+            const pointTool = engine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute)!;
+            const element = new DrawnDesignElement({
+                id,
+                designBoard: board,
+                designServices: engine.designServices,
+                drawingToolId: pointTool.id,
+                drawingTool: pointTool,
+                inputParameters: [{ id: 'X', value: x }, { id: 'Y', value: y }]
+            });
+            element.executeOrderedUpdate();
+            designFile.addDesignElement(element);
+            return element;
+        };
+        const sourcePoint = addPoint('source-point', 2, 0);
+        const arcTool = engine.getToolLibrary().find(tool => tool instanceof ToolArcFromCenterRadiusAngles)!;
+        const sourceArc = new DrawnDesignElement({
+            id: 'source-arc',
+            designBoard: board,
+            designServices: engine.designServices,
+            drawingToolId: arcTool.id,
+            drawingTool: arcTool,
+            inputParameters: [
+                { id: 'Center', value: sourcePoint },
+                { id: 'Radius', value: 3 },
+                { id: 'StartAngle', value: 0 },
+                { id: 'EndAngle', value: 90 }
+            ]
+        });
+        sourceArc.executeOrderedUpdate();
+        designFile.addDesignElement(sourceArc);
+        const center = addPoint('center', 0, 0);
+        const alternateCenter = addPoint('alternate-center', 1, 0);
+        const [rotatedPoint, rotatedArc] = engine.createTransformedCopies(
+            'TROTATE', [sourcePoint, sourceArc], { Angle: 90 }, [center]
+        );
+        expect(rotatedPoint.getReferencePoint().x).toBeCloseTo(0);
+        expect(rotatedPoint.getReferencePoint().y).toBeCloseTo(2);
+        expect((rotatedArc.outputShape as Arc2D).center.x).toBeCloseTo(0);
+        expect((rotatedArc.outputShape as Arc2D).center.y).toBeCloseTo(2);
+        const rotationOperation = engine.designServices.designElements.find(
+            element => element instanceof TransformOperationElement && element.operationToolId === 'TROTATE'
+        ) as TransformOperationElement;
+        expect(rotationOperation.referenceElements).toEqual([center]);
+        expect(rotationOperation.referenceElementParameterIds).toEqual(['Center']);
+        expect(engine.designServices.designElementGraph.getDependencies(rotationOperation.id)).toContain(center);
+        rotationOperation.setReferenceElement('Center', alternateCenter);
+        engine.applyDataChange(rotationOperation);
+        expect(rotatedPoint.getReferencePoint().x).toBeCloseTo(1);
+        expect(rotatedPoint.getReferencePoint().y).toBeCloseTo(1);
+        expect(engine.designServices.designElementGraph.getDependencies(rotationOperation.id)).toContain(alternateCenter);
+        expect(engine.designServices.designElementGraph.getDependencies(rotationOperation.id)).not.toContain(center);
+
+        const linePointA = addPoint('line-a', 0, 1);
+        const linePointB = addPoint('line-b', 5, 1);
+        const [reflectedPoint, reflectedArc] = engine.createTransformedCopies(
+            'TREFLECT', [sourcePoint, sourceArc], {}, [linePointA, linePointB]
+        );
+        expect(reflectedPoint.getReferencePoint()).toEqual(new Point2D(2, 2));
+        expect((reflectedArc.outputShape as Arc2D).center).toEqual(new Point2D(2, 2));
+        expect((reflectedArc.outputShape as Arc2D).sweepDirection).toBe(-1);
+        const reflectionOperation = engine.designServices.designElements.find(
+            element => element instanceof TransformOperationElement && element.operationToolId === 'TREFLECT'
+        ) as TransformOperationElement;
+        expect(reflectionOperation.referenceElements).toEqual([linePointA, linePointB]);
+        expect(reflectionOperation.referenceElementParameterIds).toEqual(['LinePointA', 'LinePointB']);
+        expect(engine.designServices.designElementGraph.getDependencies(reflectionOperation.id)).toEqual([
+            sourcePoint, sourceArc, linePointA, linePointB
+        ]);
+
+        const restoredEngine = Object.create(PatternEngine.prototype) as PatternEngine;
+        restoredEngine.designServices = new DesignServicesContainer();
+        restoredEngine.loadTools();
+        const savedDesign = JSON.parse(designFile.toJSONForSave());
+        expect(savedDesign.designElements.map((element: any) => element.id)).toContain(alternateCenter.id);
+        expect(savedDesign.designElements.find((element: any) => element.id === rotationOperation.id).referenceElementIds)
+            .toContain(alternateCenter.id);
+        const restoredFile = DesignFile.fromJSONForLoad(
+            savedDesign,
+            restoredEngine.designServices
+        );
+        const restoredReflection = restoredFile.designElements.find(
+            element => element instanceof TransformOperationElement && element.operationToolId === 'TREFLECT'
+        ) as TransformOperationElement;
+        expect(restoredReflection.referenceElementParameterIds).toEqual(['LinePointA', 'LinePointB']);
+        expect(restoredReflection.referenceElements.map(element => element.id)).toEqual([linePointA.id, linePointB.id]);
     });
 });
 

@@ -874,6 +874,9 @@ export class TransformOperationElement extends DesignElement {
     operationToolId!: string;
     sourceElements: DrawnDesignElement[] = [];
     sourceElementIds: string[] = [];
+    referenceElements: DrawnDesignElement[] = [];
+    referenceElementIds: string[] = [];
+    referenceElementParameterIds: string[] = [];
     parameters: Record<string, number> = {};
 
     constructor(init?: Partial<TransformOperationElement>) {
@@ -881,12 +884,32 @@ export class TransformOperationElement extends DesignElement {
         this.operationToolId = init?.operationToolId ?? "";
         this.sourceElements = init?.sourceElements ?? [];
         this.sourceElementIds = init?.sourceElementIds ?? this.sourceElements.map(element => element.id);
+        this.referenceElements = init?.referenceElements ?? [];
+        this.referenceElementIds = init?.referenceElementIds ?? this.referenceElements.map(element => element.id);
+        this.referenceElementParameterIds = init?.referenceElementParameterIds ?? [];
         this.parameters = init?.parameters ?? {};
     }
 
     public setSourceElements(elements: DrawnDesignElement[]): void {
         this.sourceElements = [...elements];
         this.sourceElementIds = elements.map(element => element.id);
+    }
+
+    public setReferenceElements(elements: DrawnDesignElement[], parameterIds = this.referenceElementParameterIds): void {
+        this.referenceElements = [...elements];
+        this.referenceElementIds = elements.map(element => element.id);
+        this.referenceElementParameterIds = [...parameterIds];
+    }
+
+    public setReferenceElement(parameterId: string, element: DrawnDesignElement): void {
+        const index = this.referenceElementParameterIds.indexOf(parameterId);
+        if (index < 0) throw new Error(`Unknown transform reference parameter "${parameterId}".`);
+        if (!element.hasReferencePoint()) throw new Error("The selected element has no reference point.");
+        if (!this.designServices?.getElementsInScopeForElementId(this.id).includes(element)) {
+            throw new Error("Transform reference points must be earlier elements in scope.");
+        }
+        this.referenceElements[index] = element;
+        this.referenceElementIds[index] = element.id;
     }
 
     public setParameterValue(parameterId: string, value: number | string): void {
@@ -900,8 +923,12 @@ export class TransformOperationElement extends DesignElement {
         const graph = this.designServices?.designElementGraph;
         if (!graph) return;
         graph.clearDependencies(this.id);
-        for (const source of this.sourceElements) {
-            if (this.designServices.designElements.includes(source)) graph.addDependency(this.id, source);
+        const dependencies = new Map<string, DrawnDesignElement>();
+        for (const source of [...this.sourceElements, ...this.referenceElements]) {
+            if (this.designServices.designElements.includes(source)) dependencies.set(source.id, source);
+        }
+        for (const source of dependencies.values()) {
+            graph.addDependency(this.id, source);
         }
     }
 
@@ -915,6 +942,8 @@ export class TransformOperationElement extends DesignElement {
             boardId: this.designBoard?.idPrefix,
             operationToolId: this.operationToolId,
             sourceElementIds: this.sourceElements.map(element => element.id),
+            referenceElementIds: this.referenceElements.map(element => element.id),
+            referenceElementParameterIds: this.referenceElementParameterIds,
             parameters: serializeDesignValue(this.parameters, orderInDesign)
         };
     }
@@ -1168,7 +1197,9 @@ export class DesignFile {
         operationToolId: string,
         sourceElements: DrawnDesignElement[],
         parameters: Record<string, number>,
-        onBoard: DesignBoard
+        onBoard: DesignBoard,
+        referenceElements: DrawnDesignElement[] = [],
+        referenceElementParameterIds: string[] = []
     ): TransformOperationElement {
         const operation = new TransformOperationElement({
             id: onBoard.getNextElementId(),
@@ -1178,6 +1209,8 @@ export class DesignFile {
             designServices: this.designServices,
             operationToolId,
             sourceElements,
+            referenceElements,
+            referenceElementParameterIds,
             parameters
         });
         this.addDesignElement(operation);
@@ -1252,6 +1285,8 @@ export class DesignFile {
                     designServices,
                     operationToolId: element.operationToolId,
                     sourceElementIds: element.sourceElementIds ?? [],
+                    referenceElementIds: element.referenceElementIds ?? [],
+                    referenceElementParameterIds: element.referenceElementParameterIds ?? [],
                     parameters: element.parameters ?? {}
                 });
             }
@@ -1298,6 +1333,14 @@ export class DesignFile {
                     return source;
                 });
                 restoredElement.setSourceElements(sourceElements);
+                const referenceElements = restoredElement.referenceElementIds.map(referenceId => {
+                    const reference = elementsById.get(referenceId);
+                    if (!(reference instanceof DrawnDesignElement) || !reference.hasReferencePoint()) {
+                        throw new Error(`Missing transform reference element "${referenceId}".`);
+                    }
+                    return reference;
+                });
+                restoredElement.setReferenceElements(referenceElements, restoredElement.referenceElementParameterIds);
                 restoredElement.parameters = restoreDesignValue(element.parameters ?? {}, elementsById, designServices);
             } else if (restoredElement instanceof DrawnDesignElement) {
                 restoredElement.inputParameters = (element.inputParameters ?? []).map((input: any) =>

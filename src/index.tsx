@@ -10,7 +10,7 @@ import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParamet
 import { ValueExpression } from './model/value-expression';
 import { Point2D } from './model/geometry';
 import { ReferencePoint2D } from './model/shapes';
-import { ToolPointAbsolute, ToolTranslateCopy, ToolTranslatedCopy } from './model/tools';
+import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateCopy, ToolTranslatedCopy } from './model/tools';
 
 type ToolCreationSession = {
     tool: DrawingTool;
@@ -22,6 +22,10 @@ type ToolCreationSession = {
     creationValueParameters?: DrawingToolParameter[];
     creationValues?: Record<string, any>;
 };
+
+function isAggregateTransformTool(tool: DrawingTool): tool is ToolTranslateCopy | ToolRotateCopy | ToolReflectCopy {
+    return tool instanceof ToolTranslateCopy || tool instanceof ToolRotateCopy || tool instanceof ToolReflectCopy;
+}
 
 type DesignWorkspaceProps = {
     path?: string;
@@ -194,7 +198,7 @@ class App extends Component<
         const elementParameters = tool.getToolParameters().filter(
             (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
         );
-        const creationValueParameters = tool instanceof ToolTranslateCopy
+        const creationValueParameters = isAggregateTransformTool(tool)
             ? tool.getToolParameters().filter(parameter => parameter.inputType === ToolInputParameterType.NUMBER)
             : undefined;
         const creationValues = creationValueParameters
@@ -229,9 +233,11 @@ class App extends Component<
     };
 
     beginNextReferenceSelection = () => {
-        if (!this.state.creationSession) return;
+        const session = this.state.creationSession;
+        if (!session) return;
+        const requiresReferencePoint = session.tool instanceof ToolRotateCopy || session.tool instanceof ToolReflectCopy;
         this.props.patternEngine.beginDesignAreaSelection(
-            DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION,
+            requiresReferencePoint ? DesignAreaSelectMode.REFERENCE_POINT : DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION,
             this.handleReferencePointSelected
         );
     };
@@ -257,7 +263,7 @@ class App extends Component<
         const session = this.state.creationSession;
         const parameter = session?.elementParameters[session.elementSelectionIndex];
         if (!session || !parameter) return;
-        const scope = session.tool instanceof ToolTranslateCopy
+        const scope = isAggregateTransformTool(session.tool)
             ? this.props.patternEngine.designServices.designElements.filter(element =>
                 !element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard
             )
@@ -292,19 +298,6 @@ class App extends Component<
     createToolElement = (session: ToolCreationSession) => {
         const { patternEngine } = this.props;
         try {
-            if (session.tool instanceof ToolTranslateCopy) {
-                const deltaX = Number(session.creationValues?.DeltaX);
-                const deltaY = Number(session.creationValues?.DeltaY);
-                const copies = patternEngine.createTranslatedCopies(
-                    session.elementSelections[0] ?? [],
-                    deltaX,
-                    deltaY,
-                    session.tool.id
-                );
-                this.setState({ selectedElement: copies[0], creationSession: undefined });
-                return;
-            }
-
             const referenceValues = session.referenceSelections.map(selection => {
                 if (selection instanceof ReferencePoint2D) {
                     const owner = patternEngine.designServices.designElements.find(
@@ -329,6 +322,26 @@ class App extends Component<
                 }
                 return pointElement;
             });
+
+            if (isAggregateTransformTool(session.tool)) {
+                const parameters = Object.fromEntries(
+                    (session.creationValueParameters ?? []).map(parameter => [
+                        parameter.id,
+                        Number(session.creationValues?.[parameter.id])
+                    ])
+                );
+                const controlElements = referenceValues.filter(
+                    (element): element is DrawnDesignElement => element instanceof DrawnDesignElement
+                );
+                const copies = patternEngine.createTransformedCopies(
+                    session.tool.id,
+                    session.elementSelections[0] ?? [],
+                    parameters,
+                    controlElements
+                );
+                this.setState({ selectedElement: copies[0], creationSession: undefined });
+                return;
+            }
 
             const designElement = patternEngine.startNewDesignElement(
                 session.tool,
@@ -433,9 +446,24 @@ class App extends Component<
         if (selectedElement) {
             if (selectedElement.drawingTool instanceof ToolTranslatedCopy) {
                 const operation = selectedElement.inputParameters.find(input => input.id === 'Operation')?.value;
-                if (operation instanceof TransformOperationElement && paramId in operation.parameters) {
+                if (operation instanceof TransformOperationElement && (
+                    paramId in operation.parameters || operation.referenceElementParameterIds.includes(paramId)
+                )) {
                     try {
-                        operation.setParameterValue(paramId, value);
+                        if (operation.referenceElementParameterIds.includes(paramId)) {
+                            const referenceElement = value instanceof DrawnDesignElement
+                                ? value
+                                : selectedElement.designServices?.designElements.find(element =>
+                                    element instanceof DrawnDesignElement &&
+                                    (element.id === (value as ReferencePoint2D)?.label || element.outputShape === value)
+                                );
+                            if (!(referenceElement instanceof DrawnDesignElement)) {
+                                throw new Error('Select a valid reference point.');
+                            }
+                            operation.setReferenceElement(paramId, referenceElement);
+                        } else {
+                            operation.setParameterValue(paramId, value);
+                        }
                         this.pendingTransformOperation = operation;
                         this.setState({ selectedElement });
                     } catch (error) {

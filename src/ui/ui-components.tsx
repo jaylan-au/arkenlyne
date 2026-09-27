@@ -14,6 +14,8 @@ import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.s
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
 import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
 import translateCopyIcon from '../assets/icon-translate-copy.svg';
+import rotateCopyIcon from '../assets/icon-rotate-copy.svg';
+import reflectCopyIcon from '../assets/icon-reflect-copy.svg';
 import { ToolTranslatedCopy } from '../model/tools';
 
 export type ToastType = 'info' | 'success' | 'error';
@@ -47,6 +49,8 @@ const toolIcons: Record<string, string> = {
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
     'icon-translate-copy': translateCopyIcon,
+    'icon-rotate-copy': rotateCopyIcon,
+    'icon-reflect-copy': reflectCopyIcon,
 };
 
 /**
@@ -259,7 +263,7 @@ export class PropertyInspector extends Component<{
                 return param.options?.some(option => option === value) ? undefined : 'Choose a valid option.';
             case ToolInputParameterType.REFERENCEPOINT:
                 return value instanceof ReferencePoint2D ||
-                    (value instanceof DrawnDesignElement && value.outputShape instanceof ReferencePoint2D)
+                    (value instanceof DrawnDesignElement && value.hasReferencePoint())
                     ? undefined
                     : 'Select a valid reference point.';
             case ToolInputParameterType.DESIGN_ELEMENT:
@@ -369,9 +373,15 @@ export class PropertyInspector extends Component<{
                     element => element instanceof DrawnDesignElement &&
                         (element.outputShape === value || (value instanceof ReferencePoint2D && element.id === value.label))
                 ) as DrawnDesignElement | undefined;
-                const referencePoints = this.props.selectedElement?.designServices?.getReferencePointsInScopeForElementId(
-                    this.props.selectedElement.id
-                ) ?? [];
+                const linkedOperation = this.props.selectedElement?.drawingTool instanceof ToolTranslatedCopy
+                    ? this.props.selectedElement.inputParameters.find(input => input.id === 'Operation')?.value
+                    : undefined;
+                const referenceScopeElementId = linkedOperation instanceof TransformOperationElement
+                    ? linkedOperation.id
+                    : this.props.selectedElement?.id;
+                const referencePoints = referenceScopeElementId
+                    ? this.props.selectedElement?.designServices?.getReferencePointsInScopeForElementId(referenceScopeElementId) ?? []
+                    : [];
                 return (
                     <div class="param-control-row">
                         <details class={`reference-point-picker ${error ? 'input-error' : ''}`} aria-invalid={!!error}>
@@ -518,7 +528,11 @@ export class PropertyInspector extends Component<{
                         <div class="section-content">
                             {toolParams.map(param => {
                                 const paramValue = transformOperation
-                                    ? transformOperation.parameters[param.id]
+                                    ? param.inputType === ToolInputParameterType.REFERENCEPOINT
+                                        ? transformOperation.referenceElements[
+                                            transformOperation.referenceElementParameterIds.indexOf(param.id)
+                                        ]
+                                        : transformOperation.parameters[param.id]
                                     : selectedElement.inputParameters?.find(
                                         p => (p as any).id === param.id
                                     )?.value;

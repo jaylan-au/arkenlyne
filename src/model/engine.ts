@@ -1,5 +1,5 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, ToolInputParameterType } from "./model";
 import { DrawingTool } from "./model";
 import {
     ToolArcBetweenPointsWithHeight,
@@ -13,6 +13,8 @@ import {
     ToolPointFractionOfLine,
     ToolPointIntersectionOfLines,
     ToolPointIntersectionXY,
+    ToolReflectCopy,
+    ToolRotateCopy,
     ToolTranslateCopy,
     ToolTranslatedCopy
 } from "./tools";
@@ -860,11 +862,37 @@ export class PatternEngine {
         deltaY: number,
         transformId = "TTRANSLATE"
     ): DrawnDesignElement[] {
+        return this.createTransformedCopies(transformId, sources, { DeltaX: deltaX, DeltaY: deltaY });
+    }
+
+    public createTransformedCopies(
+        operationToolId: string,
+        sources: DrawnDesignElement[],
+        parameters: Record<string, number>,
+        referenceElements: DrawnDesignElement[] = []
+    ): DrawnDesignElement[] {
         if (!this.currentDesignFile || !this.currentDesignBoard) {
             throw new Error("No current design board set.");
         }
-        if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
-            throw new Error("Translation values must be finite numbers.");
+        if (!Object.values(parameters).every(Number.isFinite)) {
+            throw new Error("Transform parameters must be finite numbers.");
+        }
+        const transformTool = this.designServices.toolLibrary.find(tool => tool.id === operationToolId);
+        if (!transformTool) throw new Error(`Transform tool "${operationToolId}" is not available.`);
+        const referenceParameterIds = transformTool.getToolParameters()
+            .filter(parameter => parameter.inputType === ToolInputParameterType.REFERENCEPOINT)
+            .map(parameter => parameter.id);
+        if (referenceElements.length !== referenceParameterIds.length) {
+            throw new Error(`Transform "${operationToolId}" requires ${referenceParameterIds.length} reference points.`);
+        }
+        if (operationToolId === "TROTATE" && referenceElements.length !== 1) {
+            throw new Error("Select one rotation center reference point.");
+        }
+        if (operationToolId === "TREFLECT" && referenceElements.length !== 2) {
+            throw new Error("Select two reference points to define the reflection line.");
+        }
+        if (!new Set(["TTRANSLATE", "TROTATE", "TREFLECT"]).has(operationToolId)) {
+            throw new Error(`Unsupported transform operation "${operationToolId}".`);
         }
 
         const eligibleSources = this.designServices.designElements.filter(element =>
@@ -877,6 +905,18 @@ export class PatternEngine {
         if (!uniqueSources.length || uniqueSources.some(source => !eligibleSources.includes(source))) {
             throw new Error("Select design elements in scope that expose a reference point.");
         }
+        const eligibleReferences = [...new Set(referenceElements)];
+        if (eligibleReferences.length !== referenceElements.length || eligibleReferences.some(reference =>
+            !eligibleSources.includes(reference)
+        )) {
+            throw new Error("Select valid reference points in scope for the transform operation.");
+        }
+        if (operationToolId === "TREFLECT") {
+            const [pointA, pointB] = eligibleReferences.map(element => element.getReferencePoint());
+            if (pointA.x === pointB.x && pointA.y === pointB.y) {
+                throw new Error("The reflection line requires two distinct reference points.");
+            }
+        }
 
         let copyTool = this.designServices.toolLibrary.find(
             tool => tool instanceof ToolTranslatedCopy
@@ -887,10 +927,12 @@ export class PatternEngine {
         }
 
         const operation = this.currentDesignFile.addTransformOperationElement(
-            transformId,
+            operationToolId,
             uniqueSources,
-            { DeltaX: deltaX, DeltaY: deltaY },
-            this.currentDesignBoard
+            parameters,
+            this.currentDesignBoard,
+            eligibleReferences,
+            referenceParameterIds
         );
         const copies: DrawnDesignElement[] = [];
         for (const source of uniqueSources) {
@@ -909,6 +951,8 @@ export class PatternEngine {
     public loadTools(): void {
         this.addToolToLibrary(new ToolTranslatedCopy("TTRANSLATED"));
         this.addToolToLibrary(new ToolTranslateCopy("TTRANSLATE"));
+        this.addToolToLibrary(new ToolRotateCopy("TROTATE"));
+        this.addToolToLibrary(new ToolReflectCopy("TREFLECT"));
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
         this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));
