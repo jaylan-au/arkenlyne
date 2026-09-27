@@ -1,6 +1,34 @@
-import { Component, h } from 'preact';
+import { Component, h, type ComponentChildren } from 'preact';
 import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
+import { ReferencePoint2D } from '../model/shapes';
+import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
+import pointAngleDistanceIcon from '../assets/icon-point-angle-distance.svg';
+import pointDistanceAlongLineIcon from '../assets/icon-point-distance-along-line.svg';
+
+export type ToastType = 'info' | 'success' | 'error';
+
+export class SidebarSection extends Component<{
+    title: string;
+    initiallyOpen?: boolean;
+    children: ComponentChildren;
+}> {
+    render() {
+        const { title, initiallyOpen = true, children } = this.props;
+        return (
+            <details class="sidebar-section panel" open={initiallyOpen}>
+                <summary>{title}</summary>
+                <div class="sidebar-section-content">{children}</div>
+            </details>
+        );
+    }
+}
+
+const toolIcons: Record<string, string> = {
+    'icon-point-absolute': pointAbsoluteIcon,
+    'icon-point-angle-distance': pointAngleDistanceIcon,
+    'icon-point-distance-along-line': pointDistanceAlongLineIcon,
+};
 
 /**
  * ToolPalette component displays available drawing tools from the PatternEngine's tool library,
@@ -9,6 +37,7 @@ import { ValueExpression } from '../model/value-expression';
 export class ToolPalette extends Component<{
     tools: DrawingTool[];
     onToolSelect?: (tool: DrawingTool) => void;
+    iconSize?: number;
 }> {
     groupToolsByCategory() {
         const grouped: Record<string, DrawingTool[]> = {};
@@ -38,7 +67,12 @@ export class ToolPalette extends Component<{
                                     onClick={() => this.props.onToolSelect?.(tool)}
                                     title={tool.description}
                                 >
-                                    <div class="tool-icon">{tool.icon}</div>
+                                    <img
+                                        class="tool-icon"
+                                        src={toolIcons[tool.icon]}
+                                        alt={tool.name}
+                                        style={{ width: this.props.iconSize ?? 24, height: this.props.iconSize ?? 24 }}
+                                    />
                                     <div class="tool-name">{tool.name}</div>
                                     <div class="tool-meta">
                                         {tool.toolParameters?.length || 0} params
@@ -70,7 +104,52 @@ export class PropertyInspector extends Component<{
         this.props.onParameterCommit?.();
     };
 
-    renderParameterInput(param: DrawingToolParameter, currentValue?: any) {
+    private getParameterError(param: DrawingToolParameter, currentValue?: any): string | undefined {
+        const value = currentValue ?? param.defaultValue;
+        if (value === undefined || value === null || value === '') {
+            return param.required ? 'A value is required.' : undefined;
+        }
+
+        if (value instanceof ValueExpression) {
+            if (param.inputType !== ToolInputParameterType.NUMBER || !param.acceptsExpression) {
+                return 'Expressions are not supported for this parameter.';
+            }
+            return value.isExpressionValid() ? undefined : value.errorMessage || 'Expression could not be evaluated.';
+        }
+
+        switch (param.inputType) {
+            case ToolInputParameterType.NUMBER:
+                if (typeof value === 'string' && ValueExpression.isExpressionString(value)) {
+                    return param.acceptsExpression ? undefined : 'Expressions are not supported for this parameter.';
+                }
+                if (typeof value === 'number' && Number.isFinite(value)) return undefined;
+                if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return undefined;
+                return 'Enter a valid number.';
+            case ToolInputParameterType.STRING:
+                return typeof value === 'string' ? undefined : 'Enter text.';
+            case ToolInputParameterType.SELECT:
+                return param.options?.some(option => option === value) ? undefined : 'Choose a valid option.';
+            case ToolInputParameterType.REFERENCEPOINT:
+                return value instanceof ReferencePoint2D ? undefined : 'Select a valid reference point.';
+            default:
+                return undefined;
+        }
+    }
+
+    private renderErrorIcon(error: string) {
+        const shortError = error.replace(/\s+/g, ' ').slice(0, 100);
+        return (
+            <span
+                class="param-error-icon"
+                role="img"
+                aria-label={`Invalid input: ${shortError}`}
+                title={shortError}
+            >!
+            </span>
+        );
+    }
+
+    renderParameterInput(param: DrawingToolParameter, currentValue?: any, error?: string) {
         const value = currentValue ?? param.defaultValue ?? '';
 
         switch (param.inputType) {
@@ -83,11 +162,13 @@ export class PropertyInspector extends Component<{
                             type="text"
                             inputMode="decimal"
                             value={inputValue}
+                            class={error ? 'input-error' : ''}
+                            aria-invalid={!!error}
                             onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
                             onBlur={this.handleParameterCommit}
                             placeholder={param.description || 'Enter number or expression'}
                         />
-                        {expression && (
+                        {error ? this.renderErrorIcon(error) : expression && (
                             <div class="expression-result">
                                 Value: {expression.getValue() ?? 'Not evaluated'}
                             </div>
@@ -96,33 +177,46 @@ export class PropertyInspector extends Component<{
                 );
             case ToolInputParameterType.STRING:
                 return (
-                    <input
-                        type="text"
-                        value={value}
-                        onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
-                        onBlur={this.handleParameterCommit}
-                        placeholder={param.description || 'Enter text'}
-                    />
+                    <div class="param-control-row">
+                        <input
+                            type="text"
+                            value={value instanceof ValueExpression ? value.getExpressionString() : value}
+                            class={error ? 'input-error' : ''}
+                            aria-invalid={!!error}
+                            onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
+                            onBlur={this.handleParameterCommit}
+                            placeholder={param.description || 'Enter text'}
+                        />
+                        {error && this.renderErrorIcon(error)}
+                    </div>
                 );
             case ToolInputParameterType.SELECT:
                 return (
-                    <select
-                        value={value}
-                        onChange={(e) => this.handleParameterInput(param.id, (e.target as HTMLSelectElement).value)}
-                        onBlur={this.handleParameterCommit}
-                    >
-                        <option value="">Select an option</option>
-                        {param.options?.map((opt: any) => (
-                            <option key={opt} value={opt}>
-                                {opt}
-                            </option>
-                        ))}
-                    </select>
+                    <div class="param-control-row">
+                        <select
+                            value={value}
+                            class={error ? 'input-error' : ''}
+                            aria-invalid={!!error}
+                            onChange={(e) => this.handleParameterInput(param.id, (e.target as HTMLSelectElement).value)}
+                            onBlur={this.handleParameterCommit}
+                        >
+                            <option value="">Select an option</option>
+                            {param.options?.map((opt: any) => (
+                                <option key={opt} value={opt}>
+                                    {opt}
+                                </option>
+                            ))}
+                        </select>
+                        {error && this.renderErrorIcon(error)}
+                    </div>
                 );
             case ToolInputParameterType.REFERENCEPOINT:
                 return (
-                    <div class="reference-point-input">
-                        <span>[Reference Point Input]</span>
+                    <div class="param-control-row">
+                        <div class={`reference-point-input ${error ? 'input-error' : ''}`} aria-invalid={!!error}>
+                            <span>[Reference Point Input]</span>
+                        </div>
+                        {error && this.renderErrorIcon(error)}
                     </div>
                 );
             default:
@@ -177,6 +271,7 @@ export class PropertyInspector extends Component<{
                                 const paramValue = selectedElement.inputParameters?.find(
                                     p => (p as any).id === param.id
                                 )?.value;
+                                const error = this.getParameterError(param, paramValue);
 
                                 return (
                                     <div key={param.id} class="param-row">
@@ -185,7 +280,7 @@ export class PropertyInspector extends Component<{
                                             {param.required && <span class="required">*</span>}
                                         </label>
                                         <div class="param-input">
-                                            {this.renderParameterInput(param, paramValue)}
+                                            {this.renderParameterInput(param, paramValue, error)}
                                             {param.description && (
                                                 <div class="param-hint">{param.description}</div>
                                             )}
@@ -218,6 +313,19 @@ export class PropertyInspector extends Component<{
                         </div>
                     </div>
                 )}
+            </div>
+        );
+    }
+}
+
+export class ToastNotification extends Component<{ message?: string; type?: ToastType }> {
+    render() {
+        if (!this.props.message) return null;
+        const type = this.props.type ?? 'info';
+
+        return (
+            <div class={`toast-notification toast-${type}`} role={type === 'error' ? 'alert' : 'status'}>
+                {this.props.message}
             </div>
         );
     }

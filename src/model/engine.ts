@@ -1,14 +1,20 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignServicesContainer, DrawnDesignElement } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DrawnDesignElement } from "./model";
 import { DrawingTool } from "./model";
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointDistanceAlongLine } from "./tools";
 import { ReferencePoint2D } from "./shapes";
+import { ValueExpression } from "./value-expression";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
     zoomFactor?: number;
     minZoom?: number;
     maxZoom?: number;
+}
+
+export interface ValueExpressionContext {
+    valueExpression: ValueExpression;
+    scope: Record<string, any>[];
 }
 
 export const A4_VIEW_BOX = { x: 0, y: 0, width: 210, height: 297 };
@@ -194,6 +200,16 @@ export class PatternEngine {
     public getCurrentDesignFile(): DesignFile | undefined {
         return this.currentDesignFile;
     }   
+
+    public getValueExpressionContextForElementId(elementId: string): ValueExpressionContext | undefined {
+        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        if (!(designElement instanceof DesignParameterElement)) return undefined;
+
+        return {
+            valueExpression: designElement.valueExpression,
+            scope: this.designServices.getValuesInScopeForElementId(elementId)
+        };
+    }
 
     private resetDesignServices(): void {
         //snapshot the tool library before resetting the design services

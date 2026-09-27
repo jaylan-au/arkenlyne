@@ -1,5 +1,5 @@
 import { DesignServicesContainer } from "./model";
-import * as math from 'mathjs';
+import * as math from 'mathjs/number';
 
 
 export class ValueExpression {
@@ -10,6 +10,7 @@ export class ValueExpression {
     // Indicates whether the expression needs to be evaluated, i.e., if it has changed since the last evaluation (successfully or not)
     needsEvaluation: boolean = true;
     lastEvaluatedValue?: number | undefined;
+    errorMessage?: string;
     designServices!: DesignServicesContainer;
     // TODO remove the local depends on and post into the designService container (or push up to the design element)
     dependsOn!: string[];
@@ -54,6 +55,7 @@ export class ValueExpression {
             ? expressionString.slice(ValueExpression.getExpressionIdentifier().length)
             : expressionString;
         this.needsEvaluation = true;
+        this.errorMessage = undefined;
     }
 
     public setExpressionStringAndEvaluate(expressionString: string, scope: Record<string, any>[]): number | undefined {
@@ -67,29 +69,23 @@ export class ValueExpression {
             Object.assign(combinedScope, scopeObj);
         }
         this.dependsOn = this.extractVariablesFromExpression(this.expressionString, combinedScope);
+        this.errorMessage = undefined;
 
         try {
-            // Evaluate the expression using mathjs
             const result = math.evaluate(this.expressionString, combinedScope);
-            
-            // Ensure result is a number
-            const numericResult = typeof result === 'number' ? result : Number(result);
-            
-            if (isNaN(numericResult)) {
-                this.evaluatedSuccessfully = false;
-                return undefined;
+            if (typeof result !== 'number' || !Number.isFinite(result)) {
+                throw new Error('Expression must evaluate to a finite number.');
             }
 
-            this.lastEvaluatedValue = numericResult;
+            this.lastEvaluatedValue = result;
             this.evaluatedSuccessfully = true;
-            
         } catch (error) {
-            // If evaluation fails, mark as unsuccessful but keep last known value
             this.evaluatedSuccessfully = false;
             this.lastEvaluatedValue = undefined;
+            this.errorMessage = error instanceof Error ? error.message : 'Expression could not be evaluated.';
         }
 
-        this.needsEvaluation = false; // Mark as evaluated
+        this.needsEvaluation = false;
         return this.lastEvaluatedValue;
     }
 

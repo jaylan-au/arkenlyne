@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PatternEngine } from './engine';
-import { DrawnDesignElement, DesignServicesContainer } from './model';
+import { DrawnDesignElement, DesignParameterElement, DesignServicesContainer } from './model';
 import { Point2D } from './geometry';
 import { ReferencePoint2D } from './shapes';
 
@@ -86,5 +86,28 @@ describe('PatternEngine design element clicks', () => {
             'update:dependant',
             'render:dependant'
         ]);
+    });
+});
+
+describe('PatternEngine value expression context', () => {
+    it('provides a design parameter expression with the values in scope', () => {
+        const designServices = new DesignServicesContainer();
+        const source = new DesignParameterElement({ id: 'source', name: 'waist', designServices });
+        source.setExpressionString('96');
+        designServices.designElements.push(source);
+        source.executeOrderedUpdate();
+
+        const target = new DesignParameterElement({ id: 'target', designServices });
+        target.setExpressionString('waist / 4');
+        designServices.designElements.push(target);
+
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+
+        expect(engine.getValueExpressionContextForElementId('target')).toEqual({
+            valueExpression: target.valueExpression,
+            scope: [{ waist: 96, source: 96 }]
+        });
+        expect(engine.getValueExpressionContextForElementId('missing')).toBeUndefined();
     });
 });

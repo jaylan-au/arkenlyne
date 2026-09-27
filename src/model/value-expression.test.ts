@@ -42,6 +42,7 @@ describe('ValueExpression', () => {
 
         expect(valueExpression.evaluate([])).toBeUndefined();
         expect(valueExpression.isExpressionValid()).toBe(false);
+        expect(valueExpression.errorMessage).toContain('missingValue');
     });
 
     it('recognizes the configurable identifier and evaluates the expression body', () => {
