@@ -1,6 +1,6 @@
 import mitt from "mitt";
 import { Point2D, BoundingBox2D } from "./geometry";
-import { ReferencePoint2D, Shape2D } from "./shapes";
+import { Arc2D, ReferencePoint2D, Shape2D } from "./shapes";
 import { ValueExpression } from "./value-expression";       
 import { PatternEngine } from "./engine";
 
@@ -622,7 +622,7 @@ export type DesignInputParameter = {
 };
 
 export type DesignElementJSON = {
-    type: 'drawn-design-element' | 'design-parameter-element' | 'transform-operation-element';
+    type: 'drawn-design-element' | 'design-parameter-element' | 'transform-operation-element' | 'pattern-piece-element';
     id: string;
     name: string;
     description: string;
@@ -961,6 +961,78 @@ export class TransformOperationElement extends DesignElement {
     }
 }
 
+export type PatternPieceBoundaryDirection = 'forward' | 'reverse';
+export type PatternPiecePathItem = {
+    elementId: string;
+    kind: 'point' | 'arc';
+    direction: PatternPieceBoundaryDirection;
+    element?: DrawnDesignElement;
+};
+export type PatternPieceFeatureRole = 'fold' | 'stitch';
+export type PatternPieceFeature = {
+    id: string;
+    role: PatternPieceFeatureRole;
+    pathItems: PatternPiecePathItem[];
+};
+
+export class PatternPieceElement extends DesignElement {
+    boundarySegments: PatternPiecePathItem[] = [];
+    quantity = 1;
+    features: PatternPieceFeature[] = [];
+
+    constructor(init?: Partial<PatternPieceElement>) {
+        super(init);
+        this.boundarySegments = init?.boundarySegments ?? [];
+        this.quantity = init?.quantity ?? 1;
+        this.features = init?.features ?? [];
+    }
+
+    public setBoundarySegments(segments: PatternPiecePathItem[]): void {
+        this.boundarySegments = segments.map(segment => ({ ...segment }));
+    }
+
+    public setFeaturePath(featureId: string, pathItems: PatternPiecePathItem[]): void {
+        this.features = this.features.map(feature => feature.id === featureId
+            ? { ...feature, pathItems: pathItems.map(item => ({ ...item })) }
+            : feature
+        );
+    }
+
+    public executeOrderedUpdate(_sendEvents: boolean = false): void {
+        const graph = this.designServices?.designElementGraph;
+        if (!graph) return;
+        graph.clearDependencies(this.id);
+        const elements = new Map<string, DrawnDesignElement>();
+        for (const item of [
+            ...this.boundarySegments,
+            ...this.features.flatMap(feature => feature.pathItems ?? [])
+        ]) {
+            if (item.element && this.designServices.designElements.includes(item.element)) {
+                elements.set(item.element.id, item.element);
+            }
+        }
+        for (const element of elements.values()) graph.addDependency(this.id, element);
+    }
+
+    public toJSONForSave(orderInDesign: number): DesignElementJSON {
+        return {
+            type: 'pattern-piece-element',
+            id: this.id,
+            name: this.name,
+            description: this.description,
+            orderInDesign,
+            boardId: this.designBoard?.idPrefix,
+            boundarySegments: this.boundarySegments.map(({ elementId, kind, direction }) => ({ elementId, kind, direction })),
+            quantity: this.quantity,
+            features: this.features.map(feature => ({
+                id: feature.id,
+                role: feature.role,
+                pathItems: feature.pathItems.map(({ elementId, kind, direction }) => ({ elementId, kind, direction }))
+            }))
+        };
+    }
+}
+
 /**
  *  Represents a design parameter within the design.
  *  Inherits from DesignElement and specifically surfaces an expression that defines its value.
@@ -1244,6 +1316,18 @@ export class DesignFile {
         return operation;
     }
 
+    public addPatternPieceElement(name: string, onBoard: DesignBoard): PatternPieceElement {
+        const patternPiece = new PatternPieceElement({
+            id: onBoard.getNextElementId(),
+            name,
+            description: 'Printable pattern piece',
+            designBoard: onBoard,
+            designServices: this.designServices
+        });
+        this.addDesignElement(patternPiece);
+        return patternPiece;
+    }
+
     public toJSONDataForSave(): Record<string, any> {
         return {
             formatVersion: 1,
@@ -1318,6 +1402,31 @@ export class DesignFile {
                     parameters: element.parameters ?? {}
                 });
             }
+            if (element.type === 'pattern-piece-element') {
+                return new PatternPieceElement({
+                    id: element.id,
+                    name: element.name,
+                    description: element.description,
+                    updateOrderIndex: orderInDesign,
+                    designBoard: element.boardId ? boardsById.get(element.boardId) ?? null : null,
+                    designServices,
+                    boundarySegments: (element.boundarySegments ?? []).map((segment: any) => ({
+                        elementId: segment.elementId,
+                        kind: segment.kind,
+                        direction: segment.direction
+                    })),
+                    quantity: element.quantity ?? 1,
+                    features: (element.features ?? []).map((feature: any) => ({
+                        id: feature.id,
+                        role: feature.role,
+                        pathItems: (feature.pathItems ?? []).map((item: any) => ({
+                            elementId: item.elementId,
+                            kind: item.kind,
+                            direction: item.direction
+                        }))
+                    }))
+                });
+            }
             if (element.type !== 'drawn-design-element') {
                 throw new Error(`Unknown design element type "${element.type}".`);
             }
@@ -1354,7 +1463,27 @@ export class DesignFile {
 
         orderedRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
             const restoredElement = elementsById.get(element.id);
-            if (restoredElement instanceof TransformOperationElement) {
+            if (restoredElement instanceof PatternPieceElement) {
+                const restorePathItems = (items: PatternPiecePathItem[]) => items.map(item => {
+                    const sourceElement = elementsById.get(item.elementId);
+                    if (!(sourceElement instanceof DrawnDesignElement)) {
+                        throw new Error(`Missing pattern piece geometry element "${item.elementId}".`);
+                    }
+                    const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
+                        : sourceElement.outputShape instanceof Arc2D ? 'arc'
+                            : undefined;
+                    if (!kind || kind !== item.kind) {
+                        throw new Error(`Unsupported pattern piece geometry element "${item.elementId}".`);
+                    }
+                    return { ...item, element: sourceElement };
+                });
+                restoredElement.boundarySegments = restorePathItems(restoredElement.boundarySegments);
+                restoredElement.features = restoredElement.features.map(feature => ({
+                    ...feature,
+                    pathItems: restorePathItems(feature.pathItems)
+                }));
+                restoredElement.executeOrderedUpdate(false);
+            } else if (restoredElement instanceof TransformOperationElement) {
                 const sourceElements = restoredElement.sourceElementIds.map(sourceId => {
                     const source = elementsById.get(sourceId);
                     if (!(source instanceof DrawnDesignElement)) {

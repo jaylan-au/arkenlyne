@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import {
+    DesignBoard,
+    DesignFile,
+    DrawnDesignElement,
+    PatternPieceElement,
+    PatternPiecePathItem,
+    DesignServicesContainer
+} from './model';
+import { Point2D } from './geometry';
+import {
+    distanceBetweenPoints,
+    getPatternPieceBoundaryEndpoints,
+    inferPatternPieceBoundaryDirection,
+    reversePatternPieceBoundarySegment,
+    validatePatternPieceBoundary,
+    validatePatternPieceFeaturePath
+} from './pattern-piece-geometry';
+import { exportPatternPieceSvg } from './pattern-piece-export';
+import { Arc2D, ReferencePoint2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
+
+function pointItem(id: string, point: Point2D): PatternPiecePathItem {
+    const element = new DrawnDesignElement({ id });
+    element.outputShape = new ReferencePoint2D(point, id);
+    element.setReferencePoint(point);
+    return { elementId: id, kind: 'point', direction: 'forward', element };
+}
+
+function arcItem(
+    id: string,
+    arc: Arc2D,
+    direction: 'forward' | 'reverse' = 'forward'
+): PatternPiecePathItem {
+    const element = new DrawnDesignElement({ id, outputShape: arc });
+    element.setReferencePoint(arc.center);
+    return { elementId: id, kind: 'arc', direction, element };
+}
+
+describe('Pattern piece boundary geometry', () => {
+    it('returns point vertices and directed arc endpoints', () => {
+        const point = pointItem('point', new Point2D(10, 0));
+        const arc = arcItem('arc', new Arc2D(new Point2D(0, 0), 10, 0, 90), 'reverse');
+
+        expect(getPatternPieceBoundaryEndpoints(point)).toEqual({
+            start: new Point2D(10, 0),
+            end: new Point2D(10, 0)
+        });
+        const arcEndpoints = getPatternPieceBoundaryEndpoints(arc)!;
+        expect(arcEndpoints.start.x).toBeCloseTo(0);
+        expect(arcEndpoints.start.y).toBeCloseTo(10);
+        expect(arcEndpoints.end.x).toBeCloseTo(10);
+        expect(arcEndpoints.end.y).toBeCloseTo(0);
+        expect(reversePatternPieceBoundarySegment(arc).direction).toBe('forward');
+    });
+
+    it('validates a closed point boundary and reports duplicate vertices and arc gaps', () => {
+        const rectangle = [
+            pointItem('bottom-left', new Point2D(0, 0)),
+            pointItem('bottom-right', new Point2D(10, 0)),
+            pointItem('top-right', new Point2D(10, 8)),
+            pointItem('top-left', new Point2D(0, 8))
+        ];
+        expect(validatePatternPieceBoundary(rectangle).valid).toBe(true);
+
+        const invalid = validatePatternPieceBoundary([
+            rectangle[0],
+            rectangle[1],
+            rectangle[1],
+            rectangle[3]
+        ]);
+        expect(invalid.valid).toBe(false);
+        expect(invalid.errors.some(message => message.includes('duplicated'))).toBe(true);
+        const arcGap = validatePatternPieceBoundary([
+            rectangle[0],
+            arcItem('bad-arc', new Arc2D(new Point2D(0, 0), 10, 0, 90)),
+            rectangle[2]
+        ]);
+        expect(arcGap.errors.some(message => message.includes('does not meet'))).toBe(true);
+    });
+
+    it('auto-orients an arc only when one endpoint matches the preceding point', () => {
+        const next = new DrawnDesignElement({
+            id: 'next',
+            outputShape: new Arc2D(new Point2D(0, 0), 10, 0, 180)
+        });
+        expect(inferPatternPieceBoundaryDirection(new Point2D(-10, 0), next)).toBe('reverse');
+        expect(inferPatternPieceBoundaryDirection(new Point2D(100, 100), next)).toBeUndefined();
+        expect(distanceBetweenPoints(new Point2D(0, 0), new Point2D(3, 4))).toBe(5);
+    });
+});
+
+describe('Pattern piece fold and stitch path validation', () => {
+    it('accepts a single arc, two points, or one connected point and arc', () => {
+        const arc = arcItem('arc', new Arc2D(new Point2D(0, 0), 10, 0, 90));
+        const start = pointItem('start', new Point2D(10, 0));
+        const end = pointItem('end', new Point2D(0, 10));
+
+        expect(validatePatternPieceFeaturePath([arc]).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([start, end]).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([start, arc]).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([arc, end]).valid).toBe(true);
+    });
+
+    it('requires at least two points when the path contains no arc', () => {
+        const point = pointItem('only-point', new Point2D(1, 2));
+        const result = validatePatternPieceFeaturePath([point]);
+
+        expect(result.valid).toBe(false);
+        expect(result.errors[0]).toMatch(/at least two reference points/);
+    });
+});
+
+describe('PatternPieceElement persistence', () => {
+    it('restores edge references, piece features, and graph dependencies', () => {
+        const tool = new ToolPointAbsolute('TPA');
+        const services = new DesignServicesContainer({ toolLibrary: [tool] });
+        const arcTool = new ToolArcFromCenterRadiusAngles('TACRA', { designServices: services });
+        services.toolLibrary.push(arcTool);
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const source = new DrawnDesignElement({
+            id: 'A-10',
+            name: 'Start point',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: tool.id,
+            drawingTool: tool,
+            inputParameters: [{ id: 'X', value: 0 }, { id: 'Y', value: 0 }]
+        });
+        file.addDesignElement(source);
+        source.executeOrderedUpdate(false);
+        const featureStart = new DrawnDesignElement({
+            id: 'A-11', designBoard: board, designServices: services, drawingToolId: tool.id, drawingTool: tool,
+            inputParameters: [{ id: 'X', value: 20 }, { id: 'Y', value: 0 }]
+        });
+        const featureEnd = new DrawnDesignElement({
+            id: 'A-12', designBoard: board, designServices: services, drawingToolId: tool.id, drawingTool: tool,
+            inputParameters: [{ id: 'X', value: 0 }, { id: 'Y', value: 20 }]
+        });
+        file.addDesignElement(featureStart);
+        file.addDesignElement(featureEnd);
+        featureStart.executeOrderedUpdate(false);
+        featureEnd.executeOrderedUpdate(false);
+        const featureArc = new DrawnDesignElement({
+            id: 'A-13', name: 'Feature arc', designBoard: board, designServices: services,
+            drawingToolId: arcTool.id, drawingTool: arcTool,
+            inputParameters: [
+                { id: 'Center', value: source },
+                { id: 'Radius', value: 20 },
+                { id: 'StartAngle', value: 0 },
+                { id: 'EndAngle', value: 90 }
+            ]
+        });
+        file.addDesignElement(featureArc);
+        featureArc.executeOrderedUpdate(false);
+        const piece = file.addPatternPieceElement('Front panel', board);
+        piece.setBoundarySegments([{ elementId: source.id, kind: 'point', direction: 'forward', element: source }]);
+        piece.quantity = 2;
+        piece.features = [{
+            id: 'feature-1',
+            role: 'stitch',
+            pathItems: [
+                { elementId: featureStart.id, kind: 'point', direction: 'forward', element: featureStart },
+                { elementId: featureArc.id, kind: 'arc', direction: 'forward', element: featureArc },
+                { elementId: featureEnd.id, kind: 'point', direction: 'forward', element: featureEnd }
+            ]
+        }];
+        piece.executeOrderedUpdate(false);
+
+        const restoredServices = new DesignServicesContainer({ toolLibrary: [
+            new ToolPointAbsolute('TPA'),
+            new ToolArcFromCenterRadiusAngles('TACRA')
+        ] });
+        const restoredFile = DesignFile.fromJSONForLoad(file.toJSONForSave(), restoredServices);
+        const restoredSource = restoredFile.designElements.find(element => element.id === source.id);
+        const restoredPiece = restoredFile.designElements.find(
+            element => element instanceof PatternPieceElement
+        ) as PatternPieceElement;
+
+        expect(restoredPiece.boundarySegments).toMatchObject([
+            { elementId: source.id, kind: 'point', direction: 'forward' }
+        ]);
+        expect(restoredPiece.boundarySegments[0].element).toBe(restoredSource);
+        expect(restoredPiece.quantity).toBe(2);
+        expect(restoredPiece.features[0].pathItems.map(item => item.element?.id))
+            .toEqual([featureStart.id, featureArc.id, featureEnd.id]);
+        expect(restoredServices.designElementGraph.getDependencies(restoredPiece.id).map(element => element.id))
+            .toEqual([source.id, featureStart.id, featureArc.id, featureEnd.id]);
+        expect(restoredServices.designElementGraph.removeElement(source.id)).toBe(false);
+    });
+});
+
+describe('Pattern piece SVG export', () => {
+    it('exports repeated geometry at full millimeter scale with semantic features and a scale check', () => {
+        const piece = new PatternPieceElement({
+            id: 'piece-1',
+            name: 'Front panel',
+            boundarySegments: [
+                pointItem('bottom-left', new Point2D(0, 0)),
+                pointItem('bottom-right', new Point2D(20, 0)),
+                pointItem('top-right', new Point2D(20, 10)),
+                pointItem('top-left', new Point2D(0, 10))
+            ],
+            quantity: 2,
+            features: [
+                {
+                    id: 'fold-1', role: 'fold', pathItems: [
+                        pointItem('fold-start', new Point2D(10, 0)),
+                        pointItem('fold-end', new Point2D(10, 10))
+                    ]
+                },
+                {
+                    id: 'stitch-1', role: 'stitch', pathItems: [
+                        pointItem('stitch-start', new Point2D(2, 2)),
+                        arcItem('stitch-arc', new Arc2D(new Point2D(10, 2), 8, 180, 360)),
+                        pointItem('stitch-end', new Point2D(18, 2))
+                    ]
+                }
+            ]
+        });
+
+        const svg = exportPatternPieceSvg(piece);
+
+        expect(svg).toContain('width="60mm"');
+        expect(svg).toContain('height="34mm"');
+        expect(svg).toContain('<title>Front panel</title>');
+        expect(svg.match(/data-copy="/g)).toHaveLength(2);
+        expect(svg).toContain('data-role="cut"');
+        expect(svg).toContain('data-role="fold"');
+        expect(svg).toContain('data-role="stitch"');
+        expect(svg).toContain('stroke-dasharray="4 2"');
+        expect(svg).toContain('stroke-dasharray="1 1.5"');
+        expect(svg).toContain('50 mm');
+        expect(svg).toContain('A 8 8');
+        expect(svg).toContain('20 10');
+
+        piece.features = [{
+            id: 'single-arc-fold',
+            role: 'fold',
+            pathItems: [arcItem('single-fold-arc', new Arc2D(new Point2D(10, 5), 1, 0, 90))]
+        }];
+        expect(exportPatternPieceSvg(piece)).toContain('d="M 11 5 A 1 1 0 0 1 10 6"');
+
+        piece.quantity = 1;
+        expect(exportPatternPieceSvg(piece)).toContain('width="60mm"');
+    });
+
+    it('emits reversed arc sweep and rejects an open boundary', () => {
+        const piece = new PatternPieceElement({
+            id: 'arc-piece',
+            name: 'Arc piece',
+            boundarySegments: [
+                pointItem('left', new Point2D(-10, 0)),
+                arcItem('arc', new Arc2D(new Point2D(0, 0), 10, 0, 180), 'reverse'),
+                pointItem('right', new Point2D(10, 0))
+            ]
+        });
+        const svg = exportPatternPieceSvg(piece);
+        expect(svg).toContain('A 10 10 0 0 0 10 0');
+
+        piece.boundarySegments.pop();
+        expect(() => exportPatternPieceSvg(piece)).toThrow(/two reference-point vertices/);
+    });
+});

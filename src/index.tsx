@@ -6,6 +6,7 @@ import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '.
 import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
 import { DesignSetupPage } from './ui/design-setup-page';
+import { PatternPiecesPage } from './ui/pattern-pieces-page';
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignStyle, LineStyleDescriptor, TransformOperationElement } from './model/model';
 import { ValueExpression } from './model/value-expression';
 import { Point2D } from './model/geometry';
@@ -646,9 +647,10 @@ class App extends Component<
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
-                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' ? '' : 'active'}>Design</Link>
+                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' ? '' : 'active'}>Design</Link>
                     <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
                     <Link href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</Link>
+                    <Link href="/pieces" class={currentPath === '/pieces' ? 'active' : ''}>Pieces</Link>
                     <div
                         class="file-menu"
                         onBlur={event => {
@@ -731,6 +733,7 @@ class App extends Component<
                         />
                         <DesignParametersPage path="/parameters" patternEngine={patternEngine} />
                         <DesignSetupPage path="/setup" patternEngine={patternEngine} />
+                        <PatternPiecesPage path="/pieces" patternEngine={patternEngine} />
                     </Router>
                 </div>
                 <ToastNotification message={toast?.message} type={toast?.type} />

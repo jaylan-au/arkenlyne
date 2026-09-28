@@ -185,6 +185,289 @@ body.design-setup-page-active #app {
     overflow-y: auto;
 }
 
+.pattern-pieces-page {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+    background: #1e1e1e;
+    color: #e0e7e4;
+    font-size: 11px;
+}
+
+.pattern-pieces-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 12px;
+    border-bottom: 1px solid #343b39;
+
+    h1 {
+        margin: 2px 0 0;
+        font-size: 16px;
+        font-weight: 600;
+    }
+}
+
+.pattern-primary-button,
+.pattern-piece-actions button,
+.pattern-boundary-actions button,
+.pattern-feature-list button,
+.pattern-piece-delete,
+.pattern-export-button {
+    min-height: 28px;
+    padding: 5px 7px;
+    border: 1px solid #45514e;
+    border-radius: 3px;
+    background: #2a3330;
+    color: #dce5e2;
+    font: inherit;
+    font-size: 10px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: #37423e;
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+}
+
+.pattern-primary-button,
+.pattern-export-button {
+    border-color: #4b8b7b;
+    background: #24574b;
+
+    &:hover:not(:disabled) {
+        background: #2d6b5b;
+    }
+}
+
+.pattern-piece-list {
+    flex: 0 0 auto;
+    border-bottom: 1px solid #343b39;
+}
+
+.pattern-piece-list-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-bottom: 1px solid #2d3431;
+
+    &.is-active {
+        background: #28332f;
+    }
+}
+
+.pattern-piece-select {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 2px;
+    border: 0;
+    background: transparent;
+    color: #e0e7e4;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    small {
+        flex: 0 0 auto;
+        color: #91aaa3;
+        font-size: 9px;
+    }
+}
+
+.pattern-piece-delete {
+    border-color: #704646;
+    background: #402929;
+}
+
+.pattern-piece-empty {
+    margin: 0;
+    padding: 9px 12px;
+    color: #85938e;
+    font-size: 10px;
+}
+
+.pattern-piece-editor {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: 12px;
+}
+
+.pattern-piece-field {
+    display: grid;
+    grid-template-columns: minmax(82px, 0.75fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    color: #aebcb9;
+    font-size: 10px;
+
+    input,
+    select {
+        width: 100%;
+        min-width: 0;
+        min-height: 30px;
+        padding: 5px 7px;
+        border: 1px solid #3d4844;
+        border-radius: 3px;
+        background: #171b19;
+        color: #e0e7e4;
+        font: inherit;
+    }
+}
+
+.pattern-piece-section {
+    display: grid;
+    gap: 7px;
+    padding-top: 10px;
+    border-top: 1px solid #343b39;
+}
+
+.pattern-piece-section-heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+
+    h2 {
+        margin: 0;
+        color: #dce5e2;
+        font-size: 12px;
+        font-weight: 600;
+    }
+}
+
+.pattern-piece-actions,
+.pattern-piece-feature-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.pattern-piece-feature-controls select {
+    min-height: 28px;
+    max-width: 82px;
+    padding: 4px;
+    border: 1px solid #3d4844;
+    border-radius: 3px;
+    background: #171b19;
+    color: #e0e7e4;
+    font: inherit;
+    font-size: 10px;
+}
+
+.pattern-piece-prompt {
+    margin: 0;
+    color: #91aaa3;
+    font-size: 9px;
+}
+
+.pattern-boundary-list,
+.pattern-feature-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pattern-boundary-list li,
+.pattern-feature-list li {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid #343b39;
+    border-radius: 3px;
+    background: #222825;
+
+    &.is-selected {
+        border-color: #6ed0bb;
+    }
+}
+
+.pattern-boundary-index {
+    color: #91aaa3;
+    font-variant-numeric: tabular-nums;
+}
+
+.pattern-boundary-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pattern-boundary-direction {
+    color: #f2a27e;
+    font-size: 9px;
+}
+
+.pattern-boundary-actions {
+    display: flex;
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+    gap: 3px;
+
+    button {
+        min-height: 24px;
+        padding: 3px 5px;
+        font-size: 9px;
+    }
+}
+
+.pattern-boundary-status {
+    display: grid;
+    gap: 3px;
+    color: #ef9999;
+    font-size: 9px;
+    line-height: 1.35;
+
+    &.is-valid {
+        color: #6ed0bb;
+    }
+}
+
+.pattern-feature-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.pattern-piece-message {
+    margin: 0;
+    color: #f2a27e;
+    font-size: 10px;
+}
+
+.pattern-export-button {
+    min-height: 34px;
+    justify-self: stretch;
+}
+
 .parameters-page {
     display: flex;
     flex-direction: column;

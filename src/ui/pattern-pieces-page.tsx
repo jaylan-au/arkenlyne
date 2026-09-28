@@ -1,0 +1,447 @@
+import { Component, h } from 'preact';
+import { DesignAreaSelectMode, PatternEngine } from '../model/engine';
+import {
+    DrawnDesignElement,
+    PatternPieceElement,
+    PatternPiecePathItem,
+    PatternPieceFeatureRole
+} from '../model/model';
+import {
+    getPatternPieceBoundaryEndpoints,
+    inferPatternPieceBoundaryDirection,
+    reversePatternPieceBoundarySegment,
+    validatePatternPieceBoundary,
+    validatePatternPieceFeaturePath
+} from '../model/pattern-piece-geometry';
+import { Arc2D, ReferencePoint2D } from '../model/shapes';
+import { exportPatternPieceSvg } from '../model/pattern-piece-export';
+
+type FeaturePickingState = {
+    role: PatternPieceFeatureRole;
+    pathItems: PatternPiecePathItem[];
+};
+
+type PatternPiecesPageState = {
+    selectedPieceId?: string;
+    selectedItemIds: string[];
+    selectingBoundary: boolean;
+    featurePicking?: FeaturePickingState;
+    featureRole: PatternPieceFeatureRole;
+    revision: number;
+    message?: string;
+};
+
+export class PatternPiecesPage extends Component<
+    { patternEngine: PatternEngine },
+    PatternPiecesPageState
+> {
+    private nextFeatureId = 1;
+
+    constructor(props: { patternEngine: PatternEngine }) {
+        super(props);
+        this.state = {
+            selectedItemIds: [],
+            selectingBoundary: false,
+            featureRole: 'fold',
+            revision: 0
+        };
+    }
+
+    componentWillUnmount(): void {
+        window.removeEventListener('keydown', this.handleWindowKeyDown);
+        this.props.patternEngine.cancelDesignAreaSelection();
+    }
+
+    componentDidMount(): void {
+        window.addEventListener('keydown', this.handleWindowKeyDown);
+    }
+
+    private handleWindowKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== 'Escape') return;
+        if (!this.state.selectingBoundary && !this.state.featurePicking) return;
+        this.props.patternEngine.cancelDesignAreaSelection();
+        this.refresh({ selectingBoundary: false, featurePicking: undefined, message: undefined });
+    };
+
+    private getPieces(): PatternPieceElement[] {
+        return (this.props.patternEngine.currentDesignFile?.designElements ?? [])
+            .filter((element): element is PatternPieceElement => element instanceof PatternPieceElement);
+    }
+
+    private getSelectedPiece(): PatternPieceElement | undefined {
+        return this.getPieces().find(piece => piece.id === this.state.selectedPieceId);
+    }
+
+    private refresh = (changes: Partial<PatternPiecesPageState> = {}) => {
+        this.setState(state => ({ ...changes, revision: state.revision + 1 }));
+    };
+
+    private createPiece = () => {
+        const file = this.props.patternEngine.currentDesignFile;
+        const board = this.props.patternEngine.currentDesignBoard;
+        if (!file || !board) {
+            this.refresh({ message: 'Create or select a design board first.' });
+            return;
+        }
+        const name = `Piece ${this.getPieces().length + 1}`;
+        const piece = file.addPatternPieceElement(name, board);
+        this.refresh({ selectedPieceId: piece.id, selectedItemIds: [], message: undefined });
+    };
+
+    private deletePiece = (piece: PatternPieceElement) => {
+        if (!this.props.patternEngine.deleteDesignElement(piece)) {
+            this.refresh({ message: 'This piece cannot be deleted while other design elements depend on it.' });
+            return;
+        }
+        this.refresh({
+            selectedPieceId: this.state.selectedPieceId === piece.id ? undefined : this.state.selectedPieceId,
+            selectedItemIds: [],
+            message: undefined
+        });
+    };
+
+    private updatePieceName = (value: string) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.name = value;
+        this.refresh();
+    };
+
+    private updateQuantity = (value: string) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        const quantity = Number(value);
+        if (value.trim() && Number.isInteger(quantity) && quantity > 0) {
+            piece.quantity = quantity;
+            this.refresh({ message: undefined });
+        }
+    };
+
+    private getEligibleGeometry(): DrawnDesignElement[] {
+        return (this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
+            (element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement &&
+                (!element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard) &&
+                element.hasReferencePoint() &&
+                (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D)
+        );
+    }
+
+    private createPathItem(element: DrawnDesignElement, pathItems: PatternPiecePathItem[]): PatternPiecePathItem | undefined {
+        const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
+            : element.outputShape instanceof Arc2D ? 'arc'
+                : undefined;
+        if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
+        const previous = pathItems.length
+            ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
+            : undefined;
+        const direction = kind === 'arc' && previous
+            ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
+            : 'forward';
+        return { elementId: element.id, kind, direction, element };
+    }
+
+    private appendBoundaryElement = (referencePoint: ReferencePoint2D) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        const element = this.getEligibleGeometry().find(candidate =>
+            candidate.id === referencePoint.label || candidate.outputShape === referencePoint
+        );
+        if (!element) {
+            this.refresh({ message: 'Select a point or arc design element.' });
+            this.startBoundarySelection();
+            return;
+        }
+        const item = this.createPathItem(element, piece.boundarySegments);
+        if (!item) {
+            this.refresh({ message: 'That design element is already in this boundary.' });
+            this.startBoundarySelection();
+            return;
+        }
+        piece.setBoundarySegments([...piece.boundarySegments, item]);
+        piece.executeOrderedUpdate(false);
+        this.refresh({
+            selectingBoundary: true,
+            selectedItemIds: [...this.state.selectedItemIds, item.elementId],
+            message: undefined
+        });
+        this.startBoundarySelection();
+    };
+
+    private startBoundarySelection = () => {
+        this.props.patternEngine.beginDesignAreaSelection(
+            DesignAreaSelectMode.REFERENCE_POINT,
+            selection => this.appendBoundaryElement(selection as ReferencePoint2D),
+            this.getEligibleGeometry()
+        );
+    };
+
+    private beginBoundarySelection = () => {
+        if (!this.getSelectedPiece()) return;
+        this.setState({ selectingBoundary: true, selectedItemIds: [], message: undefined });
+        this.startBoundarySelection();
+    };
+
+    private addCurrentSelection = () => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        const items = [...piece.boundarySegments];
+        const addedIds: string[] = [];
+        for (const element of this.props.patternEngine.selectedDesignElements ?? []) {
+            const item = this.createPathItem(element, items);
+            if (!item) continue;
+            items.push(item);
+            addedIds.push(item.elementId);
+        }
+        piece.setBoundarySegments(items);
+        piece.executeOrderedUpdate(false);
+        this.refresh({
+            selectedItemIds: addedIds,
+            message: addedIds.length ? undefined : 'Select point or arc design elements on the canvas first.'
+        });
+    };
+
+    private finishBoundarySelection = () => {
+        this.props.patternEngine.cancelDesignAreaSelection();
+        this.refresh({ selectingBoundary: false, selectedItemIds: [] });
+    };
+
+    private cancelBoundarySelection = () => {
+        this.props.patternEngine.cancelDesignAreaSelection();
+        this.refresh({ selectingBoundary: false, selectedItemIds: [], message: undefined });
+    };
+
+    private moveBoundarySegment = (index: number, offset: number) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        const destination = index + offset;
+        if (destination < 0 || destination >= piece.boundarySegments.length) return;
+        const segments = [...piece.boundarySegments];
+        [segments[index], segments[destination]] = [segments[destination], segments[index]];
+        piece.setBoundarySegments(segments);
+        piece.executeOrderedUpdate(false);
+        this.refresh();
+    };
+
+    private reverseBoundarySegment = (index: number) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        const segments = [...piece.boundarySegments];
+        segments[index] = reversePatternPieceBoundarySegment(segments[index]);
+        piece.setBoundarySegments(segments);
+        piece.executeOrderedUpdate(false);
+        this.refresh();
+    };
+
+    private removeBoundarySegment = (index: number) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        const segments = [...piece.boundarySegments];
+        segments.splice(index, 1);
+        piece.setBoundarySegments(segments);
+        piece.executeOrderedUpdate(false);
+        this.refresh();
+    };
+
+    private beginFeaturePointPick = (role: PatternPieceFeatureRole, pathItems: PatternPiecePathItem[] = []) => {
+        this.setState({ featurePicking: { role, pathItems }, message: undefined });
+        this.props.patternEngine.beginDesignAreaSelection(
+            DesignAreaSelectMode.REFERENCE_POINT,
+            selection => {
+                const selectedReference = selection as ReferencePoint2D;
+                const element = this.getEligibleGeometry().find(candidate =>
+                    candidate.id === selectedReference.label || candidate.outputShape === selectedReference
+                );
+                const item = element ? this.createPathItem(element, pathItems) : undefined;
+                if (!item) {
+                    this.refresh({ message: 'Select a new point or arc design element.' });
+                    this.beginFeaturePointPick(role, pathItems);
+                    return;
+                }
+                this.refresh({
+                    featurePicking: { role, pathItems: [...pathItems, item] },
+                    message: undefined
+                });
+                this.beginFeaturePointPick(role, [...pathItems, item]);
+            },
+            this.getEligibleGeometry()
+        );
+    };
+
+    private finishFeaturePointPick = () => {
+        const piece = this.getSelectedPiece();
+        const pending = this.state.featurePicking;
+        if (!piece || !pending) return;
+        const validation = validatePatternPieceFeaturePath(pending.pathItems);
+        if (!validation.valid) {
+            this.refresh({ message: validation.errors.join(' ') });
+            return;
+        }
+        piece.features = [...piece.features, {
+            id: this.nextFeatureIdFor(piece),
+            role: pending.role,
+            pathItems: pending.pathItems
+        }];
+        piece.executeOrderedUpdate(false);
+        this.props.patternEngine.cancelDesignAreaSelection();
+        this.refresh({ featurePicking: undefined, message: undefined });
+    };
+
+    private nextFeatureIdFor(piece: PatternPieceElement): string {
+        let id: string;
+        do {
+            id = `feature-${this.nextFeatureId++}`;
+        } while (piece.features.some(feature => feature.id === id));
+        return id;
+    }
+
+    private cancelFeaturePointPick = () => {
+        this.props.patternEngine.cancelDesignAreaSelection();
+        this.refresh({ featurePicking: undefined });
+    };
+
+    private removeFeature = (featureId: string) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.features = piece.features.filter(feature => feature.id !== featureId);
+        piece.executeOrderedUpdate(false);
+        this.refresh();
+    };
+
+    private downloadSvg = () => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        try {
+            const svg = exportPatternPieceSvg(piece);
+            const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `${piece.name.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'pattern-piece'}.svg`;
+            anchor.click();
+            URL.revokeObjectURL(url);
+            this.refresh({ message: undefined });
+        } catch (error) {
+            this.refresh({ message: error instanceof Error ? error.message : 'Could not export this pattern piece.' });
+        }
+    };
+
+    render() {
+        const pieces = this.getPieces();
+        const piece = this.getSelectedPiece();
+        const validation = piece ? validatePatternPieceBoundary(piece.boundarySegments) : undefined;
+        const selectedItems = new Set(this.state.selectedItemIds);
+        const pending = this.state.featurePicking;
+        return (
+            <main class="pattern-pieces-page">
+                <header class="pattern-pieces-header">
+                    <div>
+                        <div class="parameters-eyebrow">PRINTABLE PARTS</div>
+                        <h1>Pattern Pieces</h1>
+                    </div>
+                    <button type="button" class="pattern-primary-button" onClick={this.createPiece}>New piece</button>
+                </header>
+                <section class="pattern-piece-list" aria-label="Pattern pieces">
+                    {pieces.length ? pieces.map(item => (
+                        <div class={`pattern-piece-list-row${item.id === piece?.id ? ' is-active' : ''}`} key={item.id}>
+                            <button type="button" class="pattern-piece-select" onClick={() => this.refresh({ selectedPieceId: item.id, selectedItemIds: [] })}>
+                                <span>{item.name || 'Untitled piece'}</span>
+                                <small>{item.quantity} {item.quantity === 1 ? 'copy' : 'copies'}</small>
+                            </button>
+                            <button type="button" class="pattern-piece-delete" aria-label={`Delete ${item.name || 'pattern piece'}`} title="Delete piece" onClick={() => this.deletePiece(item)}>Delete</button>
+                        </div>
+                    )) : <p class="pattern-piece-empty">No pattern pieces yet.</p>}
+                </section>
+                {piece && (
+                    <div class="pattern-piece-editor">
+                        <label class="pattern-piece-field">
+                            <span>Piece name</span>
+                            <input type="text" value={piece.name} onInput={event => this.updatePieceName((event.currentTarget as HTMLInputElement).value)} />
+                        </label>
+                        <label class="pattern-piece-field">
+                            <span>Print quantity</span>
+                            <input type="number" min="1" step="1" value={piece.quantity} onInput={event => this.updateQuantity((event.currentTarget as HTMLInputElement).value)} />
+                        </label>
+                        <section class="pattern-piece-section">
+                            <div class="pattern-piece-section-heading">
+                                <h2>Cut boundary</h2>
+                                <div class="pattern-piece-actions">
+                                    {this.state.selectingBoundary ? (
+                                        <>
+                                            <button type="button" onClick={this.finishBoundarySelection}>Done</button>
+                                            <button type="button" onClick={this.cancelBoundarySelection}>Stop picking</button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <button type="button" onClick={this.beginBoundarySelection}>Pick points / arcs</button>
+                                            <button
+                                                type="button"
+                                                disabled={!this.props.patternEngine.selectedDesignElements?.length}
+                                                onClick={this.addCurrentSelection}
+                                            >Add canvas selection</button>
+                                        </>
+                                    )}
+                                    {this.state.selectingBoundary && (
+                                        <span class="pattern-piece-prompt">Click point vertices and arcs in path order.</span>
+                                    )}
+                                </div>
+                            </div>
+                            {piece.boundarySegments.length ? (
+                                <ol class="pattern-boundary-list">
+                                    {piece.boundarySegments.map((segment, index) => (
+                                        <li key={`${segment.elementId}:${index}`} class={selectedItems.has(segment.elementId) ? 'is-selected' : ''}>
+                                            <span class="pattern-boundary-index">{index + 1}</span>
+                                            <span class="pattern-boundary-name">{segment.element?.name || segment.elementId}</span>
+                                            <span class="pattern-boundary-direction">{segment.kind === 'point' ? 'Point' : segment.direction === 'forward' ? 'Arc →' : 'Arc ←'}</span>
+                                            <div class="pattern-boundary-actions">
+                                                <button type="button" aria-label={`Move item ${index + 1} up`} title="Move up" disabled={index === 0} onClick={() => this.moveBoundarySegment(index, -1)}>Up</button>
+                                                <button type="button" aria-label={`Move item ${index + 1} down`} title="Move down" disabled={index === piece.boundarySegments.length - 1} onClick={() => this.moveBoundarySegment(index, 1)}>Down</button>
+                                                {segment.kind === 'arc' && <button type="button" aria-label={`Reverse arc ${index + 1}`} title="Reverse arc" onClick={() => this.reverseBoundarySegment(index)}>Reverse</button>}
+                                                <button type="button" aria-label={`Remove item ${index + 1}`} title="Remove item" onClick={() => this.removeBoundarySegment(index)}>Remove</button>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ol>
+                            ) : <p class="pattern-piece-empty">No point or arc elements in this boundary.</p>}
+                            <div class={`pattern-boundary-status${validation?.valid ? ' is-valid' : ' has-errors'}`}>
+                                {validation?.valid ? 'Closed boundary' : validation?.errors.map(error => <span key={error}>{error}</span>)}
+                            </div>
+                        </section>
+                        <section class="pattern-piece-section">
+                            <div class="pattern-piece-section-heading">
+                                <h2>Fold and stitch lines</h2>
+                                {pending ? (
+                                    <div class="pattern-piece-feature-controls">
+                                        <span class="pattern-piece-prompt">{pending.pathItems.length} item{pending.pathItems.length === 1 ? '' : 's'}</span>
+                                        <button type="button" onClick={this.finishFeaturePointPick}>Done</button>
+                                        <button type="button" onClick={this.cancelFeaturePointPick}>Stop picking</button>
+                                    </div>
+                                ) : (
+                                    <div class="pattern-piece-feature-controls">
+                                        <select value={this.state.featureRole} aria-label="Feature line type" onChange={event => this.setState({ featureRole: (event.currentTarget as HTMLSelectElement).value as PatternPieceFeatureRole })}>
+                                            <option value="fold">Fold</option>
+                                            <option value="stitch">Stitch</option>
+                                        </select>
+                                        <button type="button" onClick={() => this.beginFeaturePointPick(this.state.featureRole)}>Pick points / arcs</button>
+                                    </div>
+                                )}
+                            </div>
+                            {pending && <p class="pattern-piece-prompt">Click points and arcs in path order, then choose Done.</p>}
+                            {piece.features.length ? (
+                                <ul class="pattern-feature-list">
+                                    {piece.features.map(feature => (
+                                        <li key={feature.id}>
+                                            <span>{feature.role === 'fold' ? 'Fold' : 'Stitch'} path · {feature.pathItems.length} items</span>
+                                            <button type="button" aria-label={`Remove ${feature.role} line`} onClick={() => this.removeFeature(feature.id)}>Remove</button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <p class="pattern-piece-empty">No piece-specific lines.</p>}
+                        </section>
+                        {this.state.message && <p class="pattern-piece-message" role="status">{this.state.message}</p>}
+                        <button type="button" class="pattern-export-button" disabled={!validation?.valid} onClick={this.downloadSvg}>Download full-size SVG</button>
+                    </div>
+                )}
+            </main>
+        );
+    }
+}

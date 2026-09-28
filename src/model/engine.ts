@@ -20,7 +20,7 @@ import {
     ToolTranslateCopy,
     ToolTranslatedCopy
 } from "./tools";
-import { ReferencePoint2D, Text2D } from "./shapes";
+import { Arc2D, ReferencePoint2D, Text2D } from "./shapes";
 import { Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 
@@ -853,6 +853,12 @@ export class PatternEngine {
                 }
                 : element.getEffectiveStyle();
             elementGroup.add(element.outputShape.createSvgOutput(style));
+            if (element.outputShape instanceof Arc2D) {
+                elementGroup.path(element.outputShape.getSVGPathData())
+                    .fill('none')
+                    .stroke({ color: 'transparent', width: 6 })
+                    .attr('pointer-events', 'stroke');
+            }
         }
     }
 

@@ -1,0 +1,152 @@
+import { Point2D } from './geometry';
+import { PatternPieceElement, PatternPiecePathItem } from './model';
+import {
+    getPatternPieceBoundaryEndpoints,
+    validatePatternPieceBoundary,
+    validatePatternPieceFeaturePath
+} from './pattern-piece-geometry';
+import { Arc2D } from './shapes';
+
+const COPY_GAP_MM = 10;
+const MARGIN_MM = 5;
+const SCALE_CHECK_LENGTH_MM = 50;
+
+function format(value: number): string {
+    return Number(value.toFixed(4)).toString();
+}
+
+function escapeXml(value: string): string {
+    return value.replace(/[<>&"']/g, character => ({
+        '<': '&lt;',
+        '>': '&gt;',
+        '&': '&amp;',
+        '"': '&quot;',
+        "'": '&apos;'
+    })[character]!);
+}
+
+function segmentArcAngles(item: PatternPiecePathItem, arc: Arc2D): [number, number, number] {
+    const reverse = item.direction === 'reverse';
+    return reverse
+        ? [arc.endAngleD, arc.startAngleD, -arc.sweepDirection]
+        : [arc.startAngleD, arc.endAngleD, arc.sweepDirection];
+}
+
+function arcSweep(startAngle: number, endAngle: number, direction: number, full: boolean): number {
+    if (full) return 360;
+    const rawSweep = (endAngle - startAngle) * direction;
+    return ((rawSweep % 360) + 360) % 360;
+}
+
+function appendArcPath(item: PatternPiecePathItem, arc: Arc2D): string {
+    const [startAngle, endAngle, direction] = segmentArcAngles(item, arc);
+    const endpoints = getPatternPieceBoundaryEndpoints(item);
+    if (!endpoints) throw new Error(`Could not resolve arc "${item.elementId}".`);
+    const sweep = arcSweep(startAngle, endAngle, direction, arc.isFullCircle);
+    const sweepFlag = direction === 1 ? 1 : 0;
+    if (arc.isFullCircle) {
+        const middleAngle = startAngle + direction * 180;
+        const middle = new Point2D(
+            arc.center.x + arc.radius * Math.cos(middleAngle * Math.PI / 180),
+            arc.center.y + arc.radius * Math.sin(middleAngle * Math.PI / 180)
+        );
+        return `A ${format(arc.radius)} ${format(arc.radius)} 0 0 ${sweepFlag} ${format(middle.x)} ${format(middle.y)} A ${format(arc.radius)} ${format(arc.radius)} 0 0 ${sweepFlag} ${format(endpoints.start.x)} ${format(endpoints.start.y)}`;
+    }
+    return `A ${format(arc.radius)} ${format(arc.radius)} 0 ${sweep > 180 ? 1 : 0} ${sweepFlag} ${format(endpoints.end.x)} ${format(endpoints.end.y)}`;
+}
+
+function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
+    const first = getPatternPieceBoundaryEndpoints(items[0]);
+    if (!first) throw new Error(`Unsupported geometry element "${items[0].elementId}".`);
+    let path = `M ${format(first.start.x)} ${format(first.start.y)}`;
+    for (let index = 0; index < items.length; index++) {
+        const item = items[index];
+        const shape = item.element?.outputShape;
+        if (shape instanceof Arc2D) {
+            path += ` ${appendArcPath(item, shape)}`;
+        } else if (index > 0) {
+            const endpoints = getPatternPieceBoundaryEndpoints(item);
+            if (!endpoints) throw new Error(`Unsupported geometry element "${item.elementId}".`);
+            path += ` L ${format(endpoints.end.x)} ${format(endpoints.end.y)}`;
+        }
+    }
+    return closed ? `${path} Z` : path;
+}
+
+function angleIsOnArc(angle: number, start: number, direction: number, sweep: number): boolean {
+    const progress = ((angle - start) * direction % 360 + 360) % 360;
+    return progress <= sweep + 1e-8;
+}
+
+function collectPiecePoints(piece: PatternPieceElement): Point2D[] {
+    const points: Point2D[] = [];
+    for (const item of [
+        ...piece.boundarySegments,
+        ...piece.features.flatMap(feature => feature.pathItems ?? [])
+    ]) {
+        const endpoints = getPatternPieceBoundaryEndpoints(item);
+        if (!endpoints) continue;
+        points.push(endpoints.start, endpoints.end);
+        const arc = item.element?.outputShape;
+        if (!(arc instanceof Arc2D)) continue;
+        const [start, end, direction] = segmentArcAngles(item, arc);
+        const sweep = arcSweep(start, end, direction, arc.isFullCircle);
+        for (const angle of [0, 90, 180, 270]) {
+            if (arc.isFullCircle || angleIsOnArc(angle, start, direction, sweep)) {
+                const radians = angle * Math.PI / 180;
+                points.push(new Point2D(
+                    arc.center.x + arc.radius * Math.cos(radians),
+                    arc.center.y + arc.radius * Math.sin(radians)
+                ));
+            }
+        }
+    }
+    return points;
+}
+
+export function exportPatternPieceSvg(piece: PatternPieceElement): string {
+    const validation = validatePatternPieceBoundary(piece.boundarySegments);
+    if (!validation.valid) throw new Error(validation.errors.join(' '));
+    const featureErrors = piece.features.flatMap(feature => validatePatternPieceFeaturePath(feature.pathItems).errors);
+    if (featureErrors.length) throw new Error(featureErrors.join(' '));
+    if (!Number.isInteger(piece.quantity) || piece.quantity < 1) {
+        throw new Error('Piece quantity must be a positive whole number.');
+    }
+
+    const points = collectPiecePoints(piece);
+    if (!points.length) throw new Error('The piece has no printable geometry.');
+    const minX = Math.min(...points.map(point => point.x));
+    const minY = Math.min(...points.map(point => point.y));
+    const maxX = Math.max(...points.map(point => point.x));
+    const maxY = Math.max(...points.map(point => point.y));
+    const pieceWidth = Math.max(maxX - minX, 1);
+    const pieceHeight = Math.max(maxY - minY, 1);
+    const outputWidth = Math.max(
+        MARGIN_MM * 2 + pieceWidth * piece.quantity + COPY_GAP_MM * (piece.quantity - 1),
+        MARGIN_MM * 2 + SCALE_CHECK_LENGTH_MM
+    );
+    const drawingHeight = MARGIN_MM * 2 + pieceHeight;
+    const outputHeight = drawingHeight + 8;
+    const path = getPathData(piece.boundarySegments, true);
+    const copies = Array.from({ length: piece.quantity }, (_, index) => {
+        const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;
+        const offsetY = MARGIN_MM - minY;
+        return `<g transform="translate(${format(offsetX)} ${format(offsetY)})" data-copy="${index + 1}"><path d="${path}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/></g>`;
+    }).join('');
+    const featuresByRole = (role: 'fold' | 'stitch') =>
+        piece.features.filter(feature => feature.role === role).map(feature => {
+            const featurePath = getPathData(feature.pathItems, false);
+            const copiesForFeature = Array.from({ length: piece.quantity }, (_, index) => {
+                const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;
+                const offsetY = MARGIN_MM - minY;
+                return `<path transform="translate(${format(offsetX)} ${format(offsetY)})" d="${featurePath}"/>`;
+            }).join('');
+            return copiesForFeature;
+        }).join('');
+    const foldLines = featuresByRole('fold');
+    const stitchLines = featuresByRole('stitch');
+    const rulerX = MARGIN_MM;
+    const rulerY = drawingHeight;
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${format(outputWidth)}mm" height="${format(outputHeight)}mm" viewBox="0 0 ${format(outputWidth)} ${format(outputHeight)}"><title>${escapeXml(piece.name)}</title><g data-role="cut">${copies}</g><g data-role="fold" fill="none" stroke="#c04f26" stroke-dasharray="4 2" stroke-width="0.25">${foldLines}</g><g data-role="stitch" fill="none" stroke="#326c60" stroke-dasharray="1 1.5" stroke-width="0.25">${stitchLines}</g><g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(rulerX)} ${format(rulerY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(rulerX)} ${format(rulerY - 1)} v 2 M ${format(rulerX + SCALE_CHECK_LENGTH_MM)} ${format(rulerY - 1)} v 2"/><text x="${format(rulerX)}" y="${format(rulerY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g></svg>`;
+}
