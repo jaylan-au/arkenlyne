@@ -45,6 +45,7 @@ type DesignWorkspaceProps = {
     onCreationParameterChange: (paramId: string, value: any) => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
+    onZoomToFit: () => void;
     onToolPalettePointerDown: (event: PointerEvent) => void;
     onToolPalettePointerMove: (event: PointerEvent) => void;
     onToolPalettePointerUp: (event: PointerEvent) => void;
@@ -76,6 +77,7 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                         onDesignElementsSelect={props.onDesignElementsSelect}
                         onStyleChange={props.onStyleChange}
                         onElementDelete={props.onElementDelete}
+                        onZoomToFit={props.onZoomToFit}
                     />
                 </SidebarSection>
             </div>
@@ -709,6 +711,7 @@ class App extends Component<
                             onCreationParameterChange={this.handleCreationParameterChange}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
+                            onZoomToFit={() => patternEngine.zoomToFitAll()}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
                             onToolPalettePointerUp={this.handleToolPalettePointerUp}
@@ -730,6 +733,7 @@ class App extends Component<
                             onCreationParameterChange={this.handleCreationParameterChange}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
+                            onZoomToFit={() => patternEngine.zoomToFitAll()}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
                             onToolPalettePointerUp={this.handleToolPalettePointerUp}

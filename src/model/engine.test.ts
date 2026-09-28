@@ -844,6 +844,42 @@ describe('PatternEngine JSON persistence', () => {
     });
 });
 
+describe('PatternEngine zoom to fit', () => {
+    it('unions output-shape bounds and fits the SVG viewBox with padding', () => {
+        const point = new DrawnDesignElement({ id: 'point' });
+        point.outputShape = new ReferencePoint2D(new Point2D(10, 20), point.id);
+        const arc = new DrawnDesignElement({ id: 'arc' });
+        arc.outputShape = new Arc2D(new Point2D(100, 0), 10, 0, 90);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.currentDesignFile = new DesignFile({ designElements: [point, arc] }, false);
+        engine.defaultViewBox = { x: 0, y: 0, width: 210, height: 297 };
+        let fittedViewBox: number[] | undefined;
+        engine.canvas = {
+            node: { getBoundingClientRect: () => ({ width: 800, height: 400 }) },
+            viewbox: (...values: number[]) => { fittedViewBox = values; }
+        } as any;
+
+        expect(engine.getDesignBounds()).toMatchObject({
+            min: new Point2D(6, 0),
+            max: new Point2D(110, 24)
+        });
+        expect(engine.zoomToFitAll()).toBe(true);
+        expect(fittedViewBox).toBeDefined();
+        expect(fittedViewBox![2] / fittedViewBox![3]).toBeCloseTo(2);
+        expect(fittedViewBox![0]).toBeLessThan(6);
+        expect(fittedViewBox![1]).toBeLessThan(0);
+        expect(fittedViewBox![0] + fittedViewBox![2]).toBeGreaterThan(110);
+        expect(fittedViewBox![1] + fittedViewBox![3]).toBeGreaterThan(24);
+    });
+
+    it('does nothing when the design has no drawable bounds', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.currentDesignFile = new DesignFile({}, false);
+        expect(engine.getDesignBounds()).toBeUndefined();
+        expect(engine.zoomToFitAll()).toBe(false);
+    });
+});
+
 describe('PatternEngine value expression context', () => {
     it('provides a design parameter expression with the values in scope', () => {
         const designServices = new DesignServicesContainer();

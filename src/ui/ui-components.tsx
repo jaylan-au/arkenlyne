@@ -18,6 +18,7 @@ import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.s
 import translateCopyIcon from '../assets/icon-translate-copy.svg';
 import rotateCopyIcon from '../assets/icon-rotate-copy.svg';
 import reflectCopyIcon from '../assets/icon-reflect-copy.svg';
+import zoomToFitIcon from '../assets/icon-zoom-to-fit.svg';
 import { ToolTranslatedCopy } from '../model/tools';
 
 export type ToastType = 'info' | 'success' | 'error';
@@ -224,6 +225,7 @@ export class PropertyInspector extends Component<{
     onDesignElementsSelect?: (paramId: string, value: any) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
+    onZoomToFit?: () => void;
 }, { isDependencyDialogOpen: boolean }> {
     constructor(props: PropertyInspector['props']) {
         super(props);
@@ -237,6 +239,21 @@ export class PropertyInspector extends Component<{
     handleParameterCommit = () => {
         this.props.onParameterCommit?.();
     };
+
+    private renderZoomToFitButton = () => (
+        <div class="inspector-footer">
+            <button
+                type="button"
+                class="zoom-to-fit-button"
+                aria-label="Zoom to fit all"
+                title="Zoom to fit all design geometry"
+                onClick={this.props.onZoomToFit}
+            >
+                <img src={zoomToFitIcon} alt="" />
+                <span>Zoom to fit all</span>
+            </button>
+        </div>
+    );
 
     private getParameterError(param: DrawingToolParameter, currentValue?: any): string | undefined {
         const value = currentValue ?? param.defaultValue;
@@ -464,6 +481,7 @@ export class PropertyInspector extends Component<{
                         <p>No element selected</p>
                         <p class="inspector-hint">Click a design element to view its properties</p>
                     </div>
+                    {this.renderZoomToFitButton()}
                 </div>
             );
         }
@@ -696,6 +714,7 @@ export class PropertyInspector extends Component<{
                         </section>
                     </div>
                 </ModalDialog>
+                {this.renderZoomToFitButton()}
             </div>
         );
     }

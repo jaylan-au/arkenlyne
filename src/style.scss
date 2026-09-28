@@ -1240,8 +1240,50 @@ body.pattern-print-page-active #app {
 /* Property Inspector Styles */
 .property-inspector-root {
     display: flex;
+    min-height: 100%;
     flex-direction: column;
     gap: 12px;
+}
+
+.inspector-footer {
+    position: sticky;
+    z-index: 2;
+    bottom: -12px;
+    margin-top: auto;
+    padding-top: 8px;
+    background: #1e1e1e;
+}
+
+.zoom-to-fit-button {
+    display: flex;
+    width: 100%;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border: 1px solid #45514e;
+    border-radius: 3px;
+    background: #293331;
+    color: #dce5e2;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+
+    img {
+        width: 22px;
+        height: 22px;
+    }
+
+    &:hover {
+        border-color: #6ed0bb;
+        background: #35413d;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #6ed0bb;
+        outline-offset: 2px;
+    }
 }
 
 .inspector-empty {

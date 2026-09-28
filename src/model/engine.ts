@@ -21,7 +21,7 @@ import {
     ToolTranslatedCopy
 } from "./tools";
 import { Arc2D, ReferencePoint2D, Text2D } from "./shapes";
-import { Point2D } from "./geometry";
+import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
 
@@ -854,6 +854,42 @@ export class PatternEngine {
     public getCurrentDesignFile(): DesignFile | undefined {
         return this.currentDesignFile;
     }   
+
+    public getDesignBounds(): BoundingBox2D | undefined {
+        const shapes = (this.currentDesignFile?.designElements ?? [])
+            .filter((element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && !!element.outputShape
+            )
+            .map(element => element.outputShape!.getBoundingBox())
+            .filter(bounds => [bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y].every(Number.isFinite));
+        if (!shapes.length) return undefined;
+        return new BoundingBox2D(
+            new Point2D(Math.min(...shapes.map(bounds => bounds.min.x)), Math.min(...shapes.map(bounds => bounds.min.y))),
+            new Point2D(Math.max(...shapes.map(bounds => bounds.max.x)), Math.max(...shapes.map(bounds => bounds.max.y)))
+        );
+    }
+
+    public zoomToFitAll(paddingRatio = 0.08): boolean {
+        const bounds = this.getDesignBounds();
+        if (!bounds || !this.canvas?.node) return false;
+
+        const viewport = this.canvas.node.getBoundingClientRect();
+        const viewportWidth = viewport.width || this.defaultViewBox.width;
+        const viewportHeight = viewport.height || this.defaultViewBox.height;
+        if (viewportWidth <= 0 || viewportHeight <= 0) return false;
+
+        const centerX = (bounds.min.x + bounds.max.x) / 2;
+        const centerY = (bounds.min.y + bounds.max.y) / 2;
+        const padding = Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, 1) * paddingRatio;
+        let width = Math.max(bounds.max.x - bounds.min.x + padding * 2, 1);
+        let height = Math.max(bounds.max.y - bounds.min.y + padding * 2, 1);
+        const viewportAspect = viewportWidth / viewportHeight;
+        if (width / height < viewportAspect) width = height * viewportAspect;
+        else height = width / viewportAspect;
+
+        this.canvas.viewbox(centerX - width / 2, centerY - height / 2, width, height);
+        return true;
+    }
 
     public getValueExpressionContextForElementId(elementId: string): ValueExpressionContext | undefined {
         const designElement = this.designServices.designElements.find(element => element.id === elementId);
