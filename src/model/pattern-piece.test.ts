@@ -16,7 +16,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { exportPatternPieceSvg } from './pattern-piece-export';
+import { exportPatternPieceSvg, getPatternPiecePreviewPaths } from './pattern-piece-export';
 import { Arc2D, ReferencePoint2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
 
@@ -157,6 +157,9 @@ describe('PatternPieceElement persistence', () => {
         const piece = file.addPatternPieceElement('Front panel', board);
         piece.setBoundarySegments([{ elementId: source.id, kind: 'point', direction: 'forward', element: source }]);
         piece.quantity = 2;
+        piece.visible = false;
+        piece.translationX = 35;
+        piece.translationY = -12;
         piece.features = [{
             id: 'feature-1',
             role: 'stitch',
@@ -183,6 +186,9 @@ describe('PatternPieceElement persistence', () => {
         ]);
         expect(restoredPiece.boundarySegments[0].element).toBe(restoredSource);
         expect(restoredPiece.quantity).toBe(2);
+        expect(restoredPiece.visible).toBe(false);
+        expect(restoredPiece.translationX).toBe(35);
+        expect(restoredPiece.translationY).toBe(-12);
         expect(restoredPiece.features[0].pathItems.map(item => item.element?.id))
             .toEqual([featureStart.id, featureArc.id, featureEnd.id]);
         expect(restoredServices.designElementGraph.getDependencies(restoredPiece.id).map(element => element.id))
@@ -192,6 +198,33 @@ describe('PatternPieceElement persistence', () => {
 });
 
 describe('Pattern piece SVG export', () => {
+    it('provides unshifted boundary and feature paths for workspace previews', () => {
+        const piece = new PatternPieceElement({
+            id: 'preview-piece',
+            name: 'Preview',
+            boundarySegments: [
+                pointItem('preview-start', new Point2D(10, 20)),
+                pointItem('preview-end', new Point2D(30, 20))
+            ],
+            translationX: 100,
+            translationY: -40,
+            features: [{
+                id: 'preview-fold',
+                role: 'fold',
+                pathItems: [
+                    pointItem('preview-feature-start', new Point2D(12, 22)),
+                    pointItem('preview-feature-end', new Point2D(28, 22))
+                ]
+            }]
+        });
+
+        const paths = getPatternPiecePreviewPaths(piece);
+
+        expect(paths.boundary).toBe('M 10 20 L 30 20 Z');
+        expect(paths.features).toEqual([{ role: 'fold', path: 'M 12 22 L 28 22' }]);
+        expect(paths.boundary).not.toContain('110');
+    });
+
     it('exports repeated geometry at full millimeter scale with semantic features and a scale check', () => {
         const piece = new PatternPieceElement({
             id: 'piece-1',

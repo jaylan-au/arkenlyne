@@ -73,6 +73,21 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
     return closed ? `${path} Z` : path;
 }
 
+export function getPatternPiecePreviewPaths(piece: PatternPieceElement): {
+    boundary: string;
+    features: { role: 'fold' | 'stitch'; path: string }[];
+} {
+    return {
+        boundary: piece.boundarySegments.length ? getPathData(piece.boundarySegments, true) : '',
+        features: piece.features
+            .filter(feature => feature.pathItems.length > 0)
+            .map(feature => ({
+                role: feature.role,
+                path: getPathData(feature.pathItems, false)
+            }))
+    };
+}
+
 function angleIsOnArc(angle: number, start: number, direction: number, sweep: number): boolean {
     const progress = ((angle - start) * direction % 360 + 360) % 360;
     return progress <= sweep + 1e-8;

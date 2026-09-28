@@ -15,7 +15,8 @@ Layers remain useful for organizing and showing/hiding drawing geometry, but the
    - Use the existing canvas selection to add a set of point/arc elements, then arrange, reverse arcs, or remove entries in the boundary editor.
 4. Review endpoint continuity and closed-loop status. Show errors at the affected junctions and disable export until the boundary is valid.
 5. Add piece-owned fold or stitch paths by clicking point and arc elements, choosing a semantic role, and applying its print style.
-6. Download a full-size SVG. Export quantity as repeated copies with spacing and include a known-length scale-check ruler. Print at 100%; automatic page tiling and PDF export are a later phase.
+6. Arrange visible piece previews over the faded design: toggle each piece's canvas visibility, enter workspace X/Y offsets, or drag its SVG group. These offsets do not alter source anchors.
+7. Download a full-size SVG. Export quantity as repeated copies with spacing and include a known-length scale-check ruler. Print at 100%; automatic page tiling and PDF export are a later phase.
 
 ## Implementation Phases
 
@@ -31,6 +32,7 @@ Layers remain useful for organizing and showing/hiding drawing geometry, but the
 ### 2. Associative Model and Persistence
 
 - Add a non-rendering `PatternPieceElement` subtype of `DesignElement` with an ID, name, board, directed boundary references, quantity, and feature paths.
+- Persist a canvas visibility flag and workspace translation coordinates on each piece; these position only its preview SVG group.
 - Register dependency edges to referenced boundary and feature elements so edits propagate and source deletion is blocked while a piece depends on that source.
 - Extend the `DesignElementJSON` discriminator and the `DesignFile` save/load flow to serialize element references by ID and restore them after all elements have been constructed.
 - Keep existing design JSON loadable when it contains no pattern pieces.
@@ -39,6 +41,7 @@ Layers remain useful for organizing and showing/hiding drawing geometry, but the
 
 - Add a Pattern Pieces page and navigation route with create, rename, and delete controls.
 - Use the engine's reference-point selection filter, scoped to eligible point and arc elements; clicks append immediately in order.
+- Fade the source design group on this route and render separate piece SVG groups above it, with per-piece visibility, coordinate offsets, and drag-to-move.
 - Reuse canvas multi-selection for the set-selection path, then allow explicit ordering and reversal in the editor.
 - Provide explicit reorder, reverse, and remove actions so users can repair the sequence.
 - Accept point `ReferencePoint2D` elements and `Arc2D` elements for boundaries and piece-local fold/stitch paths.
@@ -55,7 +58,7 @@ Layers remain useful for organizing and showing/hiding drawing geometry, but the
 ### 5. Hardening and Verification
 
 - Test point vertices, arc endpoints, reversed traversal, arc sweeps, closure, connectivity tolerance, invalid references, and source immutability.
-- Test feature roles, quantity, dependency updates, source deletion protection, JSON round trips, and legacy-file loading.
+- Test feature roles, quantity, preview visibility/translation persistence, dependency updates, source deletion protection, JSON round trips, and legacy-file loading.
 - Test SVG dimensions, units, emitted edge/feature content, and repeated copies.
 - Run `npm test` and `npm run build`.
 - Manually verify a curved closed piece, a reversed boundary edge, a fold/stitch line, full-size SVG dimensions, and quantity greater than one.

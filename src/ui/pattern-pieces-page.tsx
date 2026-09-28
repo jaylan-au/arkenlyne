@@ -50,10 +50,25 @@ export class PatternPiecesPage extends Component<
     componentWillUnmount(): void {
         window.removeEventListener('keydown', this.handleWindowKeyDown);
         this.props.patternEngine.cancelDesignAreaSelection();
+        this.props.patternEngine.setPatternPiecePreviewMode(false);
     }
 
     componentDidMount(): void {
         window.addEventListener('keydown', this.handleWindowKeyDown);
+        this.syncPatternPiecePreviews();
+    }
+
+    componentDidUpdate(): void {
+        this.syncPatternPiecePreviews();
+    }
+
+    private syncPatternPiecePreviews = () => {
+        this.props.patternEngine.setPatternPiecePreviewMode(true);
+        this.props.patternEngine.renderPatternPiecePreviews(
+            this.getPieces(),
+            this.state.selectedPieceId,
+            () => this.refresh()
+        );
     }
 
     private handleWindowKeyDown = (event: KeyboardEvent) => {
@@ -115,6 +130,22 @@ export class PatternPiecesPage extends Component<
             piece.quantity = quantity;
             this.refresh({ message: undefined });
         }
+    };
+
+    private updatePieceTranslation = (axis: 'x' | 'y', value: string) => {
+        const piece = this.getSelectedPiece();
+        const coordinate = Number(value);
+        if (!piece || !value.trim() || !Number.isFinite(coordinate)) return;
+        if (axis === 'x') piece.translationX = coordinate;
+        else piece.translationY = coordinate;
+        this.refresh();
+    };
+
+    private updatePieceVisibility = (visible: boolean) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.visible = visible;
+        this.refresh();
     };
 
     private getEligibleGeometry(): DrawnDesignElement[] {
@@ -361,6 +392,19 @@ export class PatternPiecesPage extends Component<
                             <span>Print quantity</span>
                             <input type="number" min="1" step="1" value={piece.quantity} onInput={event => this.updateQuantity((event.currentTarget as HTMLInputElement).value)} />
                         </label>
+                        <label class="pattern-piece-visibility">
+                            <input type="checkbox" checked={piece.visible} onChange={event => this.updatePieceVisibility((event.currentTarget as HTMLInputElement).checked)} />
+                            <span>Show piece on canvas</span>
+                        </label>
+                        <label class="pattern-piece-field">
+                            <span>Workspace X (mm)</span>
+                            <input type="number" step="any" value={piece.translationX} onInput={event => this.updatePieceTranslation('x', (event.currentTarget as HTMLInputElement).value)} />
+                        </label>
+                        <label class="pattern-piece-field">
+                            <span>Workspace Y (mm)</span>
+                            <input type="number" step="any" value={piece.translationY} onInput={event => this.updatePieceTranslation('y', (event.currentTarget as HTMLInputElement).value)} />
+                        </label>
+                        <p class="pattern-piece-prompt">Drag a visible piece on the canvas to reposition it.</p>
                         <section class="pattern-piece-section">
                             <div class="pattern-piece-section-heading">
                                 <h2>Cut boundary</h2>

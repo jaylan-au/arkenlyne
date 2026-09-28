@@ -168,6 +168,10 @@ body.design-setup-page-active #render-view {
     display: none;
 }
 
+body.pattern-pieces-page-active #render-view {
+    background-color: #e3e8e5;
+}
+
 body.parameters-page-active #app,
 body.design-setup-page-active #app {
     flex: 1 1 auto;
@@ -333,6 +337,21 @@ body.design-setup-page-active #app {
         background: #171b19;
         color: #e0e7e4;
         font: inherit;
+    }
+}
+
+.pattern-piece-visibility {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #c7d2ce;
+    font-size: 10px;
+
+    input {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        accent-color: #6ed0bb;
     }
 }
 

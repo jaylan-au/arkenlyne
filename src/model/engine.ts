@@ -1,5 +1,5 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, ToolInputParameterType, TransformOperationElement } from "./model";
 import { DrawingTool } from "./model";
 import {
     ToolArcBetweenPointsWithHeight,
@@ -23,6 +23,7 @@ import {
 import { Arc2D, ReferencePoint2D, Text2D } from "./shapes";
 import { Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
+import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
@@ -69,6 +70,19 @@ export class PatternEngine {
     selectedDesignElements: DrawnDesignElement[] = [];
     private renderedElementGroups = new Map<string, G>();
     private selectionOverlayGroup!: G;
+    private patternPiecePreviewGroup!: G;
+    private patternPiecePreviewGroups = new Map<string, G>();
+    private patternPiecePreviewElements = new Map<string, PatternPieceElement>();
+    private patternPiecePreviewMode = false;
+    private patternPiecePreviewMoveHandler?: (piece: PatternPieceElement) => void;
+    private patternPiecePreviewDrag?: {
+        pointerId: number;
+        pieceId: string;
+        startX: number;
+        startY: number;
+        startTranslationX: number;
+        startTranslationY: number;
+    };
     private pendingClickElementId?: string;
     private suppressNextClick = false;
     private hoveredDesignElementId: string | undefined;
@@ -113,9 +127,65 @@ export class PatternEngine {
             .size("100%", "100%")
             .viewbox(this.defaultViewBox);
         this.primaryGroup = this.canvas.group().id("primaryGroup");
-    this.selectionOverlayGroup = this.canvas.group().id("selectionOverlay").attr("pointer-events", "none");
+        this.selectionOverlayGroup = this.canvas.group().id("selectionOverlay").attr("pointer-events", "none");
+        this.patternPiecePreviewGroup = this.canvas.group().id("patternPiecePreviewGroup");
+        this.patternPiecePreviewGroups.clear();
+        this.patternPiecePreviewElements.clear();
 
         this.enableCanvasNavigation();
+    }
+
+    public setPatternPiecePreviewMode(enabled: boolean): void {
+        this.patternPiecePreviewMode = enabled;
+        this.primaryGroup.opacity(enabled ? 0.25 : 1);
+        if (!enabled) this.clearPatternPiecePreviews();
+    }
+
+    public clearPatternPiecePreviews(): void {
+        this.patternPiecePreviewGroup?.clear();
+        this.patternPiecePreviewGroups.clear();
+        this.patternPiecePreviewElements.clear();
+        this.patternPiecePreviewMoveHandler = undefined;
+        this.patternPiecePreviewDrag = undefined;
+    }
+
+    public renderPatternPiecePreviews(
+        pieces: PatternPieceElement[],
+        selectedPieceId?: string,
+        onMove?: (piece: PatternPieceElement) => void
+    ): void {
+        if (!this.patternPiecePreviewMode || !this.patternPiecePreviewGroup) return;
+        this.patternPiecePreviewGroup.clear();
+        this.patternPiecePreviewGroups.clear();
+        this.patternPiecePreviewElements.clear();
+        this.patternPiecePreviewMoveHandler = onMove;
+
+        for (const piece of pieces) {
+            if (!piece.visible) continue;
+            const paths = getPatternPiecePreviewPaths(piece);
+            const group = this.patternPiecePreviewGroup.group()
+                .attr('data-pattern-piece-preview-id', piece.id)
+                .attr('transform', `translate(${piece.translationX} ${piece.translationY})`)
+                .attr('cursor', 'move');
+            if (paths.boundary) {
+                group.path(paths.boundary)
+                    .fill('none')
+                    .stroke({
+                        color: piece.id === selectedPieceId ? '#f2a27e' : '#6ed0bb',
+                        width: piece.id === selectedPieceId ? 1 : 0.7,
+                        linejoin: 'round'
+                    });
+            }
+            for (const feature of paths.features) {
+                const line = group.path(feature.path).fill('none').stroke({
+                    color: feature.role === 'fold' ? '#e38a65' : '#72b8aa',
+                    width: feature.role === 'fold' ? 0.55 : 0.35
+                });
+                line.attr('stroke-dasharray', feature.role === 'fold' ? '4 2' : '1 1.5');
+            }
+            this.patternPiecePreviewGroups.set(piece.id, group);
+            this.patternPiecePreviewElements.set(piece.id, piece);
+        }
     }
 
     private enableCanvasNavigation(): void {
@@ -151,10 +221,29 @@ export class PatternEngine {
                 svgElement.style.cursor = "grabbing";
                 return;
             }
+            const target = event.target as Element | null;
+            const previewGroup = target?.closest?.('[data-pattern-piece-preview-id]');
+            const previewId = previewGroup?.getAttribute('data-pattern-piece-preview-id');
+            const previewPiece = previewId ? this.patternPiecePreviewElements.get(previewId) : undefined;
+            if (previewPiece && this.patternPiecePreviewMode) {
+                event.preventDefault();
+                event.stopPropagation();
+                const point = this.canvas.point(event.clientX, event.clientY);
+                this.patternPiecePreviewDrag = {
+                    pointerId: event.pointerId,
+                    pieceId: previewPiece.id,
+                    startX: point.x,
+                    startY: point.y,
+                    startTranslationX: previewPiece.translationX,
+                    startTranslationY: previewPiece.translationY
+                };
+                svgElement.setPointerCapture(event.pointerId);
+                svgElement.style.cursor = 'grabbing';
+                return;
+            }
             if (this.handleDesignAreaPointerDown(event)) return;
             if (event.button !== 0) return;
 
-            const target = event.target as Element | null;
             const elementGroup = target?.closest?.("[data-design-element-id]");
             this.pendingClickElementId = elementGroup?.getAttribute("data-design-element-id") ?? undefined;
             const startPoint = this.canvas.point(event.clientX, event.clientY);
@@ -170,6 +259,18 @@ export class PatternEngine {
         });
 
         svgElement.addEventListener("pointermove", (event: PointerEvent) => {
+            const pieceDrag = this.patternPiecePreviewDrag;
+            if (pieceDrag?.pointerId === event.pointerId) {
+                const piece = this.patternPiecePreviewElements.get(pieceDrag.pieceId);
+                const group = this.patternPiecePreviewGroups.get(pieceDrag.pieceId);
+                if (piece && group) {
+                    const point = this.canvas.point(event.clientX, event.clientY);
+                    piece.translationX = pieceDrag.startTranslationX + point.x - pieceDrag.startX;
+                    piece.translationY = pieceDrag.startTranslationY + point.y - pieceDrag.startY;
+                    group.attr('transform', `translate(${piece.translationX} ${piece.translationY})`);
+                }
+                return;
+            }
             if (panGesture?.pointerId === event.pointerId) {
                 const bounds = svgElement.getBoundingClientRect();
                 const viewBox = this.canvas.viewbox();
@@ -193,6 +294,15 @@ export class PatternEngine {
         });
 
         const stopGesture = (event: PointerEvent, cancelled = false) => {
+            const pieceDrag = this.patternPiecePreviewDrag;
+            if (pieceDrag?.pointerId === event.pointerId) {
+                this.patternPiecePreviewDrag = undefined;
+                releasePointer(event.pointerId);
+                restoreCursor();
+                const piece = this.patternPiecePreviewElements.get(pieceDrag.pieceId);
+                if (piece) this.patternPiecePreviewMoveHandler?.(piece);
+                return;
+            }
             if (panGesture?.pointerId === event.pointerId) {
                 panGesture = undefined;
                 releasePointer(event.pointerId);
@@ -695,6 +805,8 @@ export class PatternEngine {
         if (this.handleDesignAreaSelection(e)) return;
 
         const target = e.target as Element | null;
+        if (this.patternPiecePreviewMode &&
+            target?.closest?.('[data-pattern-piece-preview-id]')?.getAttribute('data-pattern-piece-preview-id')) return;
         const elementGroup = target?.closest?.("[data-design-element-id]");
         const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
         this.pendingClickElementId = undefined;

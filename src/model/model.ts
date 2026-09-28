@@ -978,12 +978,18 @@ export type PatternPieceFeature = {
 export class PatternPieceElement extends DesignElement {
     boundarySegments: PatternPiecePathItem[] = [];
     quantity = 1;
+    visible = true;
+    translationX = 0;
+    translationY = 0;
     features: PatternPieceFeature[] = [];
 
     constructor(init?: Partial<PatternPieceElement>) {
         super(init);
         this.boundarySegments = init?.boundarySegments ?? [];
         this.quantity = init?.quantity ?? 1;
+        this.visible = init?.visible ?? true;
+        this.translationX = init?.translationX ?? 0;
+        this.translationY = init?.translationY ?? 0;
         this.features = init?.features ?? [];
     }
 
@@ -1024,6 +1030,9 @@ export class PatternPieceElement extends DesignElement {
             boardId: this.designBoard?.idPrefix,
             boundarySegments: this.boundarySegments.map(({ elementId, kind, direction }) => ({ elementId, kind, direction })),
             quantity: this.quantity,
+            visible: this.visible,
+            translationX: this.translationX,
+            translationY: this.translationY,
             features: this.features.map(feature => ({
                 id: feature.id,
                 role: feature.role,
@@ -1416,6 +1425,9 @@ export class DesignFile {
                         direction: segment.direction
                     })),
                     quantity: element.quantity ?? 1,
+                    visible: element.visible ?? true,
+                    translationX: element.translationX ?? 0,
+                    translationY: element.translationY ?? 0,
                     features: (element.features ?? []).map((feature: any) => ({
                         id: feature.id,
                         role: feature.role,
