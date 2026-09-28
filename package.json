@@ -13,10 +13,12 @@
   "license": "ISC",
   "dependencies": {
     "@svgdotjs/svg.js": "^3.2.8",
+    "jspdf": "^4.2.1",
     "mathjs": "^15.2.0",
     "mitt": "^3.0.1",
     "preact": "^10.25.3",
-    "preact-router": "^4.1.2"
+    "preact-router": "^4.1.2",
+    "svg2pdf.js": "^2.8.1"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.9.3",

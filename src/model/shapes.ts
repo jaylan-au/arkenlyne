@@ -189,7 +189,9 @@ export class Arc2D extends Shape2D {
             this.center,
             this.radius,
             this.startAngleD * (Math.PI / 180),
-            this.endAngleD * (Math.PI / 180)
+            this.endAngleD * (Math.PI / 180),
+            this.sweepDirection,
+            this.isFullCircle
         );
     }
 

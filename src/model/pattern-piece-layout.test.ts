@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { GeometryUtils, Point2D } from './geometry';
+import {
+    PatternPieceElement,
+    PrintedOutputOptions,
+    PatternPiecePathItem
+} from './model';
+import { Arc2D, ReferencePoint2D } from './shapes';
+import { buildPatternPiecePrintLayout } from './pattern-piece-layout';
+import { exportPatternPrintPageSvgs } from './pattern-piece-tile-export';
+
+function pointItem(id: string, x: number, y: number): PatternPiecePathItem {
+    const element = { id, outputShape: new ReferencePoint2D(new Point2D(x, y), id), getReferencePoint: () => new Point2D(x, y) } as any;
+    return { elementId: id, kind: 'point', direction: 'forward', element };
+}
+
+function rectanglePiece(id: string, width: number, height: number, quantity = 1): PatternPieceElement {
+    return new PatternPieceElement({
+        id,
+        name: id,
+        quantity,
+        boundarySegments: [
+            pointItem(`${id}-a`, 0, 0),
+            pointItem(`${id}-b`, width, 0),
+            pointItem(`${id}-c`, width, height),
+            pointItem(`${id}-d`, 0, height)
+        ]
+    });
+}
+
+function sourceJsonPieceFixture(): PatternPieceElement[] {
+    const pointA = new Point2D(0, 0);
+    const pointB = new Point2D(150, 0);
+    const pointC = GeometryUtils.pointAtAngleDAndDistance(pointB, 45, 150);
+    const pointD = GeometryUtils.pointAtAngleDAndDistance(pointC, 135, 150);
+    const arcA = Arc2D.fromArcTypeR2D(GeometryUtils.arcBetweenPointsWithHeight(pointA, pointD, 20));
+    const arcB = Arc2D.fromArcTypeR2D(GeometryUtils.arcBetweenPointsWithHeight(pointD, pointA, 20));
+    const itemA = pointItem('A-1', pointA.x, pointA.y);
+    const itemB = pointItem('A-2', pointB.x, pointB.y);
+    const itemC = pointItem('A-3', pointC.x, pointC.y);
+    const itemD = pointItem('A-4', pointD.x, pointD.y);
+    const arcItem = (id: string, arc: Arc2D): PatternPiecePathItem => {
+        const element = { id, outputShape: arc } as any;
+        return { elementId: id, kind: 'arc', direction: 'forward', element };
+    };
+    return [
+        new PatternPieceElement({
+            id: 'A-7', name: 'Test piece 2', quantity: 2,
+            boundarySegments: [itemA, itemB, itemC, itemD, arcItem('A-6', arcB)],
+            features: [{ id: 'feature-1', role: 'fold', pathItems: [itemA, itemC] }]
+        }),
+        new PatternPieceElement({ id: 'A-8', name: 'Piece 2', quantity: 1, boundarySegments: [itemB, itemC, itemD] })
+    ];
+}
+
+describe('Pattern piece print layout', () => {
+    it('keeps the supplied shared-chain pieces apart in packed print placement', () => {
+        const pieces = sourceJsonPieceFixture();
+        const firstBounds = pieces[0].getBoundingBox()!;
+        expect(firstBounds.min.x).toBeCloseTo(0);
+        expect(firstBounds.min.y).toBeCloseTo(0);
+        expect(pieces[1].getBoundingBox()).toBeDefined();
+
+        const layout = buildPatternPiecePrintLayout(pieces, new PrintedOutputOptions());
+        expect(layout.invalidPieces).toEqual([]);
+        expect(layout.placements).toHaveLength(3);
+        for (let first = 0; first < layout.placements.length; first++) {
+            for (let second = first + 1; second < layout.placements.length; second++) {
+                const left = layout.placements[first];
+                const right = layout.placements[second];
+                const overlaps = left.x < right.x + right.width - 1e-8 &&
+                    left.x + left.width - 1e-8 > right.x &&
+                    left.y < right.y + right.height - 1e-8 &&
+                    left.y + left.height - 1e-8 > right.y;
+                expect(overlaps, JSON.stringify({ left, right, layout })).toBe(false);
+            }
+        }
+
+        const options = new PrintedOutputOptions();
+        const pages = exportPatternPrintPageSvgs(pieces, layout, options);
+        const format = (value: number) => Number(value.toFixed(4)).toString();
+        for (const placement of layout.placements.filter(item => item.rotation === 90)) {
+            const expectedTransform = `translate(${format(options.margins.left + placement.x + placement.width)} ${format(options.margins.top + placement.y)}) rotate(90) translate(${format(-placement.boundsMinX)} ${format(-placement.boundsMinY)})`;
+            expect(pages[0]).toContain(expectedTransform);
+        }
+    });
+
+    it('packs copies into a compact two-dimensional layout instead of one strip', () => {
+        const pieces = Array.from({ length: 6 }, (_, index) => rectanglePiece(`piece-${index}`, 80, 50));
+        const layout = buildPatternPiecePrintLayout(pieces, new PrintedOutputOptions());
+
+        expect(layout.invalidPieces).toEqual([]);
+        expect(layout.tileColumns * layout.tileRows).toBe(1);
+        expect(new Set(layout.placements.map(placement => placement.x)).size).toBeGreaterThan(1);
+        expect(new Set(layout.placements.map(placement => placement.y)).size).toBeGreaterThan(1);
+        for (let first = 0; first < layout.placements.length; first++) {
+            for (let second = first + 1; second < layout.placements.length; second++) {
+                const left = layout.placements[first];
+                const right = layout.placements[second];
+                const overlapX = left.x < right.x + right.width && left.x + left.width > right.x;
+                const overlapY = left.y < right.y + right.height && left.y + left.height > right.y;
+                expect(overlapX && overlapY).toBe(false);
+                const gap = 5;
+                const separatedByGap = left.x + left.width + gap <= right.x + 1e-8 ||
+                    right.x + right.width + gap <= left.x + 1e-8 ||
+                    left.y + left.height + gap <= right.y + 1e-8 ||
+                    right.y + right.height + gap <= left.y + 1e-8;
+                expect(separatedByGap).toBe(true);
+            }
+        }
+    });
+
+    it('uses A3 dimensions and honors margins and the tiling overlap step', () => {
+        const options = new PrintedOutputOptions({
+            pageSize: 'A3',
+            margins: { top: 12, bottom: 14, left: 8, right: 9 },
+            tileOverlapMm: 15
+        });
+        const layout = buildPatternPiecePrintLayout([rectanglePiece('panel', 100, 80)], options);
+
+        expect(layout.pageWidthMm).toBe(297);
+        expect(layout.pageHeightMm).toBe(420);
+        expect(layout.printableWidthMm).toBe(280);
+        expect(layout.printableHeightMm).toBe(380);
+        expect(layout.tileStepXmm).toBe(265);
+        expect(layout.tileStepYmm).toBe(365);
+    });
+
+    it('expands quantities or emits one copy according to printPieceCopies', () => {
+        const piece = rectanglePiece('panel', 40, 20, 3);
+        const withCopies = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions({ printPieceCopies: true }));
+        const oneCopy = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions({ printPieceCopies: false }));
+
+        expect(withCopies.placements.map(item => item.copyIndex)).toEqual([1, 2, 3]);
+        expect(oneCopy.placements.map(item => item.copyIndex)).toEqual([1]);
+
+        piece.quantity = 0;
+        expect(buildPatternPiecePrintLayout([piece], new PrintedOutputOptions({ printPieceCopies: false })).placements)
+            .toHaveLength(1);
+        expect(buildPatternPiecePrintLayout([piece], new PrintedOutputOptions({ printPieceCopies: true })).invalidPieces)
+            .toHaveLength(1);
+        piece.includeInPrint = false;
+        expect(buildPatternPiecePrintLayout([piece], new PrintedOutputOptions({ printPieceCopies: false })).placements)
+            .toHaveLength(0);
+    });
+
+    it('tries 90-degree orientation for a rectangle wider than the printable page', () => {
+        const layout = buildPatternPiecePrintLayout([rectanglePiece('long-panel', 250, 100)], new PrintedOutputOptions());
+        expect(layout.placements).toHaveLength(1);
+        expect(layout.placements[0].rotation).toBe(90);
+        expect(layout.placements[0].width).toBe(100);
+        expect(layout.placements[0].height).toBe(250);
+    });
+
+    it('translates a rotated piece by its rotated width when exporting the page', () => {
+        const piece = rectanglePiece('long-panel', 250, 100);
+        const options = new PrintedOutputOptions();
+        const layout = buildPatternPiecePrintLayout([piece], options);
+        expect(layout.placements[0].rotation).toBe(90);
+
+        const [svg] = exportPatternPrintPageSvgs([piece], layout, options);
+
+        expect(svg).toContain('translate(110 10) rotate(90) translate(0 0)');
+    });
+
+    it('reports invalid pieces separately and rejects unusable margins or overlap', () => {
+        const invalidPiece = new PatternPieceElement({ id: 'invalid', name: 'Invalid' });
+        const layout = buildPatternPiecePrintLayout([invalidPiece], new PrintedOutputOptions());
+        expect(layout.placements).toEqual([]);
+        expect(layout.invalidPieces).toHaveLength(1);
+
+        expect(() => buildPatternPiecePrintLayout([], new PrintedOutputOptions({
+            margins: { top: 150, bottom: 150, left: 10, right: 10 }
+        }))).toThrow(/no usable page area/);
+        expect(() => buildPatternPiecePrintLayout([], new PrintedOutputOptions({ tileOverlapMm: 200 })))
+            .toThrow(/overlap must be smaller/);
+    });
+
+    it('tiles a large piece into physical A4 SVG sheets with overlapping layout windows', () => {
+        const piece = rectanglePiece('large-panel', 300, 300);
+        const options = new PrintedOutputOptions({ tileOverlapMm: 10 });
+        const layout = buildPatternPiecePrintLayout([piece], options);
+        const pages = exportPatternPrintPageSvgs([piece], layout, options);
+
+        expect(layout.tileColumns).toBe(2);
+        expect(layout.tileRows).toBe(2);
+        expect(pages).toHaveLength(4);
+        expect(pages[0]).toContain('width="210mm" height="297mm"');
+        expect(pages[0]).toContain('data-role="registration"');
+        expect(pages[0]).toContain('data-role="tile-join"');
+        expect(pages[0]).toContain('stroke-dasharray="1.5 1.5"');
+        expect(pages[0]).toContain('data-role="scale-check"');
+        expect(pages[0]).toContain('Sheet 1 · row 1, column 1');
+        expect(pages[1]).toContain('data-copy-index="1"');
+        expect(pages[0]).toContain('translate(10 10)');
+        expect(pages[1]).toContain('translate(-170 10)');
+    });
+});

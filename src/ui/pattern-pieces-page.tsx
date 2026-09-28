@@ -148,6 +148,13 @@ export class PatternPiecesPage extends Component<
         this.refresh();
     };
 
+    private updatePiecePrintInclusion = (includeInPrint: boolean) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.includeInPrint = includeInPrint;
+        this.refresh();
+    };
+
     private getEligibleGeometry(): DrawnDesignElement[] {
         return (this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
             (element): element is DrawnDesignElement =>
@@ -395,6 +402,10 @@ export class PatternPiecesPage extends Component<
                         <label class="pattern-piece-visibility">
                             <input type="checkbox" checked={piece.visible} onChange={event => this.updatePieceVisibility((event.currentTarget as HTMLInputElement).checked)} />
                             <span>Show piece on canvas</span>
+                        </label>
+                        <label class="pattern-piece-visibility">
+                            <input type="checkbox" checked={piece.includeInPrint} onChange={event => this.updatePiecePrintInclusion((event.currentTarget as HTMLInputElement).checked)} />
+                            <span>Include in print layout</span>
                         </label>
                         <label class="pattern-piece-field">
                             <span>Workspace X (mm)</span>

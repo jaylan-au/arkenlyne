@@ -54,6 +54,32 @@ describe('Pattern piece boundary geometry', () => {
         expect(reversePatternPieceBoundarySegment(arc).direction).toBe('forward');
     });
 
+    it('unions boundary and feature bounds without applying workspace translation', () => {
+        const piece = new PatternPieceElement({
+            id: 'bounded-piece',
+            boundarySegments: [
+                pointItem('bound-start', new Point2D(10, 0)),
+                arcItem('bound-arc', new Arc2D(new Point2D(0, 0), 10, 0, 90))
+            ],
+            features: [{
+                id: 'bound-feature',
+                role: 'fold',
+                pathItems: [
+                    pointItem('feature-a', new Point2D(-5, -3)),
+                    pointItem('feature-b', new Point2D(4, 7))
+                ]
+            }],
+            translationX: 100,
+            translationY: -40
+        });
+
+        expect(piece.getBoundingBox()).toMatchObject({
+            min: new Point2D(-5, -3),
+            max: new Point2D(10, 10)
+        });
+        expect(new PatternPieceElement({ id: 'empty-piece' }).getBoundingBox()).toBeUndefined();
+    });
+
     it('validates a closed point boundary and reports duplicate vertices and arc gaps', () => {
         const rectangle = [
             pointItem('bottom-left', new Point2D(0, 0)),
@@ -158,6 +184,7 @@ describe('PatternPieceElement persistence', () => {
         piece.setBoundarySegments([{ elementId: source.id, kind: 'point', direction: 'forward', element: source }]);
         piece.quantity = 2;
         piece.visible = false;
+        piece.includeInPrint = false;
         piece.translationX = 35;
         piece.translationY = -12;
         piece.features = [{
@@ -187,6 +214,7 @@ describe('PatternPieceElement persistence', () => {
         expect(restoredPiece.boundarySegments[0].element).toBe(restoredSource);
         expect(restoredPiece.quantity).toBe(2);
         expect(restoredPiece.visible).toBe(false);
+        expect(restoredPiece.includeInPrint).toBe(false);
         expect(restoredPiece.translationX).toBe(35);
         expect(restoredPiece.translationY).toBe(-12);
         expect(restoredPiece.features[0].pathItems.map(item => item.element?.id))

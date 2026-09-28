@@ -164,7 +164,8 @@ body {
 }
 
 body.parameters-page-active #render-view,
-body.design-setup-page-active #render-view {
+body.design-setup-page-active #render-view,
+body.pattern-print-page-active #render-view {
     display: none;
 }
 
@@ -173,7 +174,8 @@ body.pattern-pieces-page-active #render-view {
 }
 
 body.parameters-page-active #app,
-body.design-setup-page-active #app {
+body.design-setup-page-active #app,
+body.pattern-print-page-active #app {
     flex: 1 1 auto;
     width: 100%;
     min-width: 0;
@@ -201,6 +203,134 @@ body.design-setup-page-active #app {
     font-size: 11px;
 }
 
+.pattern-print-page {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    overflow: auto;
+    background: #1e1e1e;
+    color: #e0e7e4;
+    font-size: 11px;
+}
+
+.pattern-print-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #343b39;
+
+    h1 {
+        margin: 2px 0 0;
+        font-size: 18px;
+        font-weight: 600;
+    }
+}
+
+.pattern-print-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    padding: 12px 20px;
+    border-bottom: 1px solid #343b39;
+    color: #aebcb9;
+    font-variant-numeric: tabular-nums;
+}
+
+.pattern-print-error,
+.pattern-print-validation {
+    margin: 12px 20px;
+    color: #ef9999;
+}
+
+.pattern-print-validation {
+    h2 {
+        margin: 0 0 8px;
+        color: #f2a27e;
+        font-size: 13px;
+    }
+}
+
+.pattern-print-invalid-piece {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid #343b39;
+
+    strong {
+        color: #e0e7e4;
+    }
+}
+
+.pattern-print-preview {
+    display: grid;
+    min-height: 0;
+    flex: 1 1 auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-items: center;
+    gap: 10px;
+    padding: 16px;
+    background: #252b28;
+}
+
+.pattern-print-sheet-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #c7d2ce;
+    font-variant-numeric: tabular-nums;
+
+    button {
+        min-height: 30px;
+        padding: 5px 9px;
+        border: 1px solid #45514e;
+        border-radius: 3px;
+        background: #2a3330;
+        color: #dce5e2;
+        font: inherit;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    }
+}
+
+.pattern-print-sheet-image {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 100%;
+    border: 1px solid #697670;
+    background: white;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+}
+
+.pattern-print-empty {
+    display: grid;
+    flex: 1 1 auto;
+    align-content: center;
+    justify-items: center;
+    color: #9aa6a2;
+
+    h2 {
+        margin: 0 0 6px;
+        color: #dce5e2;
+        font-size: 15px;
+    }
+
+    p {
+        margin: 0;
+    }
+}
+
 .pattern-pieces-header {
     display: flex;
     flex: 0 0 auto;
@@ -222,6 +352,7 @@ body.design-setup-page-active #app {
 .pattern-boundary-actions button,
 .pattern-feature-list button,
 .pattern-piece-delete,
+.pattern-layout-button,
 .pattern-export-button {
     min-height: 28px;
     padding: 5px 7px;

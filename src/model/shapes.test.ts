@@ -23,6 +23,48 @@ describe('Arc2D SVG output', () => {
         expect(path).toContain('A 10 10 0 0 1');
     });
 
+    it('bounds only the swept section for partial, reverse, wrapped, and full arcs', () => {
+        const quarter = new Arc2D(new Point2D(0, 0), 10, 0, 90).getBoundingBox();
+        expect(quarter.min.x).toBeCloseTo(0);
+        expect(quarter.min.y).toBeCloseTo(0);
+        expect(quarter.max.x).toBeCloseTo(10);
+        expect(quarter.max.y).toBeCloseTo(10);
+
+        const reverseQuarter = new Arc2D(new Point2D(0, 0), 10, 0, 270, -1).getBoundingBox();
+        expect(reverseQuarter.min.x).toBeCloseTo(0);
+        expect(reverseQuarter.min.y).toBeCloseTo(-10);
+        expect(reverseQuarter.max.x).toBeCloseTo(10);
+        expect(reverseQuarter.max.y).toBeCloseTo(0);
+
+        const wrapped = new Arc2D(new Point2D(0, 0), 10, 350, 10).getBoundingBox();
+        expect(wrapped.min.x).toBeCloseTo(9.848);
+        expect(wrapped.min.y).toBeCloseTo(-1.736);
+        expect(wrapped.max.x).toBeCloseTo(10);
+        expect(wrapped.max.y).toBeCloseTo(1.736);
+
+        const full = new Arc2D(new Point2D(4, 5), 10, 30, 30, 1, true).getBoundingBox();
+        expect(full.min).toEqual(new Point2D(-6, -5));
+        expect(full.max).toEqual(new Point2D(14, 15));
+    });
+
+    it('calculates swept arc bounds without including the rest of its circle', () => {
+        const quarter = new Arc2D(new Point2D(0, 0), 10, 0, 90);
+        expect(quarter.getBoundingBox().min.x).toBeCloseTo(0);
+        expect(quarter.getBoundingBox().min.y).toBeCloseTo(0);
+        expect(quarter.getBoundingBox().max.x).toBeCloseTo(10);
+        expect(quarter.getBoundingBox().max.y).toBeCloseTo(10);
+
+        const reverseQuarter = new Arc2D(new Point2D(0, 0), 10, 0, 270, -1);
+        expect(reverseQuarter.getBoundingBox().min.x).toBeCloseTo(0);
+        expect(reverseQuarter.getBoundingBox().min.y).toBeCloseTo(-10);
+        expect(reverseQuarter.getBoundingBox().max.x).toBeCloseTo(10);
+        expect(reverseQuarter.getBoundingBox().max.y).toBeCloseTo(0);
+
+        const full = new Arc2D(new Point2D(4, 5), 10, 30, 30, 1, true);
+        expect(full.getBoundingBox().min).toEqual(new Point2D(-6, -5));
+        expect(full.getBoundingBox().max).toEqual(new Point2D(14, 15));
+    });
+
     it('reflects an arc while preserving its endpoints and sweep direction', () => {
         const arc = new Arc2D(new Point2D(0, 0), 10, 350, 10);
         const reflected = arc.transformed(Transform2D.reflectionAcrossLine(

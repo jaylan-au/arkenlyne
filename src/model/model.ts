@@ -1014,6 +1014,7 @@ export class PatternPieceElement extends DesignElement {
     boundarySegments: PatternPiecePathItem[] = [];
     quantity = 1;
     visible = true;
+    includeInPrint = true;
     translationX = 0;
     translationY = 0;
     features: PatternPieceFeature[] = [];
@@ -1023,6 +1024,7 @@ export class PatternPieceElement extends DesignElement {
         this.boundarySegments = init?.boundarySegments ?? [];
         this.quantity = init?.quantity ?? 1;
         this.visible = init?.visible ?? true;
+        this.includeInPrint = init?.includeInPrint ?? true;
         this.translationX = init?.translationX ?? 0;
         this.translationY = init?.translationY ?? 0;
         this.features = init?.features ?? [];
@@ -1036,6 +1038,37 @@ export class PatternPieceElement extends DesignElement {
         this.features = this.features.map(feature => feature.id === featureId
             ? { ...feature, pathItems: pathItems.map(item => ({ ...item })) }
             : feature
+        );
+    }
+
+    public getBoundingBox(): BoundingBox2D | undefined {
+        const items = [
+            ...this.boundarySegments,
+            ...this.features.flatMap(feature => feature.pathItems ?? [])
+        ];
+        if (!items.length) return undefined;
+
+        const bounds: BoundingBox2D[] = [];
+        for (const item of items) {
+            const shape = item.element?.outputShape;
+            if (item.kind === 'point' && shape instanceof ReferencePoint2D && item.element) {
+                const point = item.element.getReferencePoint();
+                if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined;
+                bounds.push(new BoundingBox2D(Point2D.fromPoint2D(point), Point2D.fromPoint2D(point)));
+            } else if (item.kind === 'arc' && shape instanceof Arc2D) {
+                const arcBounds = shape.getBoundingBox();
+                if (![arcBounds.min.x, arcBounds.min.y, arcBounds.max.x, arcBounds.max.y].every(Number.isFinite)) {
+                    return undefined;
+                }
+                bounds.push(arcBounds);
+            } else {
+                return undefined;
+            }
+        }
+
+        return new BoundingBox2D(
+            new Point2D(Math.min(...bounds.map(box => box.min.x)), Math.min(...bounds.map(box => box.min.y))),
+            new Point2D(Math.max(...bounds.map(box => box.max.x)), Math.max(...bounds.map(box => box.max.y)))
         );
     }
 
@@ -1066,6 +1099,7 @@ export class PatternPieceElement extends DesignElement {
             boundarySegments: this.boundarySegments.map(({ elementId, kind, direction }) => ({ elementId, kind, direction })),
             quantity: this.quantity,
             visible: this.visible,
+            includeInPrint: this.includeInPrint,
             translationX: this.translationX,
             translationY: this.translationY,
             features: this.features.map(feature => ({
@@ -1465,6 +1499,7 @@ export class DesignFile {
                     })),
                     quantity: element.quantity ?? 1,
                     visible: element.visible ?? true,
+                    includeInPrint: element.includeInPrint ?? true,
                     translationX: element.translationX ?? 0,
                     translationY: element.translationY ?? 0,
                     features: (element.features ?? []).map((feature: any) => ({

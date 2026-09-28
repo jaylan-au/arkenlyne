@@ -181,15 +181,32 @@ export class ArcTypeR2D {
 
 export class GeometryUtils {
 
-    //Properly calculate the bounding box of the arc factoring in the start and end angles and radius.
-    public static calculateArcBoundingBox(center: Point2D, radius: number, startAngle: number, endAngle: number): BoundingBox2D {
-        // TODO Calculate the actual bounding box for the arc, considering the start and end angles.
-        // Placeholder implementation: return the bounding box of the full circle
-        const minX = center.x - radius;
-        const minY = center.y - radius;
-        const maxX = center.x + radius;
-        const maxY = center.y + radius;
-        return new BoundingBox2D(new Point2D(minX, minY), new Point2D(maxX, maxY)); 
+    public static calculateArcBoundingBox(
+        center: Point2D,
+        radius: number,
+        startAngle: number,
+        endAngle: number,
+        sweepDirection: 1 | -1 = 1,
+        isFullCircle = false
+    ): BoundingBox2D {
+        const normalizedAngle = (angle: number) => (angle % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+        const sweep = isFullCircle
+            ? 2 * Math.PI
+            : normalizedAngle((endAngle - startAngle) * sweepDirection);
+        const angles = [startAngle, endAngle];
+        for (const cardinalAngle of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
+            const progress = normalizedAngle((cardinalAngle - startAngle) * sweepDirection);
+            if (isFullCircle || progress <= sweep + 1e-10) angles.push(cardinalAngle);
+        }
+        const arcRadius = Math.abs(radius);
+        const points = angles.map(angle => new Point2D(
+            center.x + arcRadius * Math.cos(angle),
+            center.y + arcRadius * Math.sin(angle)
+        ));
+        return new BoundingBox2D(
+            new Point2D(Math.min(...points.map(point => point.x)), Math.min(...points.map(point => point.y))),
+            new Point2D(Math.max(...points.map(point => point.x)), Math.max(...points.map(point => point.y)))
+        );
     }
 
     /**

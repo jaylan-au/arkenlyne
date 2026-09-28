@@ -1,0 +1,89 @@
+import { PatternPieceElement, PrintedOutputOptions } from './model';
+import { getPatternPiecePreviewPaths } from './pattern-piece-export';
+import { PatternPrintLayout, PRINT_PAGE_FOOTER_BAND_MM } from './pattern-piece-layout';
+
+const SCALE_CHECK_LENGTH_MM = 50;
+
+function format(value: number): string {
+    return Number(value.toFixed(4)).toString();
+}
+
+function escapeXml(value: string): string {
+    return value.replace(/[<>&"']/g, character => ({
+        '<': '&lt;',
+        '>': '&gt;',
+        '&': '&amp;',
+        '"': '&quot;',
+        "'": '&apos;'
+    })[character]!);
+}
+
+function getPlacementTransform(
+    placement: PatternPrintLayout['placements'][number],
+    options: PrintedOutputOptions,
+    tileX: number,
+    tileY: number
+): string {
+    const x = options.margins.left + placement.x - tileX;
+    const y = options.margins.top + placement.y - tileY;
+    if (placement.rotation === 90) {
+        return `translate(${format(x + placement.width)} ${format(y)}) rotate(90) translate(${format(-placement.boundsMinX)} ${format(-placement.boundsMinY)})`;
+    }
+    return `translate(${format(x - placement.boundsMinX)} ${format(y - placement.boundsMinY)})`;
+}
+
+export function exportPatternPrintPageSvgs(
+    pieces: PatternPieceElement[],
+    layout: PatternPrintLayout,
+    options: PrintedOutputOptions
+): string[] {
+    const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
+    const pages: string[] = [];
+    for (let row = 0; row < layout.tileRows; row++) {
+        for (let column = 0; column < layout.tileColumns; column++) {
+            const tileX = column * layout.tileStepXmm;
+            const tileY = row * layout.tileStepYmm;
+            const contents = layout.placements.map(placement => {
+                const piece = piecesById.get(placement.pieceId);
+                if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
+                const paths = getPatternPiecePreviewPaths(piece);
+                const transform = getPlacementTransform(placement, options, tileX, tileY);
+                const boundary = `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
+                const features = paths.features.map(feature => {
+                    const stroke = feature.role === 'fold' ? '#c04f26' : '#326c60';
+                    const dash = feature.role === 'fold' ? '4 2' : '1 1.5';
+                    return `<path data-role="${feature.role}" d="${feature.path}" fill="none" stroke="${stroke}" stroke-width="0.25" stroke-dasharray="${dash}"/>`;
+                }).join('');
+                return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
+            }).join('');
+
+            const pageNumber = row * layout.tileColumns + column + 1;
+            const printableX = options.margins.left;
+            const printableY = options.margins.top;
+            const printableRight = layout.pageWidthMm - options.margins.right;
+            const printableBottom = printableY + layout.printableHeightMm;
+            const scaleX = printableX;
+            const scaleY = layout.pageHeightMm - options.margins.bottom - 7;
+            const registration = [
+                [printableX + 2, printableY + 2],
+                [printableRight - 2, printableY + 2],
+                [printableX + 2, printableBottom - 2],
+                [printableRight - 2, printableBottom - 2]
+            ].map(([x, y]) => `M ${format(x - 2)} ${format(y)} h 4 M ${format(x)} ${format(y - 2)} v 4`).join(' ');
+            const joinGuides = [
+                ...(column > 0 ? [`M ${format(printableX + options.tileOverlapMm / 2)} ${format(printableY)} V ${format(printableBottom)}`] : []),
+                ...(column < layout.tileColumns - 1 ? [`M ${format(printableRight - options.tileOverlapMm / 2)} ${format(printableY)} V ${format(printableBottom)}`] : []),
+                ...(row > 0 ? [`M ${format(printableX)} ${format(printableY + options.tileOverlapMm / 2)} H ${format(printableRight)}`] : []),
+                ...(row < layout.tileRows - 1 ? [`M ${format(printableX)} ${format(printableBottom - options.tileOverlapMm / 2)} H ${format(printableRight)}`] : [])
+            ].join(' ');
+            const joinLine = joinGuides
+                ? `<path data-role="tile-join" d="${joinGuides}" fill="none" stroke="#59665f" stroke-width="0.25" stroke-dasharray="1.5 1.5"/>`
+                : '';
+            const scaleCheck = `<g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(scaleX)} ${format(scaleY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(scaleX)} ${format(scaleY - 1)} v 2 M ${format(scaleX + SCALE_CHECK_LENGTH_MM)} ${format(scaleY - 1)} v 2"/><text x="${format(scaleX)}" y="${format(scaleY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g>`;
+            const tileLabel = `<text x="${format(printableRight)}" y="${format(scaleY + 4)}" text-anchor="end" fill="#172321" font-size="3">Sheet ${pageNumber} · row ${row + 1}, column ${column + 1}</text>`;
+            const contentClip = `<defs><clipPath id="tile-content"><rect x="${format(printableX)}" y="${format(printableY)}" width="${format(layout.printableWidthMm)}" height="${format(layout.printableHeightMm)}"/></clipPath></defs>`;
+            pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${format(layout.pageWidthMm)}mm" height="${format(layout.pageHeightMm)}mm" viewBox="0 0 ${format(layout.pageWidthMm)} ${format(layout.pageHeightMm)}"><title>Pattern print sheet ${pageNumber}</title><rect width="100%" height="100%" fill="#ffffff"/>${contentClip}<g clip-path="url(#tile-content)">${contents}</g>${joinLine}<path data-role="registration" d="${registration}" fill="none" stroke="#74837d" stroke-width="0.25"/>${scaleCheck}${tileLabel}</svg>`);
+        }
+    }
+    return pages;
+}
