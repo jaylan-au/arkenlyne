@@ -120,9 +120,9 @@ describe('Pattern piece print layout', () => {
 
         expect(layout.pageWidthMm).toBe(297);
         expect(layout.pageHeightMm).toBe(420);
-        expect(layout.printableWidthMm).toBe(280);
+        expect(layout.printableWidthMm).toBe(272);
         expect(layout.printableHeightMm).toBe(380);
-        expect(layout.tileStepXmm).toBe(265);
+        expect(layout.tileStepXmm).toBe(257);
         expect(layout.tileStepYmm).toBe(365);
     });
 
@@ -190,9 +190,11 @@ describe('Pattern piece print layout', () => {
         expect(pages[0]).toContain('data-role="tile-join"');
         expect(pages[0]).toContain('stroke-dasharray="1.5 1.5"');
         expect(pages[0]).toContain('data-role="scale-check"');
+        expect(pages[0]).toContain('data-role="vertical-scale"');
+        expect(pages[0]).toContain('V 62');
         expect(pages[0]).toContain('Sheet 1 · row 1, column 1');
         expect(pages[1]).toContain('data-copy-index="1"');
         expect(pages[0]).toContain('translate(10 10)');
-        expect(pages[1]).toContain('translate(-170 10)');
+        expect(pages[1]).toContain('translate(-162 10)');
     });
 });

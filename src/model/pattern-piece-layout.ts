@@ -2,6 +2,7 @@ import { PrintedOutputOptions, PRINTED_PAGE_SIZES, PatternPieceElement } from '.
 import { validatePatternPieceBoundary, validatePatternPieceFeaturePath } from './pattern-piece-geometry';
 
 export const PRINT_PAGE_FOOTER_BAND_MM = 14;
+export const PRINT_PAGE_CALIBRATION_GUTTER_MM = 8;
 
 export type InvalidPrintPiece = {
     pieceId: string;
@@ -256,7 +257,7 @@ export function buildPatternPiecePrintLayout(
     if (!Number.isFinite(options.packingGapMm) || options.packingGapMm < 0) {
         throw new Error('Packing gap must be a finite, nonnegative measurement.');
     }
-    const printableWidthMm = page.widthMm - options.margins.left - options.margins.right;
+    const printableWidthMm = page.widthMm - options.margins.left - options.margins.right - PRINT_PAGE_CALIBRATION_GUTTER_MM;
     const printableHeightMm = page.heightMm - options.margins.top - options.margins.bottom - PRINT_PAGE_FOOTER_BAND_MM;
     if (printableWidthMm <= 0 || printableHeightMm <= 0) {
         throw new Error('Print margins leave no usable page area.');

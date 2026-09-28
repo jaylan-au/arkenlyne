@@ -1,6 +1,9 @@
 import { PatternPieceElement, PrintedOutputOptions } from './model';
 import { getPatternPiecePreviewPaths } from './pattern-piece-export';
-import { PatternPrintLayout, PRINT_PAGE_FOOTER_BAND_MM } from './pattern-piece-layout';
+import {
+    PatternPrintLayout,
+    PRINT_PAGE_CALIBRATION_GUTTER_MM
+} from './pattern-piece-layout';
 
 const SCALE_CHECK_LENGTH_MM = 50;
 
@@ -60,10 +63,18 @@ export function exportPatternPrintPageSvgs(
             const pageNumber = row * layout.tileColumns + column + 1;
             const printableX = options.margins.left;
             const printableY = options.margins.top;
-            const printableRight = layout.pageWidthMm - options.margins.right;
+            const printableRight = printableX + layout.printableWidthMm;
             const printableBottom = printableY + layout.printableHeightMm;
             const scaleX = printableX;
             const scaleY = layout.pageHeightMm - options.margins.bottom - 7;
+            const verticalScaleX = printableRight + PRINT_PAGE_CALIBRATION_GUTTER_MM / 2;
+            const verticalScaleY = printableY + 2;
+            const verticalTicks = Array.from({ length: SCALE_CHECK_LENGTH_MM / 5 + 1 }, (_, index) => {
+                const y = verticalScaleY + index * 5;
+                const halfTick = index % 2 === 0 ? 1.5 : 0.75;
+                return `M ${format(verticalScaleX - halfTick)} ${format(y)} H ${format(verticalScaleX + halfTick)}`;
+            }).join(' ');
+            const verticalScale = `<g data-role="vertical-scale" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(verticalScaleX)} ${format(verticalScaleY)} V ${format(verticalScaleY + SCALE_CHECK_LENGTH_MM)} ${verticalTicks}"/><text x="${format(verticalScaleX + 2.5)}" y="${format(verticalScaleY + 25)}" transform="rotate(-90 ${format(verticalScaleX + 2.5)} ${format(verticalScaleY + 25)})" fill="#172321" stroke="none" font-size="2.5">50 mm</text></g>`;
             const registration = [
                 [printableX + 2, printableY + 2],
                 [printableRight - 2, printableY + 2],
@@ -82,7 +93,7 @@ export function exportPatternPrintPageSvgs(
             const scaleCheck = `<g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(scaleX)} ${format(scaleY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(scaleX)} ${format(scaleY - 1)} v 2 M ${format(scaleX + SCALE_CHECK_LENGTH_MM)} ${format(scaleY - 1)} v 2"/><text x="${format(scaleX)}" y="${format(scaleY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g>`;
             const tileLabel = `<text x="${format(printableRight)}" y="${format(scaleY + 4)}" text-anchor="end" fill="#172321" font-size="3">Sheet ${pageNumber} · row ${row + 1}, column ${column + 1}</text>`;
             const contentClip = `<defs><clipPath id="tile-content"><rect x="${format(printableX)}" y="${format(printableY)}" width="${format(layout.printableWidthMm)}" height="${format(layout.printableHeightMm)}"/></clipPath></defs>`;
-            pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${format(layout.pageWidthMm)}mm" height="${format(layout.pageHeightMm)}mm" viewBox="0 0 ${format(layout.pageWidthMm)} ${format(layout.pageHeightMm)}"><title>Pattern print sheet ${pageNumber}</title><rect width="100%" height="100%" fill="#ffffff"/>${contentClip}<g clip-path="url(#tile-content)">${contents}</g>${joinLine}<path data-role="registration" d="${registration}" fill="none" stroke="#74837d" stroke-width="0.25"/>${scaleCheck}${tileLabel}</svg>`);
+            pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${format(layout.pageWidthMm)}mm" height="${format(layout.pageHeightMm)}mm" viewBox="0 0 ${format(layout.pageWidthMm)} ${format(layout.pageHeightMm)}"><title>Pattern print sheet ${pageNumber}</title><rect width="100%" height="100%" fill="#ffffff"/>${contentClip}<g clip-path="url(#tile-content)">${contents}</g>${joinLine}<path data-role="registration" d="${registration}" fill="none" stroke="#74837d" stroke-width="0.25"/>${scaleCheck}${verticalScale}${tileLabel}</svg>`);
         }
     }
     return pages;
