@@ -1,5 +1,5 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, ToolInputParameterType } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from "./model";
 import { DrawingTool } from "./model";
 import {
     ToolArcBetweenPointsWithHeight,
@@ -517,6 +517,9 @@ export class PatternEngine {
         if (!registeredElement || !this.designServices.designElementGraph.removeElement(designElement.id)) {
             return false;
         }
+        const transformOperation = registeredElement instanceof DrawnDesignElement
+            ? registeredElement.inputParameters.find(input => input.value instanceof TransformOperationElement)?.value
+            : undefined;
 
         const removeFromCollection = (elements: DesignElement[] | undefined) => {
             if (!elements) return;
@@ -546,6 +549,12 @@ export class PatternEngine {
         }
 
         this.designServices.emitter.emit('DesignElement:Deleted', registeredElement);
+        if (
+            transformOperation instanceof TransformOperationElement &&
+            this.designServices.designElementGraph.getDependants(transformOperation.id).length === 0
+        ) {
+            this.deleteDesignElement(transformOperation);
+        }
         return true;
     }
 

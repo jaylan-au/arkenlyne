@@ -515,9 +515,12 @@ describe('PatternEngine design element clicks', () => {
         expect(restoredPointCopy.getReferencePoint()).toEqual(new Point2D(22, 1));
 
         expect(engine.deleteDesignElement(nestedCopy)).toBe(true);
-        expect(engine.deleteDesignElement(nestedOperation)).toBe(true);
-        for (const copy of copies) expect(engine.deleteDesignElement(copy)).toBe(true);
-        expect(engine.deleteDesignElement(operation)).toBe(true);
+        expect(designFile.designElements).not.toContain(nestedOperation);
+        expect(engine.deleteDesignElement(copies[0])).toBe(true);
+        expect(designFile.designElements).toContain(operation);
+        expect(engine.deleteDesignElement(copies[1])).toBe(true);
+        expect(designFile.designElements).not.toContain(operation);
+        expect(engine.deleteDesignElement(operation)).toBe(false);
         expect(engine.deleteDesignElement(sourceArc)).toBe(true);
         expect(engine.deleteDesignElement(sourcePoint)).toBe(true);
     });
