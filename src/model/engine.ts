@@ -16,10 +16,11 @@ import {
     ToolPointIntersectionXY,
     ToolReflectCopy,
     ToolRotateCopy,
+    ToolTextAtPoint,
     ToolTranslateCopy,
     ToolTranslatedCopy
 } from "./tools";
-import { ReferencePoint2D } from "./shapes";
+import { ReferencePoint2D, Text2D } from "./shapes";
 import { Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 
@@ -843,7 +844,15 @@ export class PatternEngine {
         if (element.drawingTool instanceof ToolPointAbsolute) {
             elementGroup.add(element.drawingTool.createSvgOutput(element));
         } else if (element.outputShape) {
-            elementGroup.add(element.outputShape.createSvgOutput(element.getEffectiveStyle()));
+            const style = element.outputShape instanceof Text2D && this.currentDesignFile
+                ? {
+                    ...element.getEffectiveStyle(),
+                    lineColor: this.currentDesignFile.textElementFontFormat.color,
+                    fontFamily: this.currentDesignFile.textElementFontFormat.type,
+                    fontSize: this.currentDesignFile.textElementFontFormat.sizeMm
+                }
+                : element.getEffectiveStyle();
+            elementGroup.add(element.outputShape.createSvgOutput(style));
         }
     }
 
@@ -964,6 +973,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolRotateCopy("TROTATE"));
         this.addToolToLibrary(new ToolReflectCopy("TREFLECT"));
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
+        this.addToolToLibrary(new ToolTextAtPoint('TTAP'));
         this.addToolToLibrary(new ToolPointDeltaXY('TPDXY'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
         this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));

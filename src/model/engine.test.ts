@@ -3,8 +3,8 @@ import { DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, TransformOperationElement } from './model';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
-import { Arc2D, ReferencePoint2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute, ToolTranslatedCopy } from './tools';
+import { Arc2D, ReferencePoint2D, Text2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
@@ -15,9 +15,33 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TPDXY', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPDXY', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
         ]);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TTAP')).toBeInstanceOf(ToolTextAtPoint);
+    });
+
+    it('creates text at a rotated offset around the selected reference point', () => {
+        const tool = new ToolTextAtPoint('TTAP');
+        const designElement = new DrawnDesignElement({ id: 'text-1' });
+        const pivot = new ReferencePoint2D(new Point2D(10, 20), 'anchor');
+
+        const output = tool.execute(designElement, {
+            At: pivot,
+            X: 4,
+            Y: 0,
+            Angle: 90,
+            Text: 'Grainline'
+        }) as Text2D;
+
+        expect(output).toBeInstanceOf(Text2D);
+        expect(output.text).toBe('Grainline');
+        expect(output.position.x).toBeCloseTo(10);
+        expect(output.position.y).toBeCloseTo(24);
+        expect(output.rotationD).toBe(90);
+        expect(output.rotationPivot).toEqual(pivot.point);
+        expect(designElement.outputShape).toBe(output);
+        expect(designElement.getReferencePoint()).toEqual(output.position);
     });
 
     it('preserves event listeners when design services are reset', () => {

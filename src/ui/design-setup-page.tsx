@@ -1,5 +1,5 @@
 import { Component, h } from 'preact';
-import { DesignStyle, LineStyleDescriptor } from '../model/model';
+import { DesignStyle, FontFaceProperties, FontFaceType, LineStyleDescriptor } from '../model/model';
 import { PatternEngine } from '../model/engine';
 
 type StyleDraft = {
@@ -17,16 +17,123 @@ type StyleDraft = {
     error?: string;
 };
 
+type FontFormatDraft = {
+    type: FontFaceType;
+    sizeMm: string;
+    color: string;
+};
+
 export class DesignSetupPage extends Component<
     { patternEngine: PatternEngine },
-    { rows: StyleDraft[] }
+    {
+        rows: StyleDraft[];
+        elementLabelFontFormat: FontFormatDraft;
+        textElementFontFormat: FontFormatDraft;
+    }
 > {
     private nextDraftId = 1;
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
-        this.state = { rows: this.getSavedRows() };
+        const designFile = props.patternEngine.currentDesignFile;
+        this.state = {
+            rows: this.getSavedRows(),
+            elementLabelFontFormat: this.toFontFormatDraft(
+                designFile?.elementLabelFontFormat ?? new FontFaceProperties({ sizeMm: 3 })
+            ),
+            textElementFontFormat: this.toFontFormatDraft(
+                designFile?.textElementFontFormat ?? new FontFaceProperties({ sizeMm: 5 })
+            )
+        };
     }
+
+    private toFontFormatDraft(format: FontFaceProperties): FontFormatDraft {
+        return { type: format.type, sizeMm: String(format.sizeMm), color: format.color };
+    }
+
+    private updateFontFormat = (
+        formatKey: 'elementLabelFontFormat' | 'textElementFontFormat',
+        property: 'type' | 'sizeMm' | 'color',
+        value: string
+    ) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) {
+            if (property === 'type') {
+                designFile[formatKey] = new FontFaceProperties({ ...designFile[formatKey], type: value as FontFaceType });
+            } else if (property === 'color') {
+                designFile[formatKey] = new FontFaceProperties({ ...designFile[formatKey], color: value });
+            } else {
+                const sizeMm = Number(value);
+                if (value.trim() && Number.isFinite(sizeMm) && sizeMm > 0) {
+                    designFile[formatKey] = new FontFaceProperties({ ...designFile[formatKey], sizeMm });
+                }
+            }
+        }
+
+        this.setState(state => ({
+            [formatKey]: { ...state[formatKey], [property]: value }
+        } as Pick<typeof state, typeof formatKey>));
+    };
+
+    private renderFontFormat = (
+        title: string,
+        formatKey: 'elementLabelFontFormat' | 'textElementFontFormat'
+    ) => {
+        const format = this.state[formatKey];
+        return (
+            <div class="design-font-format">
+                <h3>{title}</h3>
+                <div class="design-font-fields">
+                    <label class="design-font-field">
+                        <span>Typeface</span>
+                        <select
+                            value={format.type}
+                            aria-label={`${title} typeface`}
+                            onChange={event => this.updateFontFormat(formatKey, 'type', (event.currentTarget as HTMLSelectElement).value)}
+                        >
+                            <option value="sans-serif">Sans serif</option>
+                            <option value="serif">Serif</option>
+                            <option value="monospace">Monospace</option>
+                            <option value="cursive">Cursive</option>
+                            <option value="fantasy">Fantasy</option>
+                        </select>
+                    </label>
+                    <label class="design-font-field">
+                        <span>Text size (mm)</span>
+                        <input
+                            type="number"
+                            min="0.1"
+                            step="0.1"
+                            value={format.sizeMm}
+                            aria-label={`${title} text size in millimeters`}
+                            onInput={event => this.updateFontFormat(formatKey, 'sizeMm', (event.currentTarget as HTMLInputElement).value)}
+                            onBlur={() => {
+                                const designFile = this.props.patternEngine.currentDesignFile;
+                                const sizeMm = Number(format.sizeMm);
+                                if (!format.sizeMm.trim() || !Number.isFinite(sizeMm) || sizeMm <= 0) {
+                                    this.setState({
+                                        [formatKey]: {
+                                            ...this.state[formatKey],
+                                            sizeMm: String(designFile?.[formatKey].sizeMm ?? '')
+                                        }
+                                    } as Pick<typeof this.state, typeof formatKey>);
+                                }
+                            }}
+                        />
+                    </label>
+                    <label class="design-font-field">
+                        <span>Text color</span>
+                        <input
+                            type="color"
+                            value={format.color}
+                            aria-label={`${title} text color`}
+                            onInput={event => this.updateFontFormat(formatKey, 'color', (event.currentTarget as HTMLInputElement).value)}
+                        />
+                    </label>
+                </div>
+            </div>
+        );
+    };
 
     private getSavedRows(): StyleDraft[] {
         return (this.props.patternEngine.currentDesignFile?.styles ?? []).map(style => ({
@@ -146,6 +253,13 @@ export class DesignSetupPage extends Component<
                         Add design style
                     </button>
                 </header>
+                <section class="design-font-settings" aria-labelledby="design-font-settings-title">
+                    <h2 id="design-font-settings-title">Typography</h2>
+                    <div class="design-font-format-grid">
+                        {this.renderFontFormat('Element labels', 'elementLabelFontFormat')}
+                        {this.renderFontFormat('Text elements', 'textElementFontFormat')}
+                    </div>
+                </section>
                 <div class="parameter-table-scroll">
                     {rows.length ? (
                         <table class="parameter-table design-style-table">

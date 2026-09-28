@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from './model';
+import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from './model';
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
@@ -649,5 +649,34 @@ describe('DesignFile JSON persistence', () => {
         expect(restoredOffset.referencePoint.y).toBe(17);
         expect(restoredServices.designElementGraph.getDependencies(restoredOrigin.id)).toEqual([restoredWidth]);
         expect(restoredServices.designElementGraph.getDependencies(restoredOffset.id)).toEqual([restoredOrigin]);
+    });
+
+    it('saves and restores design font formats with defaults for older files', () => {
+        const designServices = new DesignServicesContainer();
+        const file = new DesignFile({ designServices }, false);
+        file.elementLabelFontFormat = new FontFaceProperties({
+            type: 'monospace',
+            sizeMm: 2.5,
+            color: '#123456'
+        });
+        file.textElementFontFormat = new FontFaceProperties({
+            type: 'serif',
+            sizeMm: 6,
+            color: '#abcdef'
+        });
+
+        const savedData = JSON.parse(file.toJSONForSave());
+        const restoredFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
+
+        expect(restoredFile.elementLabelFontFormat).toBeInstanceOf(FontFaceProperties);
+        expect(restoredFile.elementLabelFontFormat).toEqual(file.elementLabelFontFormat);
+        expect(restoredFile.textElementFontFormat).toBeInstanceOf(FontFaceProperties);
+        expect(restoredFile.textElementFontFormat).toEqual(file.textElementFontFormat);
+
+        delete savedData.elementLabelFontFormat;
+        delete savedData.textElementFontFormat;
+        const legacyFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
+        expect(legacyFile.elementLabelFontFormat).toMatchObject({ type: 'sans-serif', sizeMm: 3, color: '#172321' });
+        expect(legacyFile.textElementFontFormat).toMatchObject({ type: 'sans-serif', sizeMm: 5, color: '#172321' });
     });
 });

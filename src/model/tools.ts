@@ -1,5 +1,5 @@
 import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement, LineStyleDescriptor, TransformOperationElement } from "./model";
-import { Shape2D, ReferencePoint2D, Arc2D, Line2D } from "./shapes";
+import { Shape2D, ReferencePoint2D, Arc2D, Line2D, Text2D } from "./shapes";
 import { Point2D, GeometryUtils, Transform2D } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
@@ -113,6 +113,74 @@ export class ToolPointDeltaXY extends DrawingTool {
         const output = new ReferencePoint2D(point, designElement.id);
         output.addConstructionShape(new Line2D(from.point, point));
         designElement.setReferencePoint(point);
+        designElement.outputShape = output;
+        return output;
+    }
+}
+
+export class ToolTextAtPoint extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Text at Point";
+        this.description = "Creates rotated text at an offset from a reference point.";
+        this.icon = "icon-text-at-point";
+        this.category = "Text";
+        this.addReferencePointParameter("At", "Reference Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "X",
+            name: "X Offset",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Horizontal offset from the reference point"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Y",
+            name: "Y Offset",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Vertical offset from the reference point"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Angle",
+            name: "Rotation Angle",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Text rotation in degrees around the reference point"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Text",
+            name: "Text",
+            inputType: ToolInputParameterType.STRING,
+            required: true,
+            defaultValue: "",
+            acceptsExpression: false,
+            description: "Text to display"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const referencePoint = this.resolveInputParameterValue(inputParameters.At, "At", designElement.id);
+        const deltaX = this.resolveInputParameterValue(inputParameters.X, "X", designElement.id);
+        const deltaY = this.resolveInputParameterValue(inputParameters.Y, "Y", designElement.id);
+        const angle = this.resolveInputParameterValue(inputParameters.Angle, "Angle", designElement.id);
+        const text = inputParameters.Text;
+        if (
+            !(referencePoint instanceof ReferencePoint2D) ||
+            !Number.isFinite(deltaX) || !Number.isFinite(deltaY) || !Number.isFinite(angle) ||
+            typeof text !== "string"
+        ) {
+            throw new Error("A reference point, finite X/Y offsets and angle, and text string are required.");
+        }
+
+        const pivot = Point2D.fromPoint2D(referencePoint.point);
+        const position = Transform2D.rotationAround(pivot, angle).applyToPoint(
+            new Point2D(pivot.x + deltaX, pivot.y + deltaY)
+        );
+        const output = new Text2D(position, text, angle, false, pivot);
+        designElement.setReferencePoint(position);
         designElement.outputShape = output;
         return output;
     }

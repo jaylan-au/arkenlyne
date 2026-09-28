@@ -3,6 +3,7 @@ import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignE
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
+import textAtPointIcon from '../assets/icon-text-at-point.svg';
 import pointDeltaXYIcon from '../assets/icon-point-delta-xy.svg';
 import pointAngleDistanceIcon from '../assets/icon-point-angle-distance.svg';
 import pointDistanceAlongLineIcon from '../assets/icon-point-distance-along-line.svg';
@@ -39,6 +40,7 @@ export class SidebarSection extends Component<{
 
 const toolIcons: Record<string, string> = {
     'icon-point-absolute': pointAbsoluteIcon,
+    'icon-text-at-point': textAtPointIcon,
     'icon-point-delta-xy': pointDeltaXYIcon,
     'icon-point-angle-distance': pointAngleDistanceIcon,
     'icon-point-distance-along-line': pointDistanceAlongLineIcon,

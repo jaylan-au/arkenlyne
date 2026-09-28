@@ -5,6 +5,8 @@ export type ShapeOutputStyle = {
     lineColor?: string;
     lineWidth?: number;
     dashStyle?: string;
+    fontFamily?: string;
+    fontSize?: number;
 };
 
 export type ReferencePointStandardStyle = {
@@ -252,13 +254,15 @@ export class Text2D extends Shape2D {
     text: string;
     rotationD: number;
     mirrored: boolean;
+    rotationPivot?: Point2D;
 
-    constructor(position: Point2D, text: string, rotationD = 0, mirrored = false) {
+    constructor(position: Point2D, text: string, rotationD = 0, mirrored = false, rotationPivot?: Point2D) {
         super();
         this.position = position;
         this.text = text;
         this.rotationD = rotationD;
         this.mirrored = mirrored;
+        this.rotationPivot = rotationPivot;
     }
 
     public getBoundingBox(): BoundingBox2D {
@@ -269,6 +273,12 @@ export class Text2D extends Shape2D {
     public createSvgOutput(style?: ShapeOutputStyle): G {
         const output = SVG().group();
         const text = output.text(this.text).move(this.position.x, this.position.y).fill(style?.lineColor ?? "#000000");
+        if (style?.fontFamily || style?.fontSize !== undefined) {
+            text.attr({
+                "font-family": style.fontFamily,
+                "font-size": style.fontSize
+            });
+        }
         if (this.rotationD !== 0 || this.mirrored) {
             const mirrorX = this.mirrored ? -1 : 1;
             text.attr("transform", `translate(${this.position.x} ${this.position.y}) rotate(${this.rotationD}) scale(${mirrorX} 1) translate(${-this.position.x} ${-this.position.y})`);
@@ -286,7 +296,8 @@ export class Text2D extends Shape2D {
             transform.applyToPoint(this.position),
             this.text,
             angleR * 180 / Math.PI,
-            mirrored
+            mirrored,
+            this.rotationPivot ? transform.applyToPoint(this.rotationPivot) : undefined
         );
     }
 }

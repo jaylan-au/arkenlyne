@@ -22,6 +22,18 @@ export class LineStyleDescriptor {
     }
 }
 
+export type FontFaceType = 'sans-serif' | 'serif' | 'monospace' | 'cursive' | 'fantasy';
+
+export class FontFaceProperties {
+    type: FontFaceType = 'sans-serif';
+    sizeMm: number = 4;
+    color: string = '#172321';
+
+    constructor(init?: Partial<FontFaceProperties>) {
+        Object.assign(this, init);
+    }
+}
+
 export class DesignStyle {
     styleName!: string;
     styleDescriptor: LineStyleDescriptor = new LineStyleDescriptor();
@@ -1043,6 +1055,8 @@ export class DesignFile {
     designBoards!: DesignBoard[];
     designElements!: DesignElement[];
     designServices!: DesignServicesContainer;
+    elementLabelFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 3 });
+    textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
 
@@ -1059,6 +1073,18 @@ export class DesignFile {
         this.styles = this.styles ?? new Array<DesignStyle>();
         this.designBoards = this.designBoards ?? new Array<DesignBoard>();
         this.designElements = this.designElements ?? new Array<DesignElement>();
+        this.elementLabelFontFormat = new FontFaceProperties({
+            type: 'sans-serif',
+            sizeMm: 3,
+            color: '#172321',
+            ...(this.elementLabelFontFormat ?? {})
+        });
+        this.textElementFontFormat = new FontFaceProperties({
+            type: 'sans-serif',
+            sizeMm: 5,
+            color: '#172321',
+            ...(this.textElementFontFormat ?? {})
+        });
         this.designServices.designElements = this.designElements;
         this.designServices.scopeResolver.designElements = this.designElements;
         const parameterIndexes = this.designElements
@@ -1227,6 +1253,8 @@ export class DesignFile {
                 styleName: style.styleName,
                 styleDescriptor: serializeDesignValue(style.styleDescriptor, 0)
             })),
+            elementLabelFontFormat: { ...this.elementLabelFontFormat },
+            textElementFontFormat: { ...this.textElementFontFormat },
             designBoards: this.designBoards.map(board => board.toJSONForSave()),
             designElements: this.designElements.map((element, index) => {
                 element.updateOrderIndex = index;
@@ -1316,6 +1344,8 @@ export class DesignFile {
             designName: data.designName,
             layers,
             styles,
+            elementLabelFontFormat: data.elementLabelFontFormat,
+            textElementFontFormat: data.textElementFontFormat,
             designBoards,
             designElements: elements,
             designServices

@@ -64,14 +64,18 @@ describe('Arc2D SVG output', () => {
     });
 
     it('transforms text position and orientation under rigid transforms', () => {
-        const text = new Text2D(new Point2D(2, 1), 'grainline');
+        const text = new Text2D(new Point2D(2, 1), 'grainline', 0, false, new Point2D(1, 1));
         const rotated = text.transformed(Transform2D.rotationAround(new Point2D(1, 1), 90));
         const reflected = text.transformed(Transform2D.reflectionAcrossLine(new Point2D(0, 0), new Point2D(0, 1)));
 
         expect(rotated.position.x).toBeCloseTo(1);
         expect(rotated.position.y).toBeCloseTo(2);
         expect(rotated.rotationD).toBeCloseTo(90);
+        expect(rotated.rotationPivot?.x).toBeCloseTo(1);
+        expect(rotated.rotationPivot?.y).toBeCloseTo(1);
         expect(reflected.position.x).toBeCloseTo(-2);
         expect(reflected.mirrored).toBe(true);
+        expect(reflected.rotationPivot?.x).toBeCloseTo(-1);
+        expect(reflected.rotationPivot?.y).toBeCloseTo(1);
     });
 });
