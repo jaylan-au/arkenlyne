@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from './model';
+import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
@@ -678,5 +678,30 @@ describe('DesignFile JSON persistence', () => {
         const legacyFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
         expect(legacyFile.elementLabelFontFormat).toMatchObject({ type: 'sans-serif', sizeMm: 3, color: '#172321' });
         expect(legacyFile.textElementFontFormat).toMatchObject({ type: 'sans-serif', sizeMm: 5, color: '#172321' });
+    });
+
+    it('saves and restores printed output options and defaults older files', () => {
+        const file = new DesignFile({}, false);
+        file.printedOutputOptions = new PrintedOutputOptions({
+            pageSize: 'A3',
+            margins: { top: 12, bottom: 14, left: 8, right: 9 },
+            tileOverlapMm: 15,
+            tilingOrder: 'height-first',
+            packingGapMm: 7
+        });
+
+        const savedData = JSON.parse(file.toJSONForSave());
+        const restoredFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
+        expect(restoredFile.printedOutputOptions).toEqual(file.printedOutputOptions);
+
+        delete savedData.printedOutputOptions;
+        const legacyFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
+        expect(legacyFile.printedOutputOptions).toMatchObject({
+            pageSize: 'A4',
+            margins: { top: 10, bottom: 10, left: 10, right: 10 },
+            tileOverlapMm: 10,
+            tilingOrder: 'width-first',
+            packingGapMm: 5
+        });
     });
 });

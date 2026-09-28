@@ -34,6 +34,40 @@ export class FontFaceProperties {
     }
 }
 
+export type PrintedPageSize = 'A4' | 'A3';
+export type TilingOrder = 'width-first' | 'height-first';
+
+export type PrintMargins = {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+};
+
+export class PrintedOutputOptions {
+    pageSize: PrintedPageSize = 'A4';
+    margins: PrintMargins = { top: 10, bottom: 10, left: 10, right: 10 };
+    tileOverlapMm = 10;
+    tilingOrder: TilingOrder = 'width-first';
+    packingGapMm = 5;
+
+    constructor(init?: Partial<PrintedOutputOptions>) {
+        Object.assign(this, init);
+        this.margins = {
+            top: 10,
+            bottom: 10,
+            left: 10,
+            right: 10,
+            ...(init?.margins ?? {})
+        };
+    }
+}
+
+export const PRINTED_PAGE_SIZES: Record<PrintedPageSize, { widthMm: number; heightMm: number }> = {
+    A4: { widthMm: 210, heightMm: 297 },
+    A3: { widthMm: 297, heightMm: 420 }
+};
+
 export class DesignStyle {
     styleName!: string;
     styleDescriptor: LineStyleDescriptor = new LineStyleDescriptor();
@@ -1138,6 +1172,7 @@ export class DesignFile {
     designServices!: DesignServicesContainer;
     elementLabelFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 3 });
     textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
+    printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
 
@@ -1155,17 +1190,16 @@ export class DesignFile {
         this.designBoards = this.designBoards ?? new Array<DesignBoard>();
         this.designElements = this.designElements ?? new Array<DesignElement>();
         this.elementLabelFontFormat = new FontFaceProperties({
-            type: 'sans-serif',
-            sizeMm: 3,
-            color: '#172321',
-            ...(this.elementLabelFontFormat ?? {})
+            type: this.elementLabelFontFormat?.type ?? 'sans-serif',
+            sizeMm: this.elementLabelFontFormat?.sizeMm ?? 3,
+            color: this.elementLabelFontFormat?.color ?? '#172321'
         });
         this.textElementFontFormat = new FontFaceProperties({
-            type: 'sans-serif',
-            sizeMm: 5,
-            color: '#172321',
-            ...(this.textElementFontFormat ?? {})
+            type: this.textElementFontFormat?.type ?? 'sans-serif',
+            sizeMm: this.textElementFontFormat?.sizeMm ?? 5,
+            color: this.textElementFontFormat?.color ?? '#172321'
         });
+        this.printedOutputOptions = new PrintedOutputOptions(this.printedOutputOptions);
         this.designServices.designElements = this.designElements;
         this.designServices.scopeResolver.designElements = this.designElements;
         const parameterIndexes = this.designElements
@@ -1348,6 +1382,10 @@ export class DesignFile {
             })),
             elementLabelFontFormat: { ...this.elementLabelFontFormat },
             textElementFontFormat: { ...this.textElementFontFormat },
+            printedOutputOptions: {
+                ...this.printedOutputOptions,
+                margins: { ...this.printedOutputOptions.margins }
+            },
             designBoards: this.designBoards.map(board => board.toJSONForSave()),
             designElements: this.designElements.map((element, index) => {
                 element.updateOrderIndex = index;
@@ -1467,6 +1505,7 @@ export class DesignFile {
             styles,
             elementLabelFontFormat: data.elementLabelFontFormat,
             textElementFontFormat: data.textElementFontFormat,
+            printedOutputOptions: data.printedOutputOptions,
             designBoards,
             designElements: elements,
             designServices

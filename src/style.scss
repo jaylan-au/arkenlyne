@@ -577,6 +577,108 @@ body.design-setup-page-active #app {
     }
 }
 
+.printed-output-settings {
+    flex: 0 0 auto;
+    padding: 16px 20px 18px;
+    border-bottom: 1px solid #343b39;
+
+    > h2 {
+        margin: 0 0 12px;
+        color: #dce5e2;
+        font-size: 14px;
+        font-weight: 600;
+    }
+}
+
+.printed-output-sections {
+    display: grid;
+    grid-template-columns: minmax(300px, 1.4fr) repeat(2, minmax(190px, 1fr));
+    gap: 12px;
+    max-width: 1100px;
+}
+
+.printed-output-group {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid #394440;
+    border-radius: 3px;
+
+    legend {
+        padding: 0 5px;
+        color: #aebcb9;
+        font-size: 10px;
+        font-weight: 600;
+    }
+}
+
+.printed-output-field {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(90px, 1fr) minmax(72px, 1.1fr);
+    align-items: center;
+    gap: 8px;
+    color: #91aaa3;
+    font-size: 10px;
+
+    input,
+    select {
+        width: 100%;
+        min-width: 0;
+        min-height: 30px;
+        padding: 5px 7px;
+        border: 1px solid #3d4844;
+        border-radius: 3px;
+        background: #171b19;
+        color: #e0e7e4;
+        font: inherit;
+
+        &:focus {
+            outline: 2px solid rgba(110, 208, 187, 0.55);
+            outline-offset: 1px;
+        }
+    }
+}
+
+.printed-page-size-field {
+    grid-template-columns: 70px minmax(0, 1fr);
+}
+
+.printed-margin-grid {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+}
+
+@media (max-width: 1050px) {
+    .printed-output-sections {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .printed-output-group:first-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 680px) {
+    .printed-output-settings {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .printed-output-sections {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .printed-output-group:first-child {
+        grid-column: auto;
+    }
+}
+
 .design-font-format-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

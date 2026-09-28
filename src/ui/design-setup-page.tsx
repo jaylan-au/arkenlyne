@@ -1,5 +1,13 @@
 import { Component, h } from 'preact';
-import { DesignStyle, FontFaceProperties, FontFaceType, LineStyleDescriptor } from '../model/model';
+import {
+    DesignStyle,
+    FontFaceProperties,
+    FontFaceType,
+    LineStyleDescriptor,
+    PrintedOutputOptions,
+    PrintedPageSize,
+    TilingOrder
+} from '../model/model';
 import { PatternEngine } from '../model/engine';
 
 type StyleDraft = {
@@ -23,12 +31,21 @@ type FontFormatDraft = {
     color: string;
 };
 
+type PrintedOutputDraft = {
+    pageSize: PrintedPageSize;
+    margins: { top: string; bottom: string; left: string; right: string };
+    tileOverlapMm: string;
+    tilingOrder: TilingOrder;
+    packingGapMm: string;
+};
+
 export class DesignSetupPage extends Component<
     { patternEngine: PatternEngine },
     {
         rows: StyleDraft[];
         elementLabelFontFormat: FontFormatDraft;
         textElementFontFormat: FontFormatDraft;
+        printedOutputOptions: PrintedOutputDraft;
     }
 > {
     private nextDraftId = 1;
@@ -43,9 +60,83 @@ export class DesignSetupPage extends Component<
             ),
             textElementFontFormat: this.toFontFormatDraft(
                 designFile?.textElementFontFormat ?? new FontFaceProperties({ sizeMm: 5 })
+            ),
+            printedOutputOptions: this.toPrintedOutputDraft(
+                designFile?.printedOutputOptions ?? new PrintedOutputOptions()
             )
         };
     }
+
+    private toPrintedOutputDraft(options: PrintedOutputOptions): PrintedOutputDraft {
+        return {
+            pageSize: options.pageSize,
+            margins: {
+                top: String(options.margins.top),
+                bottom: String(options.margins.bottom),
+                left: String(options.margins.left),
+                right: String(options.margins.right)
+            },
+            tileOverlapMm: String(options.tileOverlapMm),
+            tilingOrder: options.tilingOrder,
+            packingGapMm: String(options.packingGapMm)
+        };
+    }
+
+    private updatePrintedPageSize = (pageSize: PrintedPageSize) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) designFile.printedOutputOptions.pageSize = pageSize;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, pageSize }
+        }));
+    };
+
+    private updateTilingOrder = (tilingOrder: TilingOrder) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) designFile.printedOutputOptions.tilingOrder = tilingOrder;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, tilingOrder }
+        }));
+    };
+
+    private updatePrintedNumber = (
+        field: 'tileOverlapMm' | 'packingGapMm' | keyof PrintedOutputDraft['margins'],
+        value: string
+    ) => {
+        this.setState(state => ({
+            printedOutputOptions: field in state.printedOutputOptions.margins
+                ? {
+                    ...state.printedOutputOptions,
+                    margins: { ...state.printedOutputOptions.margins, [field]: value }
+                }
+                : { ...state.printedOutputOptions, [field]: value }
+        }));
+
+        const numericValue = Number(value);
+        if (!value.trim() || !Number.isFinite(numericValue) || numericValue < 0) return;
+        const options = this.props.patternEngine.currentDesignFile?.printedOutputOptions;
+        if (!options) return;
+        if (field in options.margins) {
+            options.margins[field as keyof PrintedOutputDraft['margins']] = numericValue;
+        } else if (field === 'tileOverlapMm' || field === 'packingGapMm') {
+            options[field] = numericValue;
+        }
+    };
+
+    private restorePrintedNumber = (field: 'tileOverlapMm' | 'packingGapMm' | keyof PrintedOutputDraft['margins']) => {
+        const options = this.props.patternEngine.currentDesignFile?.printedOutputOptions;
+        if (!options) return;
+        const value = field in options.margins
+            ? options.margins[field as keyof PrintedOutputDraft['margins']]
+            : options[field as 'tileOverlapMm' | 'packingGapMm'];
+        this.setState(state => ({
+            printedOutputOptions: field in state.printedOutputOptions.margins
+                ? {
+                    ...state.printedOutputOptions,
+                    margins: { ...state.printedOutputOptions.margins, [field]: String(value) }
+                }
+                : { ...state.printedOutputOptions, [field]: String(value) }
+        }));
+    };
 
     private toFontFormatDraft(format: FontFaceProperties): FontFormatDraft {
         return { type: format.type, sizeMm: String(format.sizeMm), color: format.color };
@@ -241,7 +332,7 @@ export class DesignSetupPage extends Component<
     };
 
     render() {
-        const { rows } = this.state;
+        const { rows, printedOutputOptions } = this.state;
         return (
             <main class="parameters-page design-setup-page">
                 <header class="parameters-page-header">
@@ -258,6 +349,82 @@ export class DesignSetupPage extends Component<
                     <div class="design-font-format-grid">
                         {this.renderFontFormat('Element labels', 'elementLabelFontFormat')}
                         {this.renderFontFormat('Text elements', 'textElementFontFormat')}
+                    </div>
+                </section>
+                <section class="printed-output-settings" aria-labelledby="printed-output-title">
+                    <h2 id="printed-output-title">Printed Output</h2>
+                    <div class="printed-output-sections">
+                        <fieldset class="printed-output-group">
+                            <legend>Page and margins</legend>
+                            <label class="printed-output-field printed-page-size-field">
+                                <span>Page size</span>
+                                <select
+                                    value={printedOutputOptions.pageSize}
+                                    aria-label="Printed page size"
+                                    onChange={event => this.updatePrintedPageSize((event.currentTarget as HTMLSelectElement).value as PrintedPageSize)}
+                                >
+                                    <option value="A4">A4 · 210 × 297 mm</option>
+                                    <option value="A3">A3 · 297 × 420 mm</option>
+                                </select>
+                            </label>
+                            <div class="printed-margin-grid" aria-label="Non-printing margins in millimeters">
+                                {(['top', 'bottom', 'left', 'right'] as const).map(side => (
+                                    <label class="printed-output-field" key={side}>
+                                        <span>{side[0].toUpperCase() + side.slice(1)} margin (mm)</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.5"
+                                            value={printedOutputOptions.margins[side]}
+                                            aria-label={`${side[0].toUpperCase() + side.slice(1)} print margin in millimeters`}
+                                            onInput={event => this.updatePrintedNumber(side, (event.currentTarget as HTMLInputElement).value)}
+                                            onBlur={() => this.restorePrintedNumber(side)}
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+                        <fieldset class="printed-output-group">
+                            <legend>Tiling</legend>
+                            <label class="printed-output-field">
+                                <span>Sheet overlap (mm)</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="0.5"
+                                    value={printedOutputOptions.tileOverlapMm}
+                                    aria-label="Tiled sheet overlap in millimeters"
+                                    onInput={event => this.updatePrintedNumber('tileOverlapMm', (event.currentTarget as HTMLInputElement).value)}
+                                    onBlur={() => this.restorePrintedNumber('tileOverlapMm')}
+                                />
+                            </label>
+                            <label class="printed-output-field">
+                                <span>Tile expansion order</span>
+                                <select
+                                    value={printedOutputOptions.tilingOrder}
+                                    aria-label="Tiling expansion order"
+                                    onChange={event => this.updateTilingOrder((event.currentTarget as HTMLSelectElement).value as TilingOrder)}
+                                >
+                                    <option value="width-first">Expand width first</option>
+                                    <option value="height-first">Expand height first</option>
+                                </select>
+                            </label>
+                        </fieldset>
+                        <fieldset class="printed-output-group">
+                            <legend>Packing</legend>
+                            <label class="printed-output-field">
+                                <span>Space between shapes (mm)</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="0.5"
+                                    value={printedOutputOptions.packingGapMm}
+                                    aria-label="Space between packed shapes in millimeters"
+                                    onInput={event => this.updatePrintedNumber('packingGapMm', (event.currentTarget as HTMLInputElement).value)}
+                                    onBlur={() => this.restorePrintedNumber('packingGapMm')}
+                                />
+                            </label>
+                        </fieldset>
                     </div>
                 </section>
                 <div class="parameter-table-scroll">
