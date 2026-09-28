@@ -50,6 +50,7 @@ export class PrintedOutputOptions {
     tileOverlapMm = 10;
     tilingOrder: TilingOrder = 'width-first';
     packingGapMm = 5;
+    printPieceCopies = true;
 
     constructor(init?: Partial<PrintedOutputOptions>) {
         Object.assign(this, init);

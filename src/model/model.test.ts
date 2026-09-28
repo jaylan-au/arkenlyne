@@ -687,7 +687,8 @@ describe('DesignFile JSON persistence', () => {
             margins: { top: 12, bottom: 14, left: 8, right: 9 },
             tileOverlapMm: 15,
             tilingOrder: 'height-first',
-            packingGapMm: 7
+            packingGapMm: 7,
+            printPieceCopies: false
         });
 
         const savedData = JSON.parse(file.toJSONForSave());
@@ -701,7 +702,8 @@ describe('DesignFile JSON persistence', () => {
             margins: { top: 10, bottom: 10, left: 10, right: 10 },
             tileOverlapMm: 10,
             tilingOrder: 'width-first',
-            packingGapMm: 5
+            packingGapMm: 5,
+            printPieceCopies: true
         });
     });
 });

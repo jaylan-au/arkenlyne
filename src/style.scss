@@ -647,6 +647,28 @@ body.design-setup-page-active #app {
     grid-template-columns: 70px minmax(0, 1fr);
 }
 
+.printed-output-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #c7d2ce;
+    font-size: 10px;
+
+    input {
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        accent-color: #6ed0bb;
+    }
+}
+
+.printed-output-note {
+    margin: -5px 0 0 23px;
+    color: #81908a;
+    font-size: 9px;
+    line-height: 1.4;
+}
+
 .printed-margin-grid {
     display: grid;
     grid-column: 1 / -1;

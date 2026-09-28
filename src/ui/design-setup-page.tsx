@@ -37,6 +37,7 @@ type PrintedOutputDraft = {
     tileOverlapMm: string;
     tilingOrder: TilingOrder;
     packingGapMm: string;
+    printPieceCopies: boolean;
 };
 
 export class DesignSetupPage extends Component<
@@ -78,7 +79,8 @@ export class DesignSetupPage extends Component<
             },
             tileOverlapMm: String(options.tileOverlapMm),
             tilingOrder: options.tilingOrder,
-            packingGapMm: String(options.packingGapMm)
+            packingGapMm: String(options.packingGapMm),
+            printPieceCopies: options.printPieceCopies ?? true
         };
     }
 
@@ -95,6 +97,14 @@ export class DesignSetupPage extends Component<
         if (designFile) designFile.printedOutputOptions.tilingOrder = tilingOrder;
         this.setState(state => ({
             printedOutputOptions: { ...state.printedOutputOptions, tilingOrder }
+        }));
+    };
+
+    private updatePrintPieceCopies = (printPieceCopies: boolean) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) designFile.printedOutputOptions.printPieceCopies = printPieceCopies;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, printPieceCopies }
         }));
     };
 
@@ -424,6 +434,16 @@ export class DesignSetupPage extends Component<
                                     onBlur={() => this.restorePrintedNumber('packingGapMm')}
                                 />
                             </label>
+                            <label class="printed-output-toggle">
+                                <input
+                                    type="checkbox"
+                                    checked={printedOutputOptions.printPieceCopies}
+                                    aria-label="Print each piece's requested copies"
+                                    onChange={event => this.updatePrintPieceCopies((event.currentTarget as HTMLInputElement).checked)}
+                                />
+                                <span>Print requested piece copies</span>
+                            </label>
+                            <p class="printed-output-note">When off, each piece prints once regardless of its quantity.</p>
                         </fieldset>
                     </div>
                 </section>
