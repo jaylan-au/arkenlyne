@@ -143,16 +143,30 @@ export class ArcTypeR2D {
     radius: number;
     startAngleR: number;
     endAngleR: number;
+    sweepDirection: 1 | -1;
 
-    constructor(center: Point2D, radius: number, startAngleR: number, endAngleR: number) {
+    constructor(
+        center: Point2D,
+        radius: number,
+        startAngleR: number,
+        endAngleR: number,
+        sweepDirection: 1 | -1 = 1
+    ) {
         this.center = center;
         this.radius = radius;
         this.startAngleR = startAngleR;
         this.endAngleR = endAngleR;
+        this.sweepDirection = sweepDirection;
     }
 
     public static fromArc2D(arc: ArcTypeR2D): ArcTypeR2D {
-        return new ArcTypeR2D(Point2D.fromPoint2D(arc.center), arc.radius, arc.startAngleR, arc.endAngleR);
+        return new ArcTypeR2D(
+            Point2D.fromPoint2D(arc.center),
+            arc.radius,
+            arc.startAngleR,
+            arc.endAngleR,
+            arc.sweepDirection
+        );
     }       
 
      public getSVGPathData(): string {
@@ -162,15 +176,17 @@ export class ArcTypeR2D {
         const startY = this.center.y + this.radius * Math.sin(startAngleR);
         const endX = this.center.x + this.radius * Math.cos(endAngleR);
         const endY = this.center.y + this.radius * Math.sin(endAngleR);
-        const rawSweepD = (this.endAngleR - this.startAngleR) * (180 / Math.PI);
+        const rawSweepD = (this.endAngleR - this.startAngleR) * (180 / Math.PI) * this.sweepDirection;
         const sweepD = ((rawSweepD % 360) + 360) % 360;
-        const isFullCircle = rawSweepD !== 0 && sweepD === 0;
+        const rawAngleDifferenceD = (this.endAngleR - this.startAngleR) * (180 / Math.PI);
+        const isFullCircle = rawAngleDifferenceD !== 0 && rawAngleDifferenceD % 360 === 0;
         const largeArcFlag = sweepD > 180 ? "1" : "0";
-        const sweepFlag = "1";
+        const sweepFlag = this.sweepDirection === 1 ? "1" : "0";
 
         if (isFullCircle) {
-            const middleX = this.center.x - this.radius * Math.cos(startAngleR);
-            const middleY = this.center.y - this.radius * Math.sin(startAngleR);
+            const middleAngle = startAngleR + this.sweepDirection * Math.PI;
+            const middleX = this.center.x + this.radius * Math.cos(middleAngle);
+            const middleY = this.center.y + this.radius * Math.sin(middleAngle);
             return `M ${startX} ${startY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${middleX} ${middleY} A ${this.radius} ${this.radius} 0 0 ${sweepFlag} ${startX} ${startY}`;
         }
 
@@ -226,6 +242,14 @@ export class GeometryUtils {
         const y = referencePoint.y + distance * Math.sin(angleR);
         return new Point2D(x, y);
     }   
+
+        public static arcEndPoint(center: Point2D, radius: number, endAngleD: number): Point2D {
+            return GeometryUtils.pointAtAngleDAndDistance(center, endAngleD, Math.abs(radius));
+        }
+
+        public static arcEndTangentAngleD(endAngleD: number, sweepDirection: 1 | -1): number {
+            return endAngleD + 90 * sweepDirection;
+        }
 
     public static distanceBetweenPoints(pointA: Point2D, pointB: Point2D): number {
         const dx = pointB.x - pointA.x;
@@ -312,29 +336,31 @@ export class GeometryUtils {
 
 
     /**
-     * Creates an arc between two points with a specified height, always starting from point A and moving clockwise towards point B.
+    * Creates an arc between two points with a signed height; negative heights put the arc on the opposite side of the chord.
      * @param pointA The starting point of the arc.
      * @param pointB The ending point of the arc.
-     * @param height The height of the arc from the chord connecting pointA and pointB.
+    * @param height The signed height of the arc from the chord connecting pointA and pointB.
      * @returns An Arc2D object representing the arc between pointA and pointB with the specified height.
      */
     public static arcBetweenPointsWithHeight(pointA: Point2D, pointB: Point2D, height: number): ArcTypeR2D {
-        if (!Number.isFinite(height) || height <= 0) {
-            throw new Error("Arc height must be a positive finite number.");
+        if (!Number.isFinite(height) || height === 0) {
+            throw new Error("Arc height must be a finite, non-zero number.");
         }
+        const heightMagnitude = Math.abs(height);
+        const side = (height < 0 ? -1 : 1) as 1 | -1;
         const midPoint = GeometryUtils.midpointBetweenPoints(pointA, pointB);
         const dx = pointB.x - pointA.x;
         const dy = pointB.y - pointA.y;
         const q = Math.sqrt(dx * dx + dy * dy);
         if (q === 0) throw new Error("Arc endpoints must be different points.");
-        const r = (q * q) / (8 * height) + height / 2;
+        const r = (q * q) / (8 * heightMagnitude) + heightMagnitude / 2;
         const angle = Math.atan2(dy, dx);
-        const centerX = midPoint.x - (r - height) * Math.sin(angle);
-        const centerY = midPoint.y + (r - height) * Math.cos(angle);
+        const centerX = midPoint.x - side * (r - heightMagnitude) * Math.sin(angle);
+        const centerY = midPoint.y + side * (r - heightMagnitude) * Math.cos(angle);
         const center = new Point2D(centerX, centerY);
         const startAngle = Math.atan2(pointA.y - centerY, pointA.x - centerX);
         const endAngle = Math.atan2(pointB.y - centerY, pointB.x - centerX);
-        return new ArcTypeR2D(center, r, startAngle, endAngle);
+        return new ArcTypeR2D(center, r, startAngle, endAngle, side);
     }
 
     public static filletBetweenLines(pointA: Point2D, pointB: Point2D, pointC: Point2D, radius: number): ArcTypeR2D {

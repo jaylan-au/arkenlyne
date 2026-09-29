@@ -12,6 +12,7 @@ import pointBisectorIcon from '../assets/icon-point-bisector.svg';
 import pointAngleDistanceFromLineIcon from '../assets/icon-point-angle-distance-line.svg';
 import pointIntersectionXYIcon from '../assets/icon-point-intersection-xy.svg';
 import pointIntersectionOfLinesIcon from '../assets/icon-point-intersection-lines.svg';
+import pointTangentToArcEndIcon from '../assets/icon-point-tangent-arc-end.svg';
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
 import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
@@ -50,6 +51,7 @@ const toolIcons: Record<string, string> = {
     'icon-point-angle-distance-line': pointAngleDistanceFromLineIcon,
     'icon-point-intersection': pointIntersectionXYIcon,
     'icon-point-intersection-lines': pointIntersectionOfLinesIcon,
+    'icon-point-tangent-arc-end': pointTangentToArcEndIcon,
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
@@ -433,14 +435,40 @@ export class PropertyInspector extends Component<{
                         {error && this.renderErrorIcon(error)}
                     </div>
                 );
-            case ToolInputParameterType.DESIGN_ELEMENT:
+            case ToolInputParameterType.DESIGN_ELEMENT: {
                 const sourceDesignElement = value instanceof DesignElement ? value : undefined;
+                const candidates = this.props.selectedElement?.designServices
+                    ?.getElementsInScopeForElementId(this.props.selectedElement.id)
+                    .filter((element): element is DrawnDesignElement | TransformOperationElement =>
+                        (element instanceof DrawnDesignElement && !!element.outputShape) ||
+                        element instanceof TransformOperationElement
+                    ) ?? [];
+                if (sourceDesignElement && !candidates.some(element => element.id === sourceDesignElement.id)) {
+                    candidates.unshift(sourceDesignElement as DrawnDesignElement | TransformOperationElement);
+                }
                 return (
-                    <div class="design-element-parameter-value">
-                        <span>{sourceDesignElement?.name || sourceDesignElement?.id || 'No source element'}</span>
+                    <div class="design-element-parameter-control">
+                        <select
+                            aria-label={param.name}
+                            value={sourceDesignElement?.id ?? ''}
+                            onChange={event => {
+                                const selectedId = (event.currentTarget as HTMLSelectElement).value;
+                                const selected = candidates.find(element => element.id === selectedId);
+                                this.handleParameterInput(param.id, selected);
+                                this.handleParameterCommit();
+                            }}
+                        >
+                            <option value="">Select a design element</option>
+                            {candidates.map(element => (
+                                <option key={element.id} value={element.id}>
+                                    {element.name || element.id}
+                                </option>
+                            ))}
+                        </select>
                         {error && this.renderErrorIcon(error)}
                     </div>
                 );
+            }
             case ToolInputParameterType.DESIGN_ELEMENTS:
                 const selectedDesignElements = Array.isArray(value)
                     ? value.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement)

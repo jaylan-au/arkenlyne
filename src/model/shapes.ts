@@ -179,7 +179,7 @@ export class Arc2D extends Shape2D {
         const radius = arc.radius;
         const startAngleD = arc.startAngleR * (180 / Math.PI);
         const endAngleD = arc.endAngleR * (180 / Math.PI);
-        return new Arc2D(center, radius, startAngleD, endAngleD);
+        return new Arc2D(center, radius, startAngleD, endAngleD, arc.sweepDirection);
     }
 
     public getBoundingBox(): BoundingBox2D {

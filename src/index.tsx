@@ -18,6 +18,9 @@ type ToolCreationSession = {
     tool: DrawingTool;
     referenceParameters: DrawingToolParameter[];
     referenceSelections: DesignAreaSelection[];
+    singleElementParameters: DrawingToolParameter[];
+    singleElementSelections: DrawnDesignElement[];
+    singleElementSelectionIndex: number;
     elementParameters: DrawingToolParameter[];
     elementSelections: DrawnDesignElement[][];
     elementSelectionIndex: number;
@@ -61,7 +64,10 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
         creationSession
     } = props;
     const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
-    const nextDesignElementsParameter = creationSession && !nextReferenceParameter
+    const nextSingleElementParameter = creationSession && !nextReferenceParameter
+        ? creationSession.singleElementParameters[creationSession.singleElementSelectionIndex]
+        : undefined;
+    const nextDesignElementsParameter = creationSession && !nextReferenceParameter && !nextSingleElementParameter
         ? creationSession.elementParameters[creationSession.elementSelectionIndex]
         : undefined;
 
@@ -121,6 +127,11 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                                 </label>
                             ))}
                             Select {nextDesignElementsParameter.name} by clicking or dragging over design elements. Press Enter to finish, or Esc to cancel.
+                        </div>
+                    )}
+                    {nextSingleElementParameter && (
+                        <div class="tool-creation-prompt" role="status">
+                            Select {nextSingleElementParameter.name} by clicking a design element. Press Esc to cancel.
                         </div>
                     )}
                     <ToolPalette
@@ -199,6 +210,9 @@ class App extends Component<
         const referenceParameters = tool.getToolParameters().filter(
             (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.REFERENCEPOINT
         );
+        const singleElementParameters = tool.getToolParameters().filter(
+            (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENT
+        );
         const elementParameters = tool.getToolParameters().filter(
             (parameter: DrawingToolParameter) => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
         );
@@ -208,11 +222,14 @@ class App extends Component<
         const creationValues = creationValueParameters
             ? Object.fromEntries(creationValueParameters.map(parameter => [parameter.id, parameter.defaultValue ?? '']))
             : undefined;
-        if (referenceParameters.length === 0 && elementParameters.length === 0) {
+        if (referenceParameters.length === 0 && singleElementParameters.length === 0 && elementParameters.length === 0) {
             this.createToolElement({
                 tool,
                 referenceParameters,
                 referenceSelections: [],
+            singleElementParameters,
+            singleElementSelections: [],
+            singleElementSelectionIndex: 0,
                 elementParameters,
                 elementSelections: [],
                 elementSelectionIndex: 0,
@@ -227,13 +244,20 @@ class App extends Component<
                 tool,
                 referenceParameters,
                 referenceSelections: [],
+                singleElementParameters,
+                singleElementSelections: [],
+                singleElementSelectionIndex: 0,
                 elementParameters,
                 elementSelections: [],
                 elementSelectionIndex: 0,
                 creationValueParameters,
                 creationValues
             }
-        }, referenceParameters.length ? this.beginNextReferenceSelection : this.beginNextDesignElementsSelection);
+        }, referenceParameters.length
+            ? this.beginNextReferenceSelection
+            : singleElementParameters.length
+                ? this.beginNextSingleElementSelection
+                : this.beginNextDesignElementsSelection);
     };
 
     beginNextReferenceSelection = () => {
@@ -253,13 +277,40 @@ class App extends Component<
         const referenceSelections = [...session.referenceSelections, selection];
         const updatedSession = { ...session, referenceSelections };
         if (referenceSelections.length === session.referenceParameters.length) {
-            if (session.elementParameters.length) {
+            if (session.singleElementParameters.length) {
+                this.setState({ creationSession: updatedSession }, this.beginNextSingleElementSelection);
+            } else if (session.elementParameters.length) {
                 this.setState({ creationSession: updatedSession }, this.beginNextDesignElementsSelection);
             } else {
                 this.createToolElement(updatedSession);
             }
         } else {
             this.setState({ creationSession: updatedSession }, this.beginNextReferenceSelection);
+        }
+    };
+
+    beginNextSingleElementSelection = () => {
+        const session = this.state.creationSession;
+        if (!session?.singleElementParameters[session.singleElementSelectionIndex]) return;
+        this.props.patternEngine.beginDesignAreaSelection(
+            DesignAreaSelectMode.DESIGN_ELEMENTS,
+            this.handleSingleDesignElementSelected
+        );
+    };
+
+    handleSingleDesignElementSelected = (selection: DesignAreaSelection) => {
+        const session = this.state.creationSession;
+        if (!session || !(selection instanceof DrawnDesignElement)) return;
+
+        const singleElementSelections = [...session.singleElementSelections, selection];
+        const singleElementSelectionIndex = session.singleElementSelectionIndex + 1;
+        const updatedSession = { ...session, singleElementSelections, singleElementSelectionIndex };
+        if (singleElementSelectionIndex < session.singleElementParameters.length) {
+            this.setState({ creationSession: updatedSession }, this.beginNextSingleElementSelection);
+        } else if (session.elementParameters.length) {
+            this.setState({ creationSession: updatedSession }, this.beginNextDesignElementsSelection);
+        } else {
+            this.createToolElement(updatedSession);
         }
     };
 
@@ -353,6 +404,9 @@ class App extends Component<
             ) as DrawnDesignElement;
             session.referenceParameters.forEach((parameter, index) => {
                 designElement.setInputParameterValue(parameter.id, referenceValues[index], false);
+            });
+            session.singleElementParameters.forEach((parameter, index) => {
+                designElement.setInputParameterValue(parameter.id, session.singleElementSelections[index], false);
             });
             session.elementParameters.forEach((parameter, index) => {
                 designElement.setInputParameterValue(parameter.id, session.elementSelections[index] ?? [], false);

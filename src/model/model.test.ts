@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolTranslatedCopy } from './tools';
+import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D } from './shapes';
@@ -54,6 +54,64 @@ describe('DrawnDesignElement input updates', () => {
         expect(element.outputShape).toBeInstanceOf(Arc2D);
         expect((element.outputShape as Arc2D).center.x).toBeCloseTo(5);
         expect((element.outputShape as Arc2D).center.y).toBeCloseTo(5.25);
+    });
+
+    it.each([
+        [1, -1],
+        [-1, 1]
+    ] as const)('creates a point at an offset from the arc-end tangent for sweep direction %i', (sweepDirection, expectedXSign) => {
+        const arcElement = new DrawnDesignElement({ id: 'source-arc' });
+        arcElement.outputShape = new Arc2D(new Point2D(0, 0), 10, 0, 90, sweepDirection);
+        const tool = new ToolPointTangentToArcEnd('TPTAE');
+        const element = new DrawnDesignElement({ id: 'tangent-point' });
+
+        const output = tool.execute(element, {
+            Arc: arcElement,
+            Angle: 30,
+            Distance: 4
+        }) as ReferencePoint2D;
+
+        expect(output).toBeInstanceOf(ReferencePoint2D);
+        expect(output.point.x).toBeCloseTo(expectedXSign * 4 * Math.cos(Math.PI / 6));
+        expect(output.point.y).toBeCloseTo(10 + (sweepDirection === 1 ? -1 : 1) * 2);
+        expect(output.constructionShapes).toHaveLength(1);
+        expect(element.getReferencePoint()).toEqual(output.point);
+    });
+
+    it('rejects a selected design element that does not contain an arc', () => {
+        const tool = new ToolPointTangentToArcEnd('TPTAE');
+        expect(() => tool.execute(new DrawnDesignElement({ id: 'target' }), {
+            Arc: new DrawnDesignElement({ id: 'not-arc' }),
+            Angle: 0,
+            Distance: 1
+        })).toThrow(/containing an arc/);
+    });
+
+    it('places an arc with negative height on the opposite side of the chord', () => {
+        const designServices = new DesignServicesContainer();
+        const pointA = new ReferencePoint2D(new Point2D(0, 0), 'A');
+        const pointB = new ReferencePoint2D(new Point2D(10, 0), 'B');
+        const tool = new ToolArcBetweenPointsWithHeight('TABPWH', { designServices });
+        const element = new DrawnDesignElement({
+            id: 'negative-arc-height',
+            designServices,
+            drawingTool: tool,
+            inputParameters: [
+                { id: 'PointA', value: pointA },
+                { id: 'PointB', value: pointB },
+                { id: 'Height', value: -2 }
+            ]
+        });
+
+        element.executeOrderedUpdate();
+
+        const arc = element.outputShape as Arc2D;
+        expect(arc.center.x).toBeCloseTo(5);
+        expect(arc.center.y).toBeCloseTo(-5.25);
+        expect(arc.sweepDirection).toBe(-1);
+        const midpointAngle = (arc.startAngleD + arc.endAngleD) / 2 * Math.PI / 180;
+        expect(arc.center.y + arc.radius * Math.sin(midpointAngle)).toBeCloseTo(2);
+        expect(arc.getSVGPathData()).toContain(' 0 0 0 10 0');
     });
 
     it('creates a tangent fillet arc between two lines', () => {

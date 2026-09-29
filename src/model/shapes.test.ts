@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { Point2D, Transform2D } from './geometry';
+import { GeometryUtils, Point2D, Transform2D } from './geometry';
+
+describe('Arc endpoint geometry', () => {
+    it.each([
+        [1, 180],
+        [-1, 0]
+    ] as const)('gets the endpoint and tangent angle for sweep direction %i', (sweepDirection, expectedTangent) => {
+        const center = new Point2D(3, 4);
+        const endPoint = GeometryUtils.arcEndPoint(center, 5, 90);
+
+        expect(endPoint.x).toBeCloseTo(3);
+        expect(endPoint.y).toBeCloseTo(9);
+        expect(GeometryUtils.arcEndTangentAngleD(90, sweepDirection)).toBe(expectedTangent);
+    });
+});
 
 describe('Arc2D SVG output', () => {
     it.each([

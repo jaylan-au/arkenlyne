@@ -4,7 +4,7 @@ import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, De
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, ReferencePoint2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute, ToolPointTangentToArcEnd, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
@@ -15,10 +15,27 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPDXY', 'TPAAD', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TFBL'
         ]);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TPTAE')).toBeInstanceOf(ToolPointTangentToArcEnd);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TTAP')).toBeInstanceOf(ToolTextAtPoint);
+    });
+
+    it('selects a drawn design element in single design-element selection mode', () => {
+        const arcElement = new DrawnDesignElement({ id: 'arc-1' });
+        arcElement.outputShape = new Arc2D(new Point2D(0, 0), 10, 0, 90);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [arcElement] });
+        (engine as any).canvas = { node: { style: { cursor: '' } } };
+        let selected: unknown;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.DESIGN_ELEMENTS, value => { selected = value; });
+
+        engine.designElementClick({
+            target: { closest: () => ({ getAttribute: () => arcElement.id }) }
+        } as unknown as MouseEvent);
+
+        expect(selected).toBe(arcElement);
     });
 
     it('creates text at a rotated offset around the selected reference point', () => {

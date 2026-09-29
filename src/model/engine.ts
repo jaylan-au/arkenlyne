@@ -14,6 +14,7 @@ import {
     ToolPointFractionOfLine,
     ToolPointIntersectionOfLines,
     ToolPointIntersectionXY,
+    ToolPointTangentToArcEnd,
     ToolReflectCopy,
     ToolRotateCopy,
     ToolTextAtPoint,
@@ -46,7 +47,7 @@ export const DesignAreaSelectMode = {
 } as const;
 
 export type DesignAreaSelectMode = typeof DesignAreaSelectMode[keyof typeof DesignAreaSelectMode];
-export type DesignAreaSelection = Point2D | ReferencePoint2D;
+export type DesignAreaSelection = Point2D | ReferencePoint2D | DrawnDesignElement;
 export type DesignAreaSelectionOptions = {
     allowMultiple?: boolean;
     locationModifierKey?: 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
@@ -394,6 +395,12 @@ export class PatternEngine {
         const elementId = elementGroup?.getAttribute("data-design-element-id");
         const designElement = this.designServices.designElements.find(element => element.id === elementId);
         if (designElement && this.isDesignElementSelectable(designElement)) {
+            if (selection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS) {
+                this.cancelDesignAreaSelection();
+                selection.onSelect?.(designElement as DrawnDesignElement);
+                this.suppressNextClick = true;
+                return true;
+            }
             const referencePoint = (designElement as DrawnDesignElement).getReferencePointShape();
             if (!referencePoint) return true;
             this.cancelDesignAreaSelection();
@@ -811,6 +818,13 @@ export class PatternEngine {
         const elementGroup = target?.closest?.("[data-design-element-id]");
         const elementId = elementGroup?.getAttribute("data-design-element-id");
         const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        if (activeSelection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS) {
+            if (designElement && this.isDesignElementSelectable(designElement)) {
+                this.cancelDesignAreaSelection();
+                activeSelection.onSelect?.(designElement as DrawnDesignElement);
+            }
+            return true;
+        }
         const referencePoint = designElement && this.isDesignElementSelectable(designElement)
             ? (designElement as DrawnDesignElement).getReferencePointShape()
             : undefined;
@@ -1165,6 +1179,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolTextAtPoint('TTAP'));
         this.addToolToLibrary(new ToolPointDeltaXY('TPDXY'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
+        this.addToolToLibrary(new ToolPointTangentToArcEnd('TPTAE'));
         this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));
         this.addToolToLibrary(new ToolPointFractionOfLine('TPFOL'));
         this.addToolToLibrary(new ToolPointBisector('TPB'));

@@ -403,6 +403,55 @@ export class ToolPointAtAngleAndDistance extends DrawingTool {
     }
 }
 
+export class ToolPointTangentToArcEnd extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Point Tangent to Arc End";
+        this.description = "Creates a point from an arc endpoint using its end tangent as the angle baseline.";
+        this.icon = "icon-point-tangent-arc-end";
+        this.category = "Point";
+        this.addDesignElementParameter("Arc", "Arc");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Angle",
+            name: "Angle from Tangent",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Angle offset from the tangent direction at the arc end"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Distance",
+            name: "Distance",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 10,
+            description: "Distance from the arc endpoint"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const arcElement = this.resolveInputParameterValue(inputParameters.Arc, "Arc", designElement.id);
+        const angle = this.resolveInputParameterValue(inputParameters.Angle, "Angle", designElement.id);
+        const distance = this.resolveInputParameterValue(inputParameters.Distance, "Distance", designElement.id);
+        if (!(arcElement instanceof DrawnDesignElement) || !(arcElement.outputShape instanceof Arc2D)) {
+            throw new Error("A design element containing an arc is required.");
+        }
+        if (!Number.isFinite(angle) || !Number.isFinite(distance)) {
+            throw new Error("A finite angle and distance are required.");
+        }
+
+        const arc = arcElement.outputShape;
+        const endPoint = GeometryUtils.arcEndPoint(arc.center, arc.radius, arc.endAngleD);
+        const tangentAngle = GeometryUtils.arcEndTangentAngleD(arc.endAngleD, arc.sweepDirection);
+        const point = GeometryUtils.pointAtAngleDAndDistance(endPoint, tangentAngle + angle, distance);
+        const output = new ReferencePoint2D(point, designElement.id);
+        output.addConstructionShape(new Line2D(endPoint, point));
+        designElement.setReferencePoint(point);
+        designElement.outputShape = output;
+        return output;
+    }
+}
+
 
 /**
  * Represents a drawing tool that creates a point at a specified distance along a line defined by two reference points within the design environment.
@@ -762,7 +811,7 @@ export class ToolArcBetweenPointsWithHeight extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
         this.name = "Arc Between Points with Height";
-        this.description = "Creates an arc between two reference points with a specified height.";
+        this.description = "Creates an arc between two reference points; negative height puts it on the opposite side of the chord.";
         this.icon = "icon-arc-between-points-height";
         this.category = "Arc";
         this.initializeParameters();
@@ -777,7 +826,7 @@ export class ToolArcBetweenPointsWithHeight extends DrawingTool {
             inputType: ToolInputParameterType.NUMBER,
             required: true,
             defaultValue: 10,
-            description: "Distance the arc rises from the chord between the points"
+            description: "Signed distance from the chord; negative values put the arc on the opposite side"
         }));
     }
 
