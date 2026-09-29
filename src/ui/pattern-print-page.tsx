@@ -1,8 +1,20 @@
 import { Component, h } from 'preact';
 import { PatternEngine } from '../model/engine';
-import { PatternPieceElement, PrintedOutputOptions } from '../model/model';
-import { buildPatternPiecePrintLayout, PatternPrintLayout } from '../model/pattern-piece-layout';
+import { PatternPieceElement, PatternPrintLayoutAlgorithm, PrintedOutputOptions } from '../model/model';
+import {
+    buildPatternPiecePrintLayout,
+    PatternPrintLayout,
+    PRINT_LAYOUT_ALGORITHMS
+} from '../model/pattern-piece-layout';
 import { exportPatternPrintPageSvgs } from '../model/pattern-piece-tile-export';
+
+type AlgorithmLayoutResult = {
+    algorithm: PatternPrintLayoutAlgorithm;
+    label: string;
+    layout?: PatternPrintLayout;
+    pageSvgs: string[];
+    error?: string;
+};
 
 type PatternPrintPageState = {
     sheetIndex: number;
@@ -10,6 +22,7 @@ type PatternPrintPageState = {
     layout?: PatternPrintLayout;
     options?: PrintedOutputOptions;
     pageSvgs: string[];
+    algorithmResults: AlgorithmLayoutResult[];
     message?: string;
 };
 
@@ -19,7 +32,7 @@ export class PatternPrintPage extends Component<
 > {
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
-        this.state = { sheetIndex: 0, exporting: false, pageSvgs: [] };
+        this.state = { sheetIndex: 0, exporting: false, pageSvgs: [], algorithmResults: [] };
     }
 
     private getPieces(): PatternPieceElement[] {
@@ -27,39 +40,60 @@ export class PatternPrintPage extends Component<
             .filter((element): element is PatternPieceElement => element instanceof PatternPieceElement);
     }
 
-    private getLayout() {
-        const options = this.props.patternEngine.currentDesignFile?.printedOutputOptions;
-        if (!options) return { error: 'No design file is open.' as string };
-        try {
-            return { layout: buildPatternPiecePrintLayout(this.getPieces(), options), options };
-        } catch (error) {
-            return { error: error instanceof Error ? error.message : 'Could not calculate the print layout.' };
-        }
-    }
-
     private generateLayout = () => {
-        const result = this.getLayout();
-        if (!result.layout || !result.options) {
-            this.setState({ layout: undefined, options: undefined, pageSvgs: [], message: result.error });
-            return;
-        }
-        try {
-            const pageSvgs = exportPatternPrintPageSvgs(this.getPieces(), result.layout, result.options);
-            this.setState({
-                layout: result.layout,
-                options: result.options,
-                pageSvgs,
-                sheetIndex: 0,
-                message: undefined
-            });
-        } catch (error) {
+        const options = this.props.patternEngine.currentDesignFile?.printedOutputOptions;
+        if (!options) {
             this.setState({
                 layout: undefined,
                 options: undefined,
                 pageSvgs: [],
-                message: error instanceof Error ? error.message : 'Could not build tiled sheets.'
+                algorithmResults: [],
+                message: 'No design file is open.'
             });
+            return;
         }
+        const pieces = this.getPieces();
+        const algorithmResults = PRINT_LAYOUT_ALGORITHMS.map(({ id, label }) => {
+            try {
+                const algorithmOptions = new PrintedOutputOptions({ ...options, layoutAlgorithm: id });
+                const layout = buildPatternPiecePrintLayout(pieces, algorithmOptions);
+                const pageSvgs = layout.placements.length
+                    ? exportPatternPrintPageSvgs(pieces, layout, algorithmOptions)
+                    : [];
+                return { algorithm: id, label, layout, pageSvgs };
+            } catch (error) {
+                return {
+                    algorithm: id,
+                    label,
+                    pageSvgs: [],
+                    error: error instanceof Error ? error.message : 'Could not calculate the print layout.'
+                };
+            }
+        });
+        const selectedResult = algorithmResults.find(result => result.algorithm === options.layoutAlgorithm);
+        this.setState({
+            layout: selectedResult?.layout,
+            options: new PrintedOutputOptions(options),
+            pageSvgs: selectedResult?.pageSvgs ?? [],
+            algorithmResults,
+            sheetIndex: 0,
+            message: selectedResult?.error
+        });
+    };
+
+    private selectAlgorithm = (algorithm: PatternPrintLayoutAlgorithm) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        const result = this.state.algorithmResults.find(item => item.algorithm === algorithm);
+        if (!designFile || !result?.layout) return;
+        designFile.printedOutputOptions.layoutAlgorithm = algorithm;
+        const options = new PrintedOutputOptions(designFile.printedOutputOptions);
+        this.setState({
+            layout: result.layout,
+            options,
+            pageSvgs: result.pageSvgs,
+            sheetIndex: 0,
+            message: result.error
+        });
     };
 
     private downloadPdf = async () => {
@@ -93,7 +127,7 @@ export class PatternPrintPage extends Component<
 
     render() {
         const pieces = this.getPieces();
-        const { layout, options, pageSvgs } = this.state;
+        const { layout, options, pageSvgs, algorithmResults } = this.state;
         const sheetIndex = Math.min(this.state.sheetIndex, Math.max(0, pageSvgs.length - 1));
         const includedCount = pieces.filter(piece => piece.includeInPrint).length;
         const copyCount = layout?.placements.length ?? 0;
@@ -107,7 +141,7 @@ export class PatternPrintPage extends Component<
                         <h1>Print Layout</h1>
                     </div>
                     <button type="button" class="pattern-layout-button" onClick={this.generateLayout}>
-                        {layout ? 'Recalculate layout' : 'Generate layout'}
+                        {algorithmResults.length ? 'Recalculate layouts' : 'Generate layouts'}
                     </button>
                     <button
                         type="button"
@@ -122,9 +156,56 @@ export class PatternPrintPage extends Component<
                     <span>{includedCount} included {includedCount === 1 ? 'piece' : 'pieces'}</span>
                     <span>{copyCount} placed {copyCount === 1 ? 'copy' : 'copies'}</span>
                     <span>{sheetCount} {sheetCount === 1 ? 'sheet' : 'sheets'}</span>
-                    {options && <span>{options.pageSize} · {options.tilingOrder === 'width-first' ? 'width-first preference' : 'height-first preference'}</span>}
+                    {options && <span>{options.pageSize} · {PRINT_LAYOUT_ALGORITHMS.find(item => item.id === options.layoutAlgorithm)?.label ?? options.layoutAlgorithm}</span>}
                 </div>
                 {this.state.message && <p class="pattern-print-error" role="alert">{this.state.message}</p>}
+                {algorithmResults.length > 0 && (
+                    <section class="pattern-print-comparison" aria-labelledby="pattern-layout-comparison-title">
+                        <div class="pattern-print-comparison-heading">
+                            <h2 id="pattern-layout-comparison-title">Algorithm comparison</h2>
+                            <span>Choose a result to use for the full preview and PDF.</span>
+                        </div>
+                        <div class="pattern-print-comparison-grid">
+                            {algorithmResults.map(result => {
+                                const isSelected = options?.layoutAlgorithm === result.algorithm;
+                                const resultLayout = result.layout;
+                                const resultSheetCount = resultLayout
+                                    ? resultLayout.tileColumns * resultLayout.tileRows
+                                    : 0;
+                                return (
+                                    <article
+                                        class={`pattern-print-comparison-item${isSelected ? ' is-selected' : ''}`}
+                                        key={result.algorithm}
+                                    >
+                                        <div class="pattern-print-comparison-item-header">
+                                            <h3>{result.label}</h3>
+                                            {isSelected && <span>Selected</span>}
+                                        </div>
+                                        {result.error ? (
+                                            <p class="pattern-print-comparison-error">{result.error}</p>
+                                        ) : resultLayout ? (
+                                            <>
+                                                <dl class="pattern-print-comparison-metrics">
+                                                    <div><dt>Sheets</dt><dd>{resultSheetCount}</dd></div>
+                                                    <div><dt>Grid</dt><dd>{resultLayout.tileColumns} × {resultLayout.tileRows}</dd></div>
+                                                    <div><dt>Layout</dt><dd>{resultLayout.layoutWidthMm.toFixed(1)} × {resultLayout.layoutHeightMm.toFixed(1)} mm</dd></div>
+                                                </dl>
+                                                <button
+                                                    type="button"
+                                                    class="pattern-print-select-layout"
+                                                    disabled={isSelected || !resultLayout.placements.length}
+                                                    onClick={() => this.selectAlgorithm(result.algorithm)}
+                                                >
+                                                    {isSelected ? 'Using this layout' : 'Use this layout'}
+                                                </button>
+                                            </>
+                                        ) : null}
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
                 {layout?.invalidPieces.length ? (
                     <section class="pattern-print-validation" aria-label="Pieces excluded from print">
                         <h2>Pieces needing attention</h2>

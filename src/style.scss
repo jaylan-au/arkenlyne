@@ -241,6 +241,117 @@ body.pattern-print-page-active #app {
     font-variant-numeric: tabular-nums;
 }
 
+.pattern-print-comparison {
+    flex: 0 0 auto;
+    padding: 14px 20px;
+    border-bottom: 1px solid #343b39;
+}
+
+.pattern-print-comparison-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    margin-bottom: 10px;
+
+    h2 {
+        margin: 0;
+        color: #dce5e2;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    span {
+        color: #91aaa3;
+        font-size: 10px;
+    }
+}
+
+.pattern-print-comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.pattern-print-comparison-item {
+    display: grid;
+    min-width: 0;
+    grid-template-rows: auto auto auto;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #394440;
+    border-radius: 3px;
+    background: #202624;
+
+    &.is-selected {
+        border-color: #4b8b7b;
+        background: #222d29;
+    }
+}
+
+.pattern-print-comparison-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+
+    h3 {
+        margin: 0;
+        color: #dce5e2;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    span {
+        color: #8bd1bc;
+        font-size: 9px;
+        white-space: nowrap;
+    }
+}
+
+.pattern-print-comparison-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+    margin: 0;
+    color: #9eada8;
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+
+    div {
+        display: flex;
+        gap: 4px;
+    }
+
+    dt { color: #73817c; }
+    dd { margin: 0; color: #cbd6d2; }
+}
+
+.pattern-print-comparison-empty,
+.pattern-print-comparison-error {
+    align-self: center;
+    margin: 0;
+    color: #9aa6a2;
+    font-size: 10px;
+}
+
+.pattern-print-comparison-error { color: #ef9999; }
+
+.pattern-print-select-layout {
+    min-height: 28px;
+    padding: 5px 8px;
+    border: 1px solid #45514e;
+    border-radius: 3px;
+    background: #2a3330;
+    color: #dce5e2;
+    font: inherit;
+    font-size: 10px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: #37423e; }
+    &:disabled { opacity: 0.6; cursor: default; }
+}
+
 .pattern-print-error,
 .pattern-print-validation {
     margin: 12px 20px;
@@ -311,6 +422,15 @@ body.pattern-print-page-active #app {
     border: 1px solid #697670;
     background: white;
     box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+}
+
+@media (max-width: 900px) {
+    .pattern-print-comparison-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+    .pattern-print-comparison-grid { grid-template-columns: minmax(0, 1fr); }
+    .pattern-print-comparison { padding-right: 14px; padding-left: 14px; }
 }
 
 .pattern-print-empty {
@@ -655,7 +775,8 @@ body.pattern-print-page-active #app {
 .add-parameter-button,
 .parameter-save-button,
 .parameter-graph-button,
-.parameter-delete-button {
+.parameter-delete-button,
+.parameter-order-button {
     min-height: 30px;
     padding: 5px 10px;
     border: 1px solid #45514e;
@@ -994,6 +1115,20 @@ body.pattern-print-page-active #app {
     display: flex;
     align-items: center;
     gap: 5px;
+}
+
+.parameter-order-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.parameter-order-button {
+    width: 28px;
+    min-height: 24px;
+    padding: 2px;
+    font-size: 13px;
+    line-height: 1;
 }
 
 .parameter-list-empty {

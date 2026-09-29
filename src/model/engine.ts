@@ -619,6 +619,39 @@ export class PatternEngine {
         return savedParameter;
     }
 
+    public moveDesignParameterElement(id: string, direction: 'up' | 'down'): boolean {
+        if (!this.currentDesignFile) return false;
+        const parameters = this.currentDesignFile.getDesignParameters();
+        const currentIndex = parameters.findIndex(parameter => parameter.id === id);
+        const nextIndex = currentIndex + (direction === 'up' ? -1 : 1);
+        if (currentIndex < 0 || nextIndex < 0 || nextIndex >= parameters.length) return false;
+
+        const adjacentParameterId = parameters[nextIndex].id;
+        const reorderedParameters = [...parameters];
+        [reorderedParameters[currentIndex], reorderedParameters[nextIndex]] =
+            [reorderedParameters[nextIndex], reorderedParameters[currentIndex]];
+        const reorderedIndexes = new Map(reorderedParameters.map((parameter, index) => [parameter.id, index]));
+        for (const parameter of reorderedParameters) {
+            const parameterIndex = reorderedIndexes.get(parameter.id)!;
+            for (const dependency of this.designServices.designElementGraph.getDependencies(parameter.id)) {
+                const dependencyIndex = reorderedIndexes.get(dependency.id);
+                if (dependencyIndex !== undefined && dependencyIndex >= parameterIndex) return false;
+            }
+        }
+
+        const elements = this.currentDesignFile.designElements;
+        const currentElementIndex = elements.findIndex(element => element.id === id);
+        const nextElementIndex = elements.findIndex(element => element.id === adjacentParameterId);
+        [elements[currentElementIndex], elements[nextElementIndex]] =
+            [elements[nextElementIndex], elements[currentElementIndex]];
+
+        for (const element of elements) {
+            element.executeOrderedUpdate(false);
+            this.renderDesignElement(element);
+        }
+        return true;
+    }
+
     public deleteDesignParameterElement(parameter: DesignParameterElement): boolean {
         return this.deleteDesignElement(parameter);
     }
@@ -759,14 +792,16 @@ export class PatternEngine {
         if (activeSelection?.onSelectMultiple) {
             const target = event.target as Element | null;
             const elementGroup = target?.closest?.("[data-design-element-id]");
-            const elementId = elementGroup?.getAttribute("data-design-element-id");
+            const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
+            this.pendingClickElementId = undefined;
             const designElement = this.designServices.designElements.find(element => element.id === elementId);
             if (designElement && this.isDesignElementSelectable(designElement)) {
                 const selectedElements = activeSelection.selectedElements ?? [];
-                if (!selectedElements.some(element => element.id === designElement.id)) {
-                    activeSelection.selectedElements = [...selectedElements, designElement as DrawnDesignElement];
-                    this.setSelectedDesignElements(activeSelection.selectedElements);
-                }
+                const selectedIndex = selectedElements.findIndex(element => element.id === designElement.id);
+                activeSelection.selectedElements = selectedIndex < 0
+                    ? [...selectedElements, designElement as DrawnDesignElement]
+                    : selectedElements.filter(element => element.id !== designElement.id);
+                this.setSelectedDesignElements(activeSelection.selectedElements);
             }
             return true;
         }

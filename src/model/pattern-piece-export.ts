@@ -1,6 +1,7 @@
 import { Point2D } from './geometry';
 import { PatternPieceElement, PatternPiecePathItem } from './model';
 import {
+    distanceBetweenPoints,
     getPatternPieceBoundaryEndpoints,
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
@@ -59,15 +60,23 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
     const first = getPatternPieceBoundaryEndpoints(items[0]);
     if (!first) throw new Error(`Unsupported geometry element "${items[0].elementId}".`);
     let path = `M ${format(first.start.x)} ${format(first.start.y)}`;
+    let currentPoint = first.start;
     for (let index = 0; index < items.length; index++) {
         const item = items[index];
         const shape = item.element?.outputShape;
         if (shape instanceof Arc2D) {
+            const endpoints = getPatternPieceBoundaryEndpoints(item);
+            if (!endpoints) throw new Error(`Could not resolve arc "${item.elementId}".`);
+            if (distanceBetweenPoints(currentPoint, endpoints.start) > 1e-8) {
+                path += ` L ${format(endpoints.start.x)} ${format(endpoints.start.y)}`;
+            }
             path += ` ${appendArcPath(item, shape)}`;
+            currentPoint = endpoints.end;
         } else if (index > 0) {
             const endpoints = getPatternPieceBoundaryEndpoints(item);
             if (!endpoints) throw new Error(`Unsupported geometry element "${item.elementId}".`);
             path += ` L ${format(endpoints.end.x)} ${format(endpoints.end.y)}`;
+            currentPoint = endpoints.end;
         }
     }
     return closed ? `${path} Z` : path;
@@ -119,10 +128,12 @@ function collectPiecePoints(piece: PatternPieceElement): Point2D[] {
     return points;
 }
 
-export function exportPatternPieceSvg(piece: PatternPieceElement): string {
-    const validation = validatePatternPieceBoundary(piece.boundarySegments);
+export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps = false): string {
+    const validation = validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps);
     if (!validation.valid) throw new Error(validation.errors.join(' '));
-    const featureErrors = piece.features.flatMap(feature => validatePatternPieceFeaturePath(feature.pathItems).errors);
+    const featureErrors = piece.features.flatMap(feature =>
+        validatePatternPieceFeaturePath(feature.pathItems, 1, allowLargeGaps).errors
+    );
     if (featureErrors.length) throw new Error(featureErrors.join(' '));
     if (!Number.isInteger(piece.quantity) || piece.quantity < 1) {
         throw new Error('Piece quantity must be a positive whole number.');

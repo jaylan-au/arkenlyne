@@ -4,6 +4,7 @@ import {
     FontFaceProperties,
     FontFaceType,
     LineStyleDescriptor,
+    PatternPrintLayoutAlgorithm,
     PrintedOutputOptions,
     PrintedPageSize,
     TilingOrder
@@ -36,8 +37,10 @@ type PrintedOutputDraft = {
     margins: { top: string; bottom: string; left: string; right: string };
     tileOverlapMm: string;
     tilingOrder: TilingOrder;
+    layoutAlgorithm: PatternPrintLayoutAlgorithm;
     packingGapMm: string;
     printPieceCopies: boolean;
+    allowLargePatternPieceGaps: boolean;
 };
 
 export class DesignSetupPage extends Component<
@@ -79,8 +82,10 @@ export class DesignSetupPage extends Component<
             },
             tileOverlapMm: String(options.tileOverlapMm),
             tilingOrder: options.tilingOrder,
+            layoutAlgorithm: options.layoutAlgorithm,
             packingGapMm: String(options.packingGapMm),
-            printPieceCopies: options.printPieceCopies ?? true
+            printPieceCopies: options.printPieceCopies ?? true,
+            allowLargePatternPieceGaps: options.allowLargePatternPieceGaps ?? false
         };
     }
 
@@ -100,11 +105,27 @@ export class DesignSetupPage extends Component<
         }));
     };
 
+    private updateLayoutAlgorithm = (layoutAlgorithm: PatternPrintLayoutAlgorithm) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) designFile.printedOutputOptions.layoutAlgorithm = layoutAlgorithm;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, layoutAlgorithm }
+        }));
+    };
+
     private updatePrintPieceCopies = (printPieceCopies: boolean) => {
         const designFile = this.props.patternEngine.currentDesignFile;
         if (designFile) designFile.printedOutputOptions.printPieceCopies = printPieceCopies;
         this.setState(state => ({
             printedOutputOptions: { ...state.printedOutputOptions, printPieceCopies }
+        }));
+    };
+
+    private updateLargePatternPieceGaps = (allowLargePatternPieceGaps: boolean) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) designFile.printedOutputOptions.allowLargePatternPieceGaps = allowLargePatternPieceGaps;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, allowLargePatternPieceGaps }
         }));
     };
 
@@ -423,6 +444,18 @@ export class DesignSetupPage extends Component<
                         <fieldset class="printed-output-group">
                             <legend>Packing</legend>
                             <label class="printed-output-field">
+                                <span>Layout algorithm</span>
+                                <select
+                                    value={printedOutputOptions.layoutAlgorithm}
+                                    aria-label="Pattern piece layout algorithm"
+                                    onChange={event => this.updateLayoutAlgorithm((event.currentTarget as HTMLSelectElement).value as PatternPrintLayoutAlgorithm)}
+                                >
+                                    <option value="maxrects">MaxRects</option>
+                                    <option value="multi-start-maxrects">Multi-start MaxRects</option>
+                                    <option value="skyline">Skyline</option>
+                                </select>
+                            </label>
+                            <label class="printed-output-field">
                                 <span>Space between shapes (mm)</span>
                                 <input
                                     type="number"
@@ -444,6 +477,16 @@ export class DesignSetupPage extends Component<
                                 <span>Print requested piece copies</span>
                             </label>
                             <p class="printed-output-note">When off, each piece prints once regardless of its quantity.</p>
+                            <label class="printed-output-toggle">
+                                <input
+                                    type="checkbox"
+                                    checked={printedOutputOptions.allowLargePatternPieceGaps}
+                                    aria-label="Allow large gaps between pattern piece elements"
+                                    onChange={event => this.updateLargePatternPieceGaps((event.currentTarget as HTMLInputElement).checked)}
+                                />
+                                <span>Allow large gaps between piece elements</span>
+                            </label>
+                            <p class="printed-output-note">Gaps at arc junctions are joined with straight cut lines.</p>
                         </fieldset>
                     </div>
                 </section>

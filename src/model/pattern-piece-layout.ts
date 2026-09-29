@@ -1,8 +1,19 @@
-import { PrintedOutputOptions, PRINTED_PAGE_SIZES, PatternPieceElement } from './model';
+import {
+    PatternPrintLayoutAlgorithm,
+    PrintedOutputOptions,
+    PRINTED_PAGE_SIZES,
+    PatternPieceElement
+} from './model';
 import { validatePatternPieceBoundary, validatePatternPieceFeaturePath } from './pattern-piece-geometry';
 
 export const PRINT_PAGE_FOOTER_BAND_MM = 14;
 export const PRINT_PAGE_CALIBRATION_GUTTER_MM = 8;
+
+export const PRINT_LAYOUT_ALGORITHMS: { id: PatternPrintLayoutAlgorithm; label: string; description: string }[] = [
+    { id: 'maxrects', label: 'MaxRects', description: 'Fast, deterministic rectangle packing.' },
+    { id: 'multi-start-maxrects', label: 'Multi-start MaxRects', description: 'Compares several deterministic item orders and fit rules.' },
+    { id: 'skyline', label: 'Skyline', description: 'Packs upward from a shared piecewise-linear skyline.' }
+];
 
 export type InvalidPrintPiece = {
     pieceId: string;
@@ -24,6 +35,7 @@ export type PrintPiecePlacement = {
 };
 
 export type PatternPrintLayout = {
+    algorithm: PatternPrintLayoutAlgorithm;
     pageWidthMm: number;
     pageHeightMm: number;
     printableWidthMm: number;
@@ -59,6 +71,19 @@ type PackedCandidate = {
     aspectPenalty: number;
     orderPenalty: number;
 };
+
+type MaxRectsVariant = {
+    sort: 'area' | 'max-side' | 'perimeter';
+    fit: 'short-side' | 'long-side' | 'area';
+};
+
+const MAX_RECTS_STARTS: MaxRectsVariant[] = [
+    { sort: 'area', fit: 'short-side' },
+    { sort: 'max-side', fit: 'short-side' },
+    { sort: 'area', fit: 'long-side' },
+    { sort: 'perimeter', fit: 'short-side' },
+    { sort: 'area', fit: 'area' }
+];
 
 function intersects(first: Rect, second: Rect): boolean {
     return second.x < first.x + first.width &&
@@ -123,14 +148,22 @@ function packMaxRects(
     canvasWidth: number,
     canvasHeight: number,
     gap: number,
-    order: PrintedOutputOptions['tilingOrder']
+    order: PrintedOutputOptions['tilingOrder'],
+    variant: MaxRectsVariant = MAX_RECTS_STARTS[0]
 ): InternalPlacement[] | undefined {
     let freeRects: Rect[] = [{ x: 0, y: 0, width: canvasWidth, height: canvasHeight }];
-    const sortedItems = [...items].sort((left, right) =>
-        right.width * right.height - left.width * left.height ||
-        Math.max(right.width, right.height) - Math.max(left.width, left.height) ||
-        left.piece.id.localeCompare(right.piece.id) || left.copyIndex - right.copyIndex
-    );
+    const sortedItems = [...items].sort((left, right) => {
+        const areaDifference = right.width * right.height - left.width * left.height;
+        const maxSideDifference = Math.max(right.width, right.height) - Math.max(left.width, left.height);
+        const perimeterDifference = right.width + right.height - left.width - left.height;
+        const primaryDifference = variant.sort === 'max-side'
+            ? maxSideDifference
+            : variant.sort === 'perimeter'
+                ? perimeterDifference
+                : areaDifference;
+        return primaryDifference || (variant.sort === 'area' ? maxSideDifference : areaDifference) ||
+            left.piece.id.localeCompare(right.piece.id) || left.copyIndex - right.copyIndex;
+    });
     const placements: InternalPlacement[] = [];
 
     for (const item of sortedItems) {
@@ -142,6 +175,7 @@ function packMaxRects(
             rotation: 0 | 90;
             shortSide: number;
             longSide: number;
+            areaFit: number;
             preference: number;
         } | undefined;
         for (const free of freeRects) {
@@ -157,11 +191,22 @@ function packMaxRects(
                 const leftoverHeight = free.height - packedHeight;
                 const shortSide = Math.min(leftoverWidth, leftoverHeight);
                 const longSide = Math.max(leftoverWidth, leftoverHeight);
+                const areaFit = free.width * free.height - packedWidth * packedHeight;
                 const preference = order === 'width-first' ? free.y : free.x;
-                if (!best || shortSide < best.shortSide - 1e-8 ||
-                    (Math.abs(shortSide - best.shortSide) <= 1e-8 && longSide < best.longSide - 1e-8) ||
-                    (Math.abs(shortSide - best.shortSide) <= 1e-8 &&
-                        Math.abs(longSide - best.longSide) <= 1e-8 && preference < best.preference)) {
+                const primaryFit = variant.fit === 'long-side' ? longSide :
+                    variant.fit === 'area' ? areaFit : shortSide;
+                const secondaryFit = variant.fit === 'long-side' ? shortSide : longSide;
+                const bestPrimaryFit = best
+                    ? variant.fit === 'long-side' ? best.longSide :
+                        variant.fit === 'area' ? best.areaFit : best.shortSide
+                    : Infinity;
+                const bestSecondaryFit = best
+                    ? variant.fit === 'long-side' ? best.shortSide : best.longSide
+                    : Infinity;
+                if (!best || primaryFit < bestPrimaryFit - 1e-8 ||
+                    (Math.abs(primaryFit - bestPrimaryFit) <= 1e-8 && secondaryFit < bestSecondaryFit - 1e-8) ||
+                    (Math.abs(primaryFit - bestPrimaryFit) <= 1e-8 &&
+                        Math.abs(secondaryFit - bestSecondaryFit) <= 1e-8 && preference < best.preference)) {
                     best = {
                         x: free.x,
                         y: free.y,
@@ -170,6 +215,7 @@ function packMaxRects(
                         rotation: orientation.rotation,
                         shortSide,
                         longSide,
+                        areaFit,
                         preference
                     };
                 }
@@ -197,6 +243,104 @@ function packMaxRects(
             packedHeight: best.packedHeight
         });
         freeRects = splitFreeRectangles(freeRects, used);
+    }
+    return placements;
+}
+
+type SkylineNode = { x: number; y: number; width: number };
+
+function packSkyline(
+    items: PrintItem[],
+    canvasWidth: number,
+    canvasHeight: number,
+    gap: number,
+    order: PrintedOutputOptions['tilingOrder']
+): InternalPlacement[] | undefined {
+    const skyline: SkylineNode[] = [{ x: 0, y: 0, width: canvasWidth }];
+    const sortedItems = [...items].sort((left, right) =>
+        right.width * right.height - left.width * left.height ||
+        Math.max(right.width, right.height) - Math.max(left.width, left.height) ||
+        left.piece.id.localeCompare(right.piece.id) || left.copyIndex - right.copyIndex
+    );
+    const placements: InternalPlacement[] = [];
+
+    for (const item of sortedItems) {
+        let best: { x: number; y: number; width: number; height: number; rotation: 0 | 90 } | undefined;
+        for (let nodeIndex = 0; nodeIndex < skyline.length; nodeIndex++) {
+            for (const orientation of [
+                { width: item.width, height: item.height, rotation: 0 as const },
+                { width: item.height, height: item.width, rotation: 90 as const }
+            ]) {
+                const width = orientation.width + gap;
+                const height = orientation.height + gap;
+                const x = skyline[nodeIndex].x;
+                if (x + width > canvasWidth + 1e-8) continue;
+
+                let remainingWidth = width;
+                let y = skyline[nodeIndex].y;
+                let spanIndex = nodeIndex;
+                while (remainingWidth > 1e-8 && spanIndex < skyline.length) {
+                    y = Math.max(y, skyline[spanIndex].y);
+                    if (y + height > canvasHeight + 1e-8) break;
+                    remainingWidth -= skyline[spanIndex].width;
+                    spanIndex++;
+                }
+                if (remainingWidth > 1e-8 || y + height > canvasHeight + 1e-8) continue;
+
+                const coordinatePreference = order === 'width-first' ? y : x;
+                const bestPreference = best
+                    ? order === 'width-first' ? best.y : best.x
+                    : Infinity;
+                const otherCoordinate = order === 'width-first' ? x : y;
+                const bestOtherCoordinate = best
+                    ? order === 'width-first' ? best.x : best.y
+                    : Infinity;
+                if (!best || coordinatePreference < bestPreference - 1e-8 ||
+                    (Math.abs(coordinatePreference - bestPreference) <= 1e-8 && otherCoordinate < bestOtherCoordinate - 1e-8)) {
+                    best = { x, y, width, height, rotation: orientation.rotation };
+                }
+            }
+        }
+        if (!best) return undefined;
+
+        const insertIndex = skyline.findIndex(node => node.x >= best!.x);
+        const newNodeIndex = insertIndex < 0 ? skyline.length : insertIndex;
+        skyline.splice(newNodeIndex, 0, { x: best.x, y: best.y + best.height, width: best.width });
+        for (let index = newNodeIndex + 1; index < skyline.length; index++) {
+            const previous = skyline[index - 1];
+            const current = skyline[index];
+            const overlap = previous.x + previous.width - current.x;
+            if (overlap <= 1e-8) break;
+            if (overlap >= current.width - 1e-8) {
+                skyline.splice(index, 1);
+                index--;
+            } else {
+                current.x += overlap;
+                current.width -= overlap;
+                break;
+            }
+        }
+        for (let index = 0; index < skyline.length - 1; index++) {
+            if (Math.abs(skyline[index].y - skyline[index + 1].y) <= 1e-8) {
+                skyline[index].width += skyline[index + 1].width;
+                skyline.splice(index + 1, 1);
+                index--;
+            }
+        }
+        placements.push({
+            pieceId: item.piece.id,
+            pieceName: item.piece.name,
+            copyIndex: item.copyIndex,
+            x: best.x,
+            y: best.y,
+            width: best.rotation === 0 ? item.width : item.height,
+            height: best.rotation === 0 ? item.height : item.width,
+            rotation: best.rotation,
+            boundsMinX: item.minX,
+            boundsMinY: item.minY,
+            packedWidth: best.width,
+            packedHeight: best.height
+        });
     }
     return placements;
 }
@@ -273,8 +417,10 @@ export function buildPatternPiecePrintLayout(
     for (const piece of pieces) {
         if (!piece.includeInPrint) continue;
         const errors = [
-            ...validatePatternPieceBoundary(piece.boundarySegments).errors,
-            ...piece.features.flatMap(feature => validatePatternPieceFeaturePath(feature.pathItems).errors)
+            ...validatePatternPieceBoundary(piece.boundarySegments, 1, options.allowLargePatternPieceGaps).errors,
+            ...piece.features.flatMap(feature =>
+                validatePatternPieceFeaturePath(feature.pathItems, 1, options.allowLargePatternPieceGaps).errors
+            )
         ];
         const bounds = piece.getBoundingBox();
         if (!bounds) errors.push('Piece has no usable geometry bounds.');
@@ -300,6 +446,7 @@ export function buildPatternPiecePrintLayout(
 
     if (!items.length) {
         return {
+            algorithm: options.layoutAlgorithm,
             pageWidthMm: page.widthMm,
             pageHeightMm: page.heightMm,
             printableWidthMm,
@@ -322,29 +469,44 @@ export function buildPatternPiecePrintLayout(
     const maxColumns = Math.min(48, Math.max(1, Math.ceil(maxItemWidth / tileStepXmm) + itemCountBias));
     const maxRows = Math.min(48, Math.max(1, Math.ceil(maxItemHeight / tileStepYmm) + itemCountBias));
     let best: PackedCandidate | undefined;
+    const variants = options.layoutAlgorithm === 'multi-start-maxrects'
+        ? MAX_RECTS_STARTS
+        : [MAX_RECTS_STARTS[0]];
 
     for (let columns = 1; columns <= maxColumns; columns++) {
         for (let rows = 1; rows <= maxRows; rows++) {
             const canvasWidth = printableWidthMm + (columns - 1) * tileStepXmm + options.packingGapMm;
             const canvasHeight = printableHeightMm + (rows - 1) * tileStepYmm + options.packingGapMm;
-            const placements = packMaxRects(items, canvasWidth, canvasHeight, options.packingGapMm, options.tilingOrder);
-            if (!placements) continue;
-            const candidate = scoreCandidate(
-                placements,
-                printableWidthMm,
-                printableHeightMm,
-                tileStepXmm,
-                tileStepYmm,
-                options.tilingOrder,
-                totalPieceArea
-            );
-            if (candidate.tileColumns > columns || candidate.tileRows > rows) continue;
-            if (isBetterCandidate(candidate, best)) best = candidate;
+            const attempts = options.layoutAlgorithm === 'skyline'
+                ? [packSkyline(items, canvasWidth, canvasHeight, options.packingGapMm, options.tilingOrder)]
+                : variants.map(variant => packMaxRects(
+                    items,
+                    canvasWidth,
+                    canvasHeight,
+                    options.packingGapMm,
+                    options.tilingOrder,
+                    variant
+                ));
+            for (const placements of attempts) {
+                if (!placements) continue;
+                const candidate = scoreCandidate(
+                    placements,
+                    printableWidthMm,
+                    printableHeightMm,
+                    tileStepXmm,
+                    tileStepYmm,
+                    options.tilingOrder,
+                    totalPieceArea
+                );
+                if (candidate.tileColumns > columns || candidate.tileRows > rows) continue;
+                if (isBetterCandidate(candidate, best)) best = candidate;
+            }
         }
     }
 
     if (!best) throw new Error('Could not pack the selected pieces within 48 tiles per direction.');
     return {
+        algorithm: options.layoutAlgorithm,
         pageWidthMm: page.widthMm,
         pageHeightMm: page.heightMm,
         printableWidthMm,

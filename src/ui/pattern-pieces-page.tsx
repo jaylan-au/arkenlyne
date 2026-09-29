@@ -350,7 +350,8 @@ export class PatternPiecesPage extends Component<
         const piece = this.getSelectedPiece();
         if (!piece) return;
         try {
-            const svg = exportPatternPieceSvg(piece);
+            const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+            const svg = exportPatternPieceSvg(piece, allowLargeGaps);
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
             const anchor = document.createElement('a');
             anchor.href = url;
@@ -366,7 +367,10 @@ export class PatternPiecesPage extends Component<
     render() {
         const pieces = this.getPieces();
         const piece = this.getSelectedPiece();
-        const validation = piece ? validatePatternPieceBoundary(piece.boundarySegments) : undefined;
+        const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+        const validation = piece
+            ? validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps)
+            : undefined;
         const selectedItems = new Set(this.state.selectedItemIds);
         const pending = this.state.featurePicking;
         return (

@@ -36,6 +36,7 @@ export class FontFaceProperties {
 
 export type PrintedPageSize = 'A4' | 'A3';
 export type TilingOrder = 'width-first' | 'height-first';
+export type PatternPrintLayoutAlgorithm = 'maxrects' | 'multi-start-maxrects' | 'skyline';
 
 export type PrintMargins = {
     top: number;
@@ -49,8 +50,10 @@ export class PrintedOutputOptions {
     margins: PrintMargins = { top: 10, bottom: 10, left: 10, right: 10 };
     tileOverlapMm = 10;
     tilingOrder: TilingOrder = 'width-first';
+    layoutAlgorithm: PatternPrintLayoutAlgorithm = 'maxrects';
     packingGapMm = 5;
     printPieceCopies = true;
+    allowLargePatternPieceGaps = false;
 
     constructor(init?: Partial<PrintedOutputOptions>) {
         Object.assign(this, init);
@@ -1224,6 +1227,9 @@ export class DesignFile {
         this.styles = this.styles ?? new Array<DesignStyle>();
         this.designBoards = this.designBoards ?? new Array<DesignBoard>();
         this.designElements = this.designElements ?? new Array<DesignElement>();
+        const parameters = this.designElements.filter(element => element instanceof DesignParameterElement);
+        const otherElements = this.designElements.filter(element => !(element instanceof DesignParameterElement));
+        this.designElements.splice(0, this.designElements.length, ...parameters, ...otherElements);
         this.elementLabelFontFormat = new FontFaceProperties({
             type: this.elementLabelFontFormat?.type ?? 'sans-serif',
             sizeMm: this.elementLabelFontFormat?.sizeMm ?? 3,
@@ -1612,7 +1618,17 @@ export class DesignFile {
         // TODO if we assign an ID update the board's next element ID accordingly
         if (designElement) {
             if (!this.designElements.includes(designElement)) {
-                this.designElements.push(designElement);
+                if (designElement instanceof DesignParameterElement) {
+                    const firstNonParameterIndex = this.designElements.findIndex(
+                        element => !(element instanceof DesignParameterElement)
+                    );
+                    const insertIndex = firstNonParameterIndex < 0
+                        ? this.designElements.length
+                        : firstNonParameterIndex;
+                    this.designElements.splice(insertIndex, 0, designElement);
+                } else {
+                    this.designElements.push(designElement);
+                }
             }
         }
         

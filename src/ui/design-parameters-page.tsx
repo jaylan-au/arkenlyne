@@ -123,6 +123,19 @@ export class DesignParametersPage extends Component<
         }
     };
 
+    private moveRow = (row: ParameterDraft, direction: 'up' | 'down') => {
+        if (this.props.patternEngine.moveDesignParameterElement(row.id, direction)) {
+            this.syncRows();
+            return;
+        }
+
+        this.setState(state => ({
+            rows: state.rows.map(item => item.id === row.id
+                ? { ...item, error: 'This move would break a parameter dependency.' }
+                : item)
+        }));
+    };
+
     private hasDependants(id: string): boolean {
         return this.props.patternEngine.designServices.designElementGraph.getDependants(id).length > 0;
     }
@@ -166,6 +179,7 @@ export class DesignParametersPage extends Component<
                                     <th scope="col">Description</th>
                                     <th scope="col">Value expression</th>
                                     <th scope="col">Current value</th>
+                                    <th scope="col">Order</th>
                                     <th scope="col">Actions</th>
                                 </tr>
                             </thead>
@@ -210,6 +224,30 @@ export class DesignParametersPage extends Component<
                                                 {row.error && <div class="parameter-row-error">{row.error}</div>}
                                             </td>
                                             <td><output class="parameter-current-value">{row.currentValue ?? '—'}</output></td>
+                                            <td>
+                                                <div class="parameter-order-actions">
+                                                    <button
+                                                        type="button"
+                                                        class="parameter-order-button"
+                                                        aria-label={`Move ${row.name || row.id} up`}
+                                                        title="Move up"
+                                                        disabled={row.isNew || rows.indexOf(row) === 0}
+                                                        onClick={() => this.moveRow(row, 'up')}
+                                                    >
+                                                        ↑
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        class="parameter-order-button"
+                                                        aria-label={`Move ${row.name || row.id} down`}
+                                                        title="Move down"
+                                                        disabled={row.isNew || rows.indexOf(row) === rows.length - 1}
+                                                        onClick={() => this.moveRow(row, 'down')}
+                                                    >
+                                                        ↓
+                                                    </button>
+                                                </div>
+                                            </td>
                                             <td>
                                                 <div class="parameter-row-actions">
                                                     {isDirty && (

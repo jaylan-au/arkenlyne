@@ -277,7 +277,7 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 10, maxY: 10 })).toEqual([inScope]);
     });
 
-    it('accumulates points and arcs until multi-selection is completed', () => {
+    it('toggles points and arcs with individual clicks during multi-selection', () => {
         const point = new DrawnDesignElement({ id: 'point' });
         const arc = new DrawnDesignElement({ id: 'arc' });
         const outOfScope = new DrawnDesignElement({ id: 'out-of-scope' });
@@ -303,11 +303,29 @@ describe('PatternEngine design element clicks', () => {
         engine.designElementClick({
             target: { closest: () => ({ getAttribute: () => arc.id }) }
         } as unknown as MouseEvent);
+        engine.designElementClick({
+            target: { closest: () => ({ getAttribute: () => point.id }) }
+        } as unknown as MouseEvent);
         engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 5, maxY: 5 });
+        engine.designElementClick({
+            target: { closest: () => ({ getAttribute: () => arc.id }) }
+        } as unknown as MouseEvent);
 
         expect(completedSelection).toBeUndefined();
         expect(engine.completeDesignElementsSelection()).toBe(true);
-        expect(completedSelection).toEqual([arc, point]);
+        expect(completedSelection).toEqual([point]);
+
+        engine.beginDesignElementsSelection(() => {}, [arc], [point, arc]);
+        (engine as any).pendingClickElementId = arc.id;
+        engine.designElementClick({
+            target: { closest: () => null }
+        } as unknown as MouseEvent);
+        expect((engine as any).activeDesignAreaSelection.selectedElements).toEqual([]);
+        (engine as any).pendingClickElementId = point.id;
+        engine.designElementClick({
+            target: { closest: () => null }
+        } as unknown as MouseEvent);
+        expect((engine as any).activeDesignAreaSelection.selectedElements).toEqual([point]);
     });
 
     it('returns a design-space point when a location is selected', () => {
@@ -792,6 +810,38 @@ describe('PatternEngine design parameter operations', () => {
 
         expect(() => engine.saveDesignParameterElement('1', 'badName', '', '$missingValue + 1')).toThrow();
         expect(designFile.getDesignParameters()).toEqual([]);
+    });
+
+    it('keeps parameters before drawn elements and blocks moves that break dependencies', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        (engine as any).renderDesignElement = () => {};
+
+        const drawnElement = new DrawnDesignElement({ id: 'drawn', designServices });
+        designFile.addDesignElement(drawnElement);
+        const base = engine.saveDesignParameterElement(engine.getNextDesignParameterId(), 'base', '', '20');
+        const dependent = engine.saveDesignParameterElement(
+            engine.getNextDesignParameterId(),
+            'dependent',
+            '',
+            '$base * 2'
+        );
+        const independent = engine.saveDesignParameterElement(engine.getNextDesignParameterId(), 'independent', '', '7');
+
+        expect(designFile.designElements.slice(0, 3)).toEqual([base, dependent, independent]);
+        expect(designFile.designElements[3]).toBe(drawnElement);
+        expect(engine.moveDesignParameterElement(base.id, 'down')).toBe(false);
+        expect(designFile.getDesignParameters()).toEqual([base, dependent, independent]);
+
+        expect(engine.moveDesignParameterElement(independent.id, 'up')).toBe(true);
+        expect(designFile.getDesignParameters()).toEqual([base, independent, dependent]);
+        expect(dependent.getValue()).toBe(40);
     });
 });
 

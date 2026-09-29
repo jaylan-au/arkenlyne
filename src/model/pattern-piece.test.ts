@@ -103,6 +103,11 @@ describe('Pattern piece boundary geometry', () => {
             rectangle[2]
         ]);
         expect(arcGap.errors.some(message => message.includes('does not meet'))).toBe(true);
+        expect(validatePatternPieceBoundary([
+            rectangle[0],
+            arcItem('bad-arc-allowed', new Arc2D(new Point2D(0, 0), 10, 0, 90)),
+            rectangle[2]
+        ], 1, true).valid).toBe(true);
     });
 
     it('auto-orients an arc only when one endpoint matches the preceding point', () => {
@@ -305,6 +310,24 @@ describe('Pattern piece SVG export', () => {
 
         piece.quantity = 1;
         expect(exportPatternPieceSvg(piece)).toContain('width="60mm"');
+    });
+
+    it('joins allowed arc gaps with straight boundary segments in SVG output', () => {
+        const piece = new PatternPieceElement({
+            id: 'gapped-arc-piece',
+            name: 'Gapped arc piece',
+            boundarySegments: [
+                pointItem('gap-start', new Point2D(0, 0)),
+                arcItem('gap-arc', new Arc2D(new Point2D(10, 0), 5, 0, 90)),
+                pointItem('gap-top', new Point2D(10, 15)),
+                pointItem('gap-close', new Point2D(0, 15))
+            ]
+        });
+
+        expect(validatePatternPieceBoundary(piece.boundarySegments).valid).toBe(false);
+        expect(() => exportPatternPieceSvg(piece)).toThrow(/does not meet/);
+        const svg = exportPatternPieceSvg(piece, true);
+        expect(svg).toContain('M 0 0 L 15 0 A 5 5 0 0 1 10 5 L 10 15 L 0 15 Z');
     });
 
     it('emits reversed arc sweep and rejects an open boundary', () => {

@@ -80,7 +80,8 @@ export function inferPatternPieceBoundaryDirection(
 
 export function validatePatternPieceBoundary(
     items: PatternPiecePathItem[],
-    tolerance = 1
+    tolerance = 1,
+    allowGaps = false
 ): PatternPieceBoundaryValidation {
     const errors: string[] = [];
     if (!items.length) return { valid: false, errors: ['Add at least two reference points to the cut boundary.'] };
@@ -110,14 +111,14 @@ export function validatePatternPieceBoundary(
         const endpoints = getPatternPieceBoundaryEndpoints(item)!;
         if (item.kind === 'arc') {
             const gap = distanceBetweenPoints(current, endpoints.start);
-            if (gap > tolerance) {
+            if (gap > tolerance && !allowGaps) {
                 errors.push(`Arc ${item.element?.name ?? item.elementId} does not meet the previous point or arc (${gap.toFixed(2)} mm gap).`);
             }
             current = endpoints.end;
         } else {
             if (items[index - 1].kind === 'arc') {
                 const gap = distanceBetweenPoints(current, endpoints.start);
-                if (gap > tolerance) {
+                if (gap > tolerance && !allowGaps) {
                     errors.push(`Arc ${items[index - 1].element?.name ?? items[index - 1].elementId} does not meet point ${item.element?.name ?? item.elementId} (${gap.toFixed(2)} mm gap).`);
                 }
             }
@@ -127,7 +128,7 @@ export function validatePatternPieceBoundary(
 
     if (items[items.length - 1].kind === 'arc') {
         const closingGap = distanceBetweenPoints(current, getPatternPieceBoundaryEndpoints(items[0])!.start);
-        if (closingGap > tolerance) {
+        if (closingGap > tolerance && !allowGaps) {
             errors.push(`The closing arc does not meet the first point (${closingGap.toFixed(2)} mm gap).`);
         }
     }
@@ -137,7 +138,8 @@ export function validatePatternPieceBoundary(
 
 export function validatePatternPieceFeaturePath(
     items: PatternPiecePathItem[],
-    tolerance = 1
+    tolerance = 1,
+    allowGaps = false
 ): PatternPieceBoundaryValidation {
     if (!items.length) return { valid: false, errors: ['Select an arc or at least two reference points for this feature.'] };
     const errors: string[] = [];
@@ -167,7 +169,7 @@ export function validatePatternPieceFeaturePath(
         const previousEnd = getPatternPieceBoundaryEndpoints(previous)!.end;
         const currentStart = getPatternPieceBoundaryEndpoints(current)!.start;
         const gap = distanceBetweenPoints(previousEnd, currentStart);
-        if (gap > tolerance) {
+        if (gap > tolerance && !allowGaps) {
             errors.push(`Feature arc ${previous.kind === 'arc' ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
         }
     }

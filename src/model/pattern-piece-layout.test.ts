@@ -110,6 +110,62 @@ describe('Pattern piece print layout', () => {
         }
     });
 
+    it('supports MaxRects, multi-start MaxRects, and Skyline with non-overlapping placements', () => {
+        const pieces = [
+            rectanglePiece('wide', 110, 45),
+            rectanglePiece('tall', 42, 100),
+            rectanglePiece('square', 65, 65),
+            rectanglePiece('small', 35, 30)
+        ];
+        for (const algorithm of ['maxrects', 'multi-start-maxrects', 'skyline'] as const) {
+            const layout = buildPatternPiecePrintLayout(pieces, new PrintedOutputOptions({ layoutAlgorithm: algorithm }));
+            expect(layout.algorithm).toBe(algorithm);
+            expect(layout.invalidPieces).toEqual([]);
+            expect(layout.placements).toHaveLength(pieces.length);
+            for (let first = 0; first < layout.placements.length; first++) {
+                for (let second = first + 1; second < layout.placements.length; second++) {
+                    const left = layout.placements[first];
+                    const right = layout.placements[second];
+                    const overlaps = left.x < right.x + right.width - 1e-8 &&
+                        left.x + left.width - 1e-8 > right.x &&
+                        left.y < right.y + right.height - 1e-8 &&
+                        left.y + left.height - 1e-8 > right.y;
+                    expect(overlaps, `${algorithm}: ${JSON.stringify({ left, right })}`).toBe(false);
+                    const separatedByGap = left.x + left.width + 5 <= right.x + 1e-8 ||
+                        right.x + right.width + 5 <= left.x + 1e-8 ||
+                        left.y + left.height + 5 <= right.y + 1e-8 ||
+                        right.y + right.height + 5 <= left.y + 1e-8;
+                    expect(separatedByGap, `${algorithm}: packing gap`).toBe(true);
+                }
+            }
+            const pages = exportPatternPrintPageSvgs(pieces, layout, new PrintedOutputOptions({ layoutAlgorithm: algorithm }));
+            expect(pages).toHaveLength(layout.tileColumns * layout.tileRows);
+        }
+    });
+
+    it('allows gapped arc boundaries when enabled and joins them in tiled output', () => {
+        const arc = { id: 'gap-arc', outputShape: new Arc2D(new Point2D(10, 0), 5, 0, 90) } as any;
+        const piece = new PatternPieceElement({
+            id: 'gapped-piece',
+            name: 'Gapped piece',
+            boundarySegments: [
+                pointItem('gap-start', 0, 0),
+                { elementId: arc.id, kind: 'arc', direction: 'forward', element: arc },
+                pointItem('gap-top', 10, 15),
+                pointItem('gap-close', 0, 15)
+            ]
+        });
+        const strictLayout = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions());
+        expect(strictLayout.invalidPieces).toHaveLength(1);
+
+        const options = new PrintedOutputOptions({ allowLargePatternPieceGaps: true });
+        const layout = buildPatternPiecePrintLayout([piece], options);
+        expect(layout.invalidPieces).toEqual([]);
+        expect(layout.placements).toHaveLength(1);
+        const pages = exportPatternPrintPageSvgs([piece], layout, options);
+        expect(pages[0]).toContain('M 0 0 L 15 0 A 5 5 0 0 1 10 5 L 10 15 L 0 15 Z');
+    });
+
     it('uses A3 dimensions and honors margins and the tiling overlap step', () => {
         const options = new PrintedOutputOptions({
             pageSize: 'A3',
