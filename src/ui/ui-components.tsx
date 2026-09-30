@@ -447,7 +447,6 @@ export class PropertyInspector extends Component<{
     onDesignElementsSelect?: (paramId: string, value: any) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
-    onZoomToFit?: () => void;
     getExpressionBuilderContext?: (elementId: string) => ExpressionBuilderContext | undefined;
 }, {
     isDependencyDialogOpen: boolean;
@@ -486,12 +485,6 @@ export class PropertyInspector extends Component<{
         this.props.onParameterCommit?.();
         this.setState({ expressionBuilder: undefined });
     };
-
-    private renderZoomToFitButton = () => (
-        <div class="inspector-footer">
-            <ZoomToFitButton onZoomToFit={this.props.onZoomToFit} />
-        </div>
-    );
 
     private getParameterError(param: DrawingToolParameter, currentValue?: any): string | undefined {
         const value = currentValue ?? param.defaultValue;
@@ -756,7 +749,6 @@ export class PropertyInspector extends Component<{
                         <p>No element selected</p>
                         <p class="inspector-hint">Click a design element to view its properties</p>
                     </div>
-                    {this.renderZoomToFitButton()}
                 </div>
             );
         }
@@ -997,7 +989,6 @@ export class PropertyInspector extends Component<{
                         onClose={() => this.setState({ expressionBuilder: undefined })}
                     />
                 )}
-                {this.renderZoomToFitButton()}
             </div>
         );
     }

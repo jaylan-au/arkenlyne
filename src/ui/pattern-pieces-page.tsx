@@ -401,17 +401,17 @@ export class PatternPiecesPage extends Component<
                     <button type="button" class="pattern-primary-button" onClick={this.createPiece}>New piece</button>
                 </header>
                 <div class="pattern-piece-navigation-sections">
-                    <SidebarSection title="View" initiallyOpen={false}>
-                        <ZoomToFitButton onZoomToFit={() => this.props.patternEngine.zoomToFitAll()} />
-                    </SidebarSection>
                     <SidebarSection title="Find Element" initiallyOpen={false}>
-                        <ElementSearch
-                            elements={(this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
-                                (element): element is DrawnDesignElement =>
-                                    element instanceof DrawnDesignElement && !!element.outputShape
-                            )}
-                            onZoomToElement={elementId => this.props.patternEngine.zoomToDesignElements([elementId])}
-                        />
+                        <div class="element-search-controls">
+                            <ElementSearch
+                                elements={(this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
+                                    (element): element is DrawnDesignElement =>
+                                        element instanceof DrawnDesignElement && !!element.outputShape
+                                )}
+                                onZoomToElement={elementId => this.props.patternEngine.zoomToDesignElements([elementId])}
+                            />
+                            <ZoomToFitButton onZoomToFit={() => this.props.patternEngine.zoomToFitAll()} />
+                        </div>
                     </SidebarSection>
                 </div>
                 <section class="pattern-piece-list" aria-label="Pattern pieces">

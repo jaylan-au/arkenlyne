@@ -3,7 +3,7 @@ import Router, { Link } from 'preact-router';
 
 import './style.scss';
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
-import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
+import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
 import { DesignSetupPage, syncElementLabelCss } from './ui/design-setup-page';
 import { PatternPiecesPage } from './ui/pattern-pieces-page';
@@ -83,18 +83,20 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                         onDesignElementsSelect={props.onDesignElementsSelect}
                         onStyleChange={props.onStyleChange}
                         onElementDelete={props.onElementDelete}
-                        onZoomToFit={props.onZoomToFit}
                         getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
                     />
                 </SidebarSection>
                 <SidebarSection title="Find Element" initiallyOpen={false}>
-                    <ElementSearch
-                        elements={patternEngine.designServices.designElements.filter(
-                            (element): element is DrawnDesignElement =>
-                                element instanceof DrawnDesignElement && !!element.outputShape
-                        )}
-                        onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
-                    />
+                    <div class="element-search-controls">
+                        <ElementSearch
+                            elements={patternEngine.designServices.designElements.filter(
+                                (element): element is DrawnDesignElement =>
+                                    element instanceof DrawnDesignElement && !!element.outputShape
+                            )}
+                            onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
+                        />
+                        <ZoomToFitButton onZoomToFit={props.onZoomToFit} />
+                    </div>
                 </SidebarSection>
             </div>
             <div
