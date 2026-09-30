@@ -58,7 +58,7 @@ export class PatternPrintPage extends Component<
                 const algorithmOptions = new PrintedOutputOptions({ ...options, layoutAlgorithm: id });
                 const layout = buildPatternPiecePrintLayout(pieces, algorithmOptions);
                 const pageSvgs = layout.placements.length
-                    ? exportPatternPrintPageSvgs(pieces, layout, algorithmOptions)
+                    ? exportPatternPrintPageSvgs(pieces, layout, algorithmOptions, this.props.patternEngine.currentDesignFile?.getStyles() ?? [])
                     : [];
                 return { algorithm: id, label, layout, pageSvgs };
             } catch (error) {
@@ -102,7 +102,12 @@ export class PatternPrintPage extends Component<
         this.setState({ exporting: true, message: undefined });
         try {
             const { createPatternPiecesPdf } = await import('../model/pattern-piece-pdf');
-            const blob = await createPatternPiecesPdf(this.getPieces(), layout, options);
+            const blob = await createPatternPiecesPdf(
+                this.getPieces(),
+                layout,
+                options,
+                this.props.patternEngine.currentDesignFile?.getStyles() ?? []
+            );
             if (!blob.size) throw new Error('PDF generation produced an empty file.');
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');

@@ -173,7 +173,7 @@ export class PatternEngine {
 
         for (const piece of pieces) {
             if (!piece.visible) continue;
-            const paths = getPatternPiecePreviewPaths(piece);
+            const paths = getPatternPiecePreviewPaths(piece, this.currentDesignFile?.getStyles() ?? []);
             const group = this.patternPiecePreviewGroup.group()
                 .attr('data-pattern-piece-preview-id', piece.id)
                 .attr('transform', `translate(${piece.translationX} ${piece.translationY})`)
@@ -188,11 +188,16 @@ export class PatternEngine {
                     });
             }
             for (const feature of paths.features) {
+                const legacyStyle = feature.role && {
+                    fold: { color: '#e38a65', width: 0.55, dash: '4 2' },
+                    stitch: { color: '#72b8aa', width: 0.35, dash: '1 1.5' }
+                }[feature.role];
                 const line = group.path(feature.path).fill('none').stroke({
-                    color: feature.role === 'fold' ? '#e38a65' : '#72b8aa',
-                    width: feature.role === 'fold' ? 0.55 : 0.35
+                    color: legacyStyle?.color ?? feature.lineStyle.lineColor,
+                    width: legacyStyle?.width ?? feature.lineStyle.lineWidth
                 });
-                line.attr('stroke-dasharray', feature.role === 'fold' ? '4 2' : '1 1.5');
+                const dash = legacyStyle?.dash ?? feature.lineStyle.dashStyle;
+                if (dash) line.attr('stroke-dasharray', dash);
             }
             this.patternPiecePreviewGroups.set(piece.id, group);
             this.patternPiecePreviewElements.set(piece.id, piece);

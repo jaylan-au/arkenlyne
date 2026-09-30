@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+    DesignStyle,
     DesignBoard,
     DesignFile,
     DrawnDesignElement,
+    LineStyleDescriptor,
     PatternPieceElement,
     PatternPiecePathItem,
     DesignServicesContainer
@@ -195,6 +197,7 @@ describe('PatternPieceElement persistence', () => {
         piece.features = [{
             id: 'feature-1',
             role: 'stitch',
+            styleName: 'Dashed',
             pathItems: [
                 { elementId: featureStart.id, kind: 'point', direction: 'forward', element: featureStart },
                 { elementId: featureArc.id, kind: 'arc', direction: 'forward', element: featureArc },
@@ -222,6 +225,7 @@ describe('PatternPieceElement persistence', () => {
         expect(restoredPiece.includeInPrint).toBe(false);
         expect(restoredPiece.translationX).toBe(35);
         expect(restoredPiece.translationY).toBe(-12);
+        expect(restoredPiece.features[0].styleName).toBe('Dashed');
         expect(restoredPiece.features[0].pathItems.map(item => item.element?.id))
             .toEqual([featureStart.id, featureArc.id, featureEnd.id]);
         expect(restoredServices.designElementGraph.getDependencies(restoredPiece.id).map(element => element.id))
@@ -254,7 +258,11 @@ describe('Pattern piece SVG export', () => {
         const paths = getPatternPiecePreviewPaths(piece);
 
         expect(paths.boundary).toBe('M 10 20 L 30 20 Z');
-        expect(paths.features).toEqual([{ role: 'fold', path: 'M 12 22 L 28 22' }]);
+        expect(paths.features).toMatchObject([{
+            role: 'fold',
+            path: 'M 12 22 L 28 22',
+            lineStyle: { lineColor: '#c04f26', lineWidth: 0.25, dashStyle: '4 2' }
+        }]);
         expect(paths.boundary).not.toContain('110');
     });
 
@@ -300,6 +308,22 @@ describe('Pattern piece SVG export', () => {
         expect(svg).toContain('50 mm');
         expect(svg).toContain('A 8 8');
         expect(svg).toContain('20 10');
+
+        const selectedStyle = new DesignStyle({
+            styleName: 'Pattern dash',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#123456', lineWidth: 0.8, dashStyle: '2 3' })
+        });
+        piece.features = [{
+            id: 'styled-line',
+            styleName: selectedStyle.styleName,
+            pathItems: [pointItem('styled-start', new Point2D(3, 3)), pointItem('styled-end', new Point2D(8, 3))]
+        }];
+        const styledSvg = exportPatternPieceSvg(piece, false, [selectedStyle]);
+        expect(styledSvg).toContain('data-style="Pattern dash"');
+        expect(styledSvg).toContain('stroke="#123456" stroke-width="0.8" stroke-dasharray="2 3"');
+        const fallbackSvg = exportPatternPieceSvg(piece);
+        expect(fallbackSvg).toContain('stroke="#000000" stroke-width="0.25"');
+        expect(fallbackSvg).not.toContain('stroke-dasharray=');
 
         piece.features = [{
             id: 'single-arc-fold',

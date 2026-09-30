@@ -1094,7 +1094,8 @@ export type PatternPiecePathItem = {
 export type PatternPieceFeatureRole = 'fold' | 'stitch';
 export type PatternPieceFeature = {
     id: string;
-    role: PatternPieceFeatureRole;
+    styleName?: string;
+    role?: PatternPieceFeatureRole;
     pathItems: PatternPiecePathItem[];
 };
 
@@ -1193,6 +1194,7 @@ export class PatternPieceElement extends DesignElement {
             features: this.features.map(feature => ({
                 id: feature.id,
                 role: feature.role,
+                styleName: feature.styleName,
                 pathItems: feature.pathItems.map(({ elementId, kind, direction }) => ({ elementId, kind, direction }))
             }))
         };
@@ -1591,6 +1593,7 @@ export class DesignFile {
                     features: (element.features ?? []).map((feature: any) => ({
                         id: feature.id,
                         role: feature.role,
+                        styleName: feature.styleName,
                         pathItems: (feature.pathItems ?? []).map((item: any) => ({
                             elementId: item.elementId,
                             kind: item.kind,

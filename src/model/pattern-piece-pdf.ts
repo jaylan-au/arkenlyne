@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import 'svg2pdf.js';
-import { PrintedOutputOptions } from './model';
+import { DesignStyle, PrintedOutputOptions } from './model';
 import { PatternPrintLayout } from './pattern-piece-layout';
 import { exportPatternPrintPageSvgs } from './pattern-piece-tile-export';
 import { PatternPieceElement } from './model';
@@ -8,9 +8,10 @@ import { PatternPieceElement } from './model';
 export async function createPatternPiecesPdf(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
-    options: PrintedOutputOptions
+    options: PrintedOutputOptions,
+    styles: DesignStyle[] = []
 ): Promise<Blob> {
-    const pageSvgs = exportPatternPrintPageSvgs(pieces, layout, options);
+    const pageSvgs = exportPatternPrintPageSvgs(pieces, layout, options, styles);
     if (!pageSvgs.length) throw new Error('There are no printable pieces in this layout.');
 
     const pdf = new jsPDF({

@@ -1,4 +1,4 @@
-import { PatternPieceElement, PrintedOutputOptions } from './model';
+import { DesignStyle, PatternPieceElement, PrintedOutputOptions } from './model';
 import { getPatternPiecePreviewPaths } from './pattern-piece-export';
 import {
     PatternPrintLayout,
@@ -38,7 +38,8 @@ function getPlacementTransform(
 export function exportPatternPrintPageSvgs(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
-    options: PrintedOutputOptions
+    options: PrintedOutputOptions,
+    styles: DesignStyle[] = []
 ): string[] {
     const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
     const pages: string[] = [];
@@ -49,13 +50,16 @@ export function exportPatternPrintPageSvgs(
             const contents = layout.placements.map(placement => {
                 const piece = piecesById.get(placement.pieceId);
                 if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
-                const paths = getPatternPiecePreviewPaths(piece);
+                const paths = getPatternPiecePreviewPaths(piece, styles);
                 const transform = getPlacementTransform(placement, options, tileX, tileY);
                 const boundary = `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
                 const features = paths.features.map(feature => {
-                    const stroke = feature.role === 'fold' ? '#c04f26' : '#326c60';
-                    const dash = feature.role === 'fold' ? '4 2' : '1 1.5';
-                    return `<path data-role="${feature.role}" d="${feature.path}" fill="none" stroke="${stroke}" stroke-width="0.25" stroke-dasharray="${dash}"/>`;
+                    const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
+                    const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
+                    const dashAttribute = feature.lineStyle.dashStyle
+                        ? ` stroke-dasharray="${escapeXml(feature.lineStyle.dashStyle)}"`
+                        : '';
+                    return `<path${roleAttribute}${styleAttribute} d="${feature.path}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>`;
                 }).join('');
                 return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
             }).join('');

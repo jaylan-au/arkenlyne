@@ -1,5 +1,5 @@
 import { Point2D } from './geometry';
-import { PatternPieceElement, PatternPiecePathItem } from './model';
+import { DesignStyle, LineStyleDescriptor, PatternPieceElement, PatternPieceFeature, PatternPieceFeatureRole, PatternPiecePathItem } from './model';
 import {
     distanceBetweenPoints,
     getPatternPieceBoundaryEndpoints,
@@ -11,6 +11,11 @@ import { Arc2D } from './shapes';
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
 const SCALE_CHECK_LENGTH_MM = 50;
+const DEFAULT_INTERNAL_LINE_STYLE = new LineStyleDescriptor({ lineWidth: 0.25, lineColor: '#000000' });
+const LEGACY_FEATURE_STYLES: Record<PatternPieceFeatureRole, LineStyleDescriptor> = {
+    fold: new LineStyleDescriptor({ lineWidth: 0.25, lineColor: '#c04f26', dashStyle: '4 2' }),
+    stitch: new LineStyleDescriptor({ lineWidth: 0.25, lineColor: '#326c60', dashStyle: '1 1.5' })
+};
 
 function format(value: number): string {
     return Number(value.toFixed(4)).toString();
@@ -82,9 +87,16 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
     return closed ? `${path} Z` : path;
 }
 
-export function getPatternPiecePreviewPaths(piece: PatternPieceElement): {
+function getFeatureStyle(feature: PatternPieceFeature, styles: DesignStyle[]): LineStyleDescriptor {
+    if (feature.styleName) {
+        return styles.find(style => style.styleName === feature.styleName)?.styleDescriptor ?? DEFAULT_INTERNAL_LINE_STYLE;
+    }
+    return feature.role ? LEGACY_FEATURE_STYLES[feature.role] : DEFAULT_INTERNAL_LINE_STYLE;
+}
+
+export function getPatternPiecePreviewPaths(piece: PatternPieceElement, styles: DesignStyle[] = []): {
     boundary: string;
-    features: { role: 'fold' | 'stitch'; path: string }[];
+    features: { role?: PatternPieceFeatureRole; styleName?: string; path: string; lineStyle: LineStyleDescriptor }[];
 } {
     return {
         boundary: piece.boundarySegments.length ? getPathData(piece.boundarySegments, true) : '',
@@ -92,7 +104,9 @@ export function getPatternPiecePreviewPaths(piece: PatternPieceElement): {
             .filter(feature => feature.pathItems.length > 0)
             .map(feature => ({
                 role: feature.role,
-                path: getPathData(feature.pathItems, false)
+                styleName: feature.styleName,
+                path: getPathData(feature.pathItems, false),
+                lineStyle: getFeatureStyle(feature, styles)
             }))
     };
 }
@@ -128,7 +142,7 @@ function collectPiecePoints(piece: PatternPieceElement): Point2D[] {
     return points;
 }
 
-export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps = false): string {
+export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps = false, styles: DesignStyle[] = []): string {
     const validation = validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps);
     if (!validation.valid) throw new Error(validation.errors.join(' '));
     const featureErrors = piece.features.flatMap(feature =>
@@ -159,20 +173,21 @@ export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps
         const offsetY = MARGIN_MM - minY;
         return `<g transform="translate(${format(offsetX)} ${format(offsetY)})" data-copy="${index + 1}"><path d="${path}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/></g>`;
     }).join('');
-    const featuresByRole = (role: 'fold' | 'stitch') =>
-        piece.features.filter(feature => feature.role === role).map(feature => {
+    const featureLines = piece.features.map(feature => {
             const featurePath = getPathData(feature.pathItems, false);
+            const style = getFeatureStyle(feature, styles);
+            const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
+            const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
+            const dashAttribute = style.dashStyle ? ` stroke-dasharray="${escapeXml(style.dashStyle)}"` : '';
             const copiesForFeature = Array.from({ length: piece.quantity }, (_, index) => {
                 const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;
                 const offsetY = MARGIN_MM - minY;
-                return `<path transform="translate(${format(offsetX)} ${format(offsetY)})" d="${featurePath}"/>`;
+                return `<path transform="translate(${format(offsetX)} ${format(offsetY)})" d="${featurePath}" fill="none" stroke="${escapeXml(style.lineColor)}" stroke-width="${format(style.lineWidth)}"${dashAttribute}${roleAttribute}${styleAttribute}/>`;
             }).join('');
             return copiesForFeature;
         }).join('');
-    const foldLines = featuresByRole('fold');
-    const stitchLines = featuresByRole('stitch');
     const rulerX = MARGIN_MM;
     const rulerY = drawingHeight;
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${format(outputWidth)}mm" height="${format(outputHeight)}mm" viewBox="0 0 ${format(outputWidth)} ${format(outputHeight)}"><title>${escapeXml(piece.name)}</title><g data-role="cut">${copies}</g><g data-role="fold" fill="none" stroke="#c04f26" stroke-dasharray="4 2" stroke-width="0.25">${foldLines}</g><g data-role="stitch" fill="none" stroke="#326c60" stroke-dasharray="1 1.5" stroke-width="0.25">${stitchLines}</g><g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(rulerX)} ${format(rulerY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(rulerX)} ${format(rulerY - 1)} v 2 M ${format(rulerX + SCALE_CHECK_LENGTH_MM)} ${format(rulerY - 1)} v 2"/><text x="${format(rulerX)}" y="${format(rulerY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${format(outputWidth)}mm" height="${format(outputHeight)}mm" viewBox="0 0 ${format(outputWidth)} ${format(outputHeight)}"><title>${escapeXml(piece.name)}</title><g data-role="cut">${copies}</g><g data-role="internal-lines">${featureLines}</g><g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(rulerX)} ${format(rulerY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(rulerX)} ${format(rulerY - 1)} v 2 M ${format(rulerX + SCALE_CHECK_LENGTH_MM)} ${format(rulerY - 1)} v 2"/><text x="${format(rulerX)}" y="${format(rulerY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g></svg>`;
 }

@@ -1163,6 +1163,18 @@ body.pattern-print-page-active #app {
     }
 }
 
+.design-style-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 20px 0 10px;
+
+    h2 {
+        margin: 0;
+    }
+}
+
 .floating-tool-palette {
     position: fixed;
     z-index: 20;

@@ -1,10 +1,11 @@
 import { Component, h } from 'preact';
 import { DesignAreaSelectMode, PatternEngine } from '../model/engine';
 import {
+    DesignStyle,
     DrawnDesignElement,
+    LineStyleDescriptor,
     PatternPieceElement,
-    PatternPiecePathItem,
-    PatternPieceFeatureRole
+    PatternPiecePathItem
 } from '../model/model';
 import {
     getPatternPieceBoundaryEndpoints,
@@ -17,7 +18,7 @@ import { Arc2D, ReferencePoint2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
 
 type FeaturePickingState = {
-    role: PatternPieceFeatureRole;
+    styleName: string;
     pathItems: PatternPiecePathItem[];
 };
 
@@ -26,10 +27,15 @@ type PatternPiecesPageState = {
     selectedItemIds: string[];
     selectingBoundary: boolean;
     featurePicking?: FeaturePickingState;
-    featureRole: PatternPieceFeatureRole;
+    featureStyleName: string;
     revision: number;
     message?: string;
 };
+
+const DEFAULT_INTERNAL_LINE_STYLE = new DesignStyle({
+    styleName: 'Black',
+    styleDescriptor: new LineStyleDescriptor({ lineWidth: 0.25, lineColor: '#000000' })
+});
 
 export class PatternPiecesPage extends Component<
     { patternEngine: PatternEngine },
@@ -39,10 +45,11 @@ export class PatternPiecesPage extends Component<
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
+        const styles = props.patternEngine.currentDesignFile?.getStyles() ?? [];
         this.state = {
             selectedItemIds: [],
             selectingBoundary: false,
-            featureRole: 'fold',
+            featureStyleName: styles[0]?.styleName ?? DEFAULT_INTERNAL_LINE_STYLE.styleName,
             revision: 0
         };
     }
@@ -85,6 +92,11 @@ export class PatternPiecesPage extends Component<
 
     private getSelectedPiece(): PatternPieceElement | undefined {
         return this.getPieces().find(piece => piece.id === this.state.selectedPieceId);
+    }
+
+    private getAvailableFeatureStyles(): DesignStyle[] {
+        const styles = this.props.patternEngine.currentDesignFile?.getStyles() ?? [];
+        return styles.length ? styles : [DEFAULT_INTERNAL_LINE_STYLE];
     }
 
     private refresh = (changes: Partial<PatternPiecesPageState> = {}) => {
@@ -281,8 +293,8 @@ export class PatternPiecesPage extends Component<
         this.refresh();
     };
 
-    private beginFeaturePointPick = (role: PatternPieceFeatureRole, pathItems: PatternPiecePathItem[] = []) => {
-        this.setState({ featurePicking: { role, pathItems }, message: undefined });
+    private beginFeaturePointPick = (styleName: string, pathItems: PatternPiecePathItem[] = []) => {
+        this.setState({ featurePicking: { styleName, pathItems }, message: undefined });
         this.props.patternEngine.beginDesignAreaSelection(
             DesignAreaSelectMode.REFERENCE_POINT,
             selection => {
@@ -293,14 +305,14 @@ export class PatternPiecesPage extends Component<
                 const item = element ? this.createPathItem(element, pathItems) : undefined;
                 if (!item) {
                     this.refresh({ message: 'Select a new point or arc design element.' });
-                    this.beginFeaturePointPick(role, pathItems);
+                    this.beginFeaturePointPick(styleName, pathItems);
                     return;
                 }
                 this.refresh({
-                    featurePicking: { role, pathItems: [...pathItems, item] },
+                    featurePicking: { styleName, pathItems: [...pathItems, item] },
                     message: undefined
                 });
-                this.beginFeaturePointPick(role, [...pathItems, item]);
+                this.beginFeaturePointPick(styleName, [...pathItems, item]);
             },
             this.getEligibleGeometry()
         );
@@ -317,7 +329,7 @@ export class PatternPiecesPage extends Component<
         }
         piece.features = [...piece.features, {
             id: this.nextFeatureIdFor(piece),
-            role: pending.role,
+            styleName: pending.styleName,
             pathItems: pending.pathItems
         }];
         piece.executeOrderedUpdate(false);
@@ -350,8 +362,9 @@ export class PatternPiecesPage extends Component<
         const piece = this.getSelectedPiece();
         if (!piece) return;
         try {
-            const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
-            const svg = exportPatternPieceSvg(piece, allowLargeGaps);
+            const file = this.props.patternEngine.currentDesignFile;
+            const allowLargeGaps = file?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+            const svg = exportPatternPieceSvg(piece, allowLargeGaps, file?.getStyles() ?? []);
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
             const anchor = document.createElement('a');
             anchor.href = url;
@@ -367,6 +380,10 @@ export class PatternPiecesPage extends Component<
     render() {
         const pieces = this.getPieces();
         const piece = this.getSelectedPiece();
+        const featureStyles = this.getAvailableFeatureStyles();
+        const selectedFeatureStyleName = featureStyles.some(style => style.styleName === this.state.featureStyleName)
+            ? this.state.featureStyleName
+            : featureStyles[0].styleName;
         const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
         const validation = piece
             ? validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps)
@@ -467,7 +484,7 @@ export class PatternPiecesPage extends Component<
                         </section>
                         <section class="pattern-piece-section">
                             <div class="pattern-piece-section-heading">
-                                <h2>Fold and stitch lines</h2>
+                                <h2>Internal lines</h2>
                                 {pending ? (
                                     <div class="pattern-piece-feature-controls">
                                         <span class="pattern-piece-prompt">{pending.pathItems.length} item{pending.pathItems.length === 1 ? '' : 's'}</span>
@@ -476,11 +493,10 @@ export class PatternPiecesPage extends Component<
                                     </div>
                                 ) : (
                                     <div class="pattern-piece-feature-controls">
-                                        <select value={this.state.featureRole} aria-label="Feature line type" onChange={event => this.setState({ featureRole: (event.currentTarget as HTMLSelectElement).value as PatternPieceFeatureRole })}>
-                                            <option value="fold">Fold</option>
-                                            <option value="stitch">Stitch</option>
+                                        <select value={selectedFeatureStyleName} aria-label="Internal line style" onChange={event => this.setState({ featureStyleName: (event.currentTarget as HTMLSelectElement).value })}>
+                                            {featureStyles.map(style => <option key={style.styleName} value={style.styleName}>{style.styleName}</option>)}
                                         </select>
-                                        <button type="button" onClick={() => this.beginFeaturePointPick(this.state.featureRole)}>Pick points / arcs</button>
+                                        <button type="button" onClick={() => this.beginFeaturePointPick(selectedFeatureStyleName)}>Pick points / arcs</button>
                                     </div>
                                 )}
                             </div>
@@ -489,8 +505,8 @@ export class PatternPiecesPage extends Component<
                                 <ul class="pattern-feature-list">
                                     {piece.features.map(feature => (
                                         <li key={feature.id}>
-                                            <span>{feature.role === 'fold' ? 'Fold' : 'Stitch'} path · {feature.pathItems.length} items</span>
-                                            <button type="button" aria-label={`Remove ${feature.role} line`} onClick={() => this.removeFeature(feature.id)}>Remove</button>
+                                            <span>Internal line · {feature.styleName ?? 'Legacy style'} · {feature.pathItems.length} items</span>
+                                            <button type="button" aria-label="Remove internal line" onClick={() => this.removeFeature(feature.id)}>Remove</button>
                                         </li>
                                     ))}
                                 </ul>

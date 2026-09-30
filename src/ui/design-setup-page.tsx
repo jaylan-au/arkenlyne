@@ -386,9 +386,6 @@ export class DesignSetupPage extends Component<
                         <div class="parameters-eyebrow">DESIGN DATA</div>
                         <h1>Design Setup</h1>
                     </div>
-                    <button type="button" class="add-parameter-button" onClick={this.addRow}>
-                        Add design style
-                    </button>
                 </header>
                 <section class="design-font-settings" aria-labelledby="design-font-settings-title">
                     <h2 id="design-font-settings-title">Typography</h2>
@@ -505,9 +502,16 @@ export class DesignSetupPage extends Component<
                         </fieldset>
                     </div>
                 </section>
-                <div class="parameter-table-scroll">
-                    {rows.length ? (
-                        <table class="parameter-table design-style-table">
+                <section class="design-style-list" aria-labelledby="design-style-list-title">
+                    <div class="design-style-list-header">
+                        <h2 id="design-style-list-title">Design styles</h2>
+                        <button type="button" class="add-parameter-button" onClick={this.addRow}>
+                            Add design style
+                        </button>
+                    </div>
+                    <div class="parameter-table-scroll">
+                        {rows.length ? (
+                            <table class="parameter-table design-style-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Style name</th>
@@ -572,14 +576,14 @@ export class DesignSetupPage extends Component<
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
-                    ) : (
-                        <div class="parameter-list-empty">
-                            <h2>No design styles</h2>
-                            <p>Add a design style to reuse line appearance across elements.</p>
-                        </div>
-                    )}
-                </div>
+                            </table>
+                        ) : (
+                            <div class="parameter-list-empty">
+                                <p>No design styles yet. Add one to reuse line appearance across elements.</p>
+                            </div>
+                        )}
+                    </div>
+                </section>
             </main>
         );
     }

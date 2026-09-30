@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GeometryUtils, Point2D } from './geometry';
 import {
+    DesignStyle,
+    LineStyleDescriptor,
     PatternPieceElement,
     PrintedOutputOptions,
     PatternPiecePathItem
@@ -217,6 +219,25 @@ describe('Pattern piece print layout', () => {
         const [svg] = exportPatternPrintPageSvgs([piece], layout, options);
 
         expect(svg).toContain('translate(110 10) rotate(90) translate(0 0)');
+    });
+
+    it('uses a pattern-piece feature style in tiled SVG output', () => {
+        const piece = rectanglePiece('styled-panel', 30, 20);
+        piece.features = [{
+            id: 'internal-1',
+            styleName: 'Dashed',
+            pathItems: [pointItem('internal-a', 5, 5), pointItem('internal-b', 25, 5)]
+        }];
+        const style = new DesignStyle({
+            styleName: 'Dashed',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#224466', lineWidth: 0.7, dashStyle: '3 2' })
+        });
+        const options = new PrintedOutputOptions();
+        const layout = buildPatternPiecePrintLayout([piece], options);
+        const [svg] = exportPatternPrintPageSvgs([piece], layout, options, [style]);
+
+        expect(svg).toContain('data-style="Dashed"');
+        expect(svg).toContain('stroke="#224466" stroke-width="0.7" stroke-dasharray="3 2"');
     });
 
     it('reports invalid pieces separately and rejects unusable margins or overlap', () => {
