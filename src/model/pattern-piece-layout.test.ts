@@ -9,7 +9,7 @@ import {
 } from './model';
 import { Arc2D, ReferencePoint2D } from './shapes';
 import { buildPatternPiecePrintLayout } from './pattern-piece-layout';
-import { exportPatternPrintPageSvgs } from './pattern-piece-tile-export';
+import { exportPatternPrintLayoutSvg, exportPatternPrintPageSvgs } from './pattern-piece-tile-export';
 
 function pointItem(id: string, x: number, y: number): PatternPiecePathItem {
     const element = { id, outputShape: new ReferencePoint2D(new Point2D(x, y), id), getReferencePoint: () => new Point2D(x, y) } as any;
@@ -273,5 +273,20 @@ describe('Pattern piece print layout', () => {
         expect(pages[1]).toContain('data-copy-index="1"');
         expect(pages[0]).toContain('translate(10 10)');
         expect(pages[1]).toContain('translate(-162 10)');
+    });
+
+    it('exports a multi-tile packed layout as one full-size SVG without sheet tiling', () => {
+        const piece = rectanglePiece('oversized-panel', 300, 300);
+        const layout = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions());
+        expect(layout.tileColumns * layout.tileRows).toBeGreaterThan(1);
+
+        const svg = exportPatternPrintLayoutSvg([piece], layout);
+
+        expect(svg.match(/<svg\b/g)).toHaveLength(1);
+        expect(svg).toContain(`width="${layout.layoutWidthMm}mm" height="${layout.layoutHeightMm}mm"`);
+        expect(svg).toContain('data-role="packed-layout"');
+        expect(svg).toContain('data-piece-id="oversized-panel"');
+        expect(svg).not.toContain('data-role="tile-join"');
+        expect(svg).not.toContain('Sheet 1');
     });
 });

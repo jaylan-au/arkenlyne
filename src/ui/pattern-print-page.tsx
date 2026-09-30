@@ -6,7 +6,7 @@ import {
     PatternPrintLayout,
     PRINT_LAYOUT_ALGORITHMS
 } from '../model/pattern-piece-layout';
-import { exportPatternPrintPageSvgs } from '../model/pattern-piece-tile-export';
+import { exportPatternPrintLayoutSvg, exportPatternPrintPageSvgs } from '../model/pattern-piece-tile-export';
 
 type AlgorithmLayoutResult = {
     algorithm: PatternPrintLayoutAlgorithm;
@@ -126,6 +126,29 @@ export class PatternPrintPage extends Component<
         }
     };
 
+    private downloadPackedSvg = () => {
+        const { layout } = this.state;
+        if (!layout?.placements.length) return;
+        try {
+            const svg = exportPatternPrintLayoutSvg(
+                this.getPieces(),
+                layout,
+                this.props.patternEngine.currentDesignFile?.getStyles() ?? []
+            );
+            const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = 'pattern-pieces-packed.svg';
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            this.setState({ message: 'Full packed SVG download started.' });
+        } catch (error) {
+            this.setState({ message: error instanceof Error ? error.message : 'Could not export the full packed SVG.' });
+        }
+    };
+
     private setSheet = (sheetIndex: number, sheetCount: number) => {
         this.setState({ sheetIndex: Math.min(Math.max(sheetIndex, 0), sheetCount - 1) });
     };
@@ -155,6 +178,14 @@ export class PatternPrintPage extends Component<
                         onClick={this.downloadPdf}
                     >
                         {this.state.exporting ? 'Preparing PDF…' : 'Download tiled PDF'}
+                    </button>
+                    <button
+                        type="button"
+                        class="pattern-export-button"
+                        disabled={!layout?.placements.length}
+                        onClick={this.downloadPackedSvg}
+                    >
+                        Download full packed SVG
                     </button>
                 </header>
                 <div class="pattern-print-summary" aria-label="Print layout summary">

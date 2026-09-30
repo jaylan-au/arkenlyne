@@ -35,6 +35,51 @@ function getPlacementTransform(
     return `translate(${format(x - placement.boundsMinX)} ${format(y - placement.boundsMinY)})`;
 }
 
+function getFullLayoutPlacementTransform(placement: PatternPrintLayout['placements'][number]): string {
+    if (placement.rotation === 90) {
+        return `translate(${format(placement.x + placement.width)} ${format(placement.y)}) rotate(90) translate(${format(-placement.boundsMinX)} ${format(-placement.boundsMinY)})`;
+    }
+    return `translate(${format(placement.x - placement.boundsMinX)} ${format(placement.y - placement.boundsMinY)})`;
+}
+
+function renderPlacedPiece(
+    piece: PatternPieceElement,
+    placement: PatternPrintLayout['placements'][number],
+    transform: string,
+    styles: DesignStyle[]
+): string {
+    const paths = getPatternPiecePreviewPaths(piece, styles);
+    const boundary = `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
+    const features = paths.features.map(feature => {
+        const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
+        const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
+        const dashAttribute = feature.lineStyle.dashStyle
+            ? ` stroke-dasharray="${escapeXml(feature.lineStyle.dashStyle)}"`
+            : '';
+        return `<path${roleAttribute}${styleAttribute} d="${feature.path}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>`;
+    }).join('');
+    return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
+}
+
+export function exportPatternPrintLayoutSvg(
+    pieces: PatternPieceElement[],
+    layout: PatternPrintLayout,
+    styles: DesignStyle[] = []
+): string {
+    if (!layout.placements.length || layout.layoutWidthMm <= 0 || layout.layoutHeightMm <= 0) {
+        throw new Error('There are no packed pieces to export.');
+    }
+    const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
+    const contents = layout.placements.map(placement => {
+        const piece = piecesById.get(placement.pieceId);
+        if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
+        return renderPlacedPiece(piece, placement, getFullLayoutPlacementTransform(placement), styles);
+    }).join('');
+    const width = format(layout.layoutWidthMm);
+    const height = format(layout.layoutHeightMm);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><title>Full packed pattern layout</title><g data-role="packed-layout">${contents}</g></svg>`;
+}
+
 export function exportPatternPrintPageSvgs(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
@@ -50,18 +95,8 @@ export function exportPatternPrintPageSvgs(
             const contents = layout.placements.map(placement => {
                 const piece = piecesById.get(placement.pieceId);
                 if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
-                const paths = getPatternPiecePreviewPaths(piece, styles);
                 const transform = getPlacementTransform(placement, options, tileX, tileY);
-                const boundary = `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
-                const features = paths.features.map(feature => {
-                    const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
-                    const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
-                    const dashAttribute = feature.lineStyle.dashStyle
-                        ? ` stroke-dasharray="${escapeXml(feature.lineStyle.dashStyle)}"`
-                        : '';
-                    return `<path${roleAttribute}${styleAttribute} d="${feature.path}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>`;
-                }).join('');
-                return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
+                return renderPlacedPiece(piece, placement, transform, styles);
             }).join('');
 
             const pageNumber = row * layout.tileColumns + column + 1;
