@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
-import { Point2D } from './geometry';
+import { GeometryUtils, Point2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
 import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolFilletBetweenLines } from './tools';
 
@@ -496,8 +496,9 @@ describe('DrawnDesignElement input updates', () => {
         element.setInputParameterValue('Distance', 5, false);
         element.executeOrderedUpdate();
 
-        expect(element.referencePoint.x).toBe(15);
-        expect(element.referencePoint.y).toBe(10);
+        const diagonalOffset = 5 / Math.sqrt(2);
+        expect(element.referencePoint.x).toBeCloseTo(10 + diagonalOffset);
+        expect(element.referencePoint.y).toBeCloseTo(10 + diagonalOffset);
     });
 
     it('evaluates expression inputs in scope and records design parameter dependencies', () => {
@@ -780,6 +781,29 @@ describe('DrawnDesignElement input updates', () => {
         ]);
 
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([firstParameter]);
+    });
+});
+
+describe('GeometryUtils arc geometry', () => {
+    it('exposes reusable arc containment and intersection helpers', () => {
+        const firstArc = new Arc2D(new Point2D(0, 0), 5, 0, 180);
+        const secondArc = new Arc2D(new Point2D(6, 0), 5, 0, 180);
+        const intersections = GeometryUtils.arcIntersectionPoints(firstArc, secondArc);
+        const lineIntersections = GeometryUtils.lineArcIntersectionPoints(
+            firstArc,
+            new Point2D(0, -10),
+            new Point2D(0, 10)
+        );
+
+        expect(GeometryUtils.normalizeDegrees(-90)).toBe(270);
+        expect(GeometryUtils.arcTraversalAngleD(firstArc, new Point2D(0, 5))).toBe(90);
+        expect(GeometryUtils.isPointOnArc(firstArc, new Point2D(0, 5))).toBe(true);
+        expect(intersections).toHaveLength(1);
+        expect(intersections[0].x).toBeCloseTo(3);
+        expect(intersections[0].y).toBeCloseTo(4);
+        expect(lineIntersections).toHaveLength(1);
+        expect(lineIntersections[0].point).toMatchObject({ x: 0, y: 5 });
+        expect(lineIntersections[0].ratio).toBeCloseTo(0.75);
     });
 });
 

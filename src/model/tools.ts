@@ -364,7 +364,7 @@ export class ToolPointAtAngleAndDistance extends DrawingTool {
             name: "Angle",
             inputType: ToolInputParameterType.NUMBER,
             required: true,
-            defaultValue: 0,
+            defaultValue: 45,
             description: "Angle from the reference point",
         }));
 
@@ -373,7 +373,7 @@ export class ToolPointAtAngleAndDistance extends DrawingTool {
             name: "Distance",
             inputType: ToolInputParameterType.NUMBER,
             required: true,
-            defaultValue: 0,
+            defaultValue: 50,
             description: "Distance from the reference point",
         }));
     }
@@ -625,7 +625,7 @@ export class ToolPointAtAngleAndDistanceFromLine extends DrawingTool {
             name: "Distance",
             inputType: ToolInputParameterType.NUMBER,
             required: true,
-            defaultValue: 1,
+            defaultValue: 50,
             description: "Distance from the reference line defined by Point A and Point B",
         }));
     }
@@ -743,91 +743,12 @@ export class ToolPointIntersectionOfLines extends DrawingTool {
     }
 }
 
-const INTERSECTION_TOLERANCE = 1e-9;
-
-function normalizedDegrees(angle: number): number {
-    return ((angle % 360) + 360) % 360;
-}
-
-function arcTraversalAngle(arc: Arc2D, point: Point2D): number {
-    const pointAngle = Math.atan2(point.y - arc.center.y, point.x - arc.center.x) * 180 / Math.PI;
-    return normalizedDegrees((pointAngle - arc.startAngleD) * arc.sweepDirection);
-}
-
-function isPointOnArc(arc: Arc2D, point: Point2D): boolean {
-    const distance = Math.hypot(point.x - arc.center.x, point.y - arc.center.y);
-    if (Math.abs(distance - arc.radius) > INTERSECTION_TOLERANCE * Math.max(1, arc.radius)) return false;
-    if (arc.isFullCircle) return true;
-
-    const sweep = normalizedDegrees((arc.endAngleD - arc.startAngleD) * arc.sweepDirection);
-    const traversed = arcTraversalAngle(arc, point);
-    return traversed <= sweep + INTERSECTION_TOLERANCE || 360 - traversed <= INTERSECTION_TOLERANCE;
-}
-
 function resolveArcInput(tool: DrawingTool, value: unknown, parameterId: string, elementId: string): Arc2D | undefined {
     const resolved = tool.resolveInputParameterValue(value, parameterId, elementId);
     if (resolved instanceof Arc2D) return resolved;
     return resolved instanceof DrawnDesignElement && resolved.outputShape instanceof Arc2D
         ? resolved.outputShape
         : undefined;
-}
-
-function circleIntersectionPoints(first: Arc2D, second: Arc2D): Point2D[] {
-    const deltaX = second.center.x - first.center.x;
-    const deltaY = second.center.y - first.center.y;
-    const distance = Math.hypot(deltaX, deltaY);
-    const scale = Math.max(1, first.radius, second.radius, distance);
-    const tolerance = INTERSECTION_TOLERANCE * scale;
-    if (distance <= tolerance) return [];
-    if (distance > first.radius + second.radius + tolerance ||
-        distance < Math.abs(first.radius - second.radius) - tolerance) return [];
-
-    const along = (first.radius ** 2 - second.radius ** 2 + distance ** 2) / (2 * distance);
-    const heightSquared = first.radius ** 2 - along ** 2;
-    if (heightSquared < -tolerance * scale) return [];
-
-    const unitX = deltaX / distance;
-    const unitY = deltaY / distance;
-    const base = new Point2D(first.center.x + along * unitX, first.center.y + along * unitY);
-    const height = Math.sqrt(Math.max(0, heightSquared));
-    const intersections = height <= tolerance
-        ? [base]
-        : [
-            new Point2D(base.x - unitY * height, base.y + unitX * height),
-            new Point2D(base.x + unitY * height, base.y - unitX * height)
-        ];
-    return intersections
-        .filter(point => isPointOnArc(first, point) && isPointOnArc(second, point))
-        .sort((pointA, pointB) => arcTraversalAngle(first, pointA) - arcTraversalAngle(first, pointB));
-}
-
-function lineArcIntersectionPoints(arc: Arc2D, start: Point2D, end: Point2D): Array<{ point: Point2D; ratio: number }> {
-    const deltaX = end.x - start.x;
-    const deltaY = end.y - start.y;
-    const lengthSquared = deltaX ** 2 + deltaY ** 2;
-    if (lengthSquared === 0) throw new Error("The line points must be distinct.");
-
-    const centerOffsetX = arc.center.x - start.x;
-    const centerOffsetY = arc.center.y - start.y;
-    const centerRatio = (centerOffsetX * deltaX + centerOffsetY * deltaY) / lengthSquared;
-    const closestX = start.x + centerRatio * deltaX;
-    const closestY = start.y + centerRatio * deltaY;
-    const distanceSquared = (arc.center.x - closestX) ** 2 + (arc.center.y - closestY) ** 2;
-    const radiusSquared = arc.radius ** 2;
-    const tolerance = INTERSECTION_TOLERANCE * Math.max(1, radiusSquared, distanceSquared);
-    if (distanceSquared > radiusSquared + tolerance) return [];
-
-    const ratioOffset = Math.sqrt(Math.max(0, radiusSquared - distanceSquared) / lengthSquared);
-    const ratios = ratioOffset <= INTERSECTION_TOLERANCE
-        ? [centerRatio]
-        : [centerRatio - ratioOffset, centerRatio + ratioOffset];
-    return ratios
-        .map(ratio => ({
-            ratio,
-            point: new Point2D(start.x + ratio * deltaX, start.y + ratio * deltaY)
-        }))
-        .filter(candidate => isPointOnArc(arc, candidate.point))
-        .sort((first, second) => first.ratio - second.ratio);
 }
 
 export class ToolPointAtArcIntersection extends DrawingTool {
@@ -846,7 +767,7 @@ export class ToolPointAtArcIntersection extends DrawingTool {
         const arcB = resolveArcInput(this, inputParameters.ArcB, "ArcB", designElement.id);
         if (!arcA || !arcB) throw new Error("Two design elements containing arcs are required.");
 
-        const intersection = circleIntersectionPoints(arcA, arcB)[0];
+        const intersection = GeometryUtils.arcIntersectionPoints(arcA, arcB)[0];
         if (!intersection) throw new Error("The arcs do not intersect.");
 
         const output = new ReferencePoint2D(intersection, designElement.id);
@@ -878,7 +799,7 @@ export class ToolPointAtLineArcIntersection extends DrawingTool {
             throw new Error("An arc and two line reference points are required.");
         }
 
-        const intersection = lineArcIntersectionPoints(arc, linePointA.point, linePointB.point)[0]?.point;
+        const intersection = GeometryUtils.lineArcIntersectionPoints(arc, linePointA.point, linePointB.point)[0]?.point;
         if (!intersection) throw new Error("The line and arc do not intersect.");
 
         const output = new ReferencePoint2D(intersection, designElement.id);

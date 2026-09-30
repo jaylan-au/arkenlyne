@@ -1,3 +1,5 @@
+import type { Arc2D } from './shapes';
+
 export class Point2D {
     x: number;
     y: number;
@@ -196,6 +198,91 @@ export class ArcTypeR2D {
 }
 
 export class GeometryUtils {
+    private static readonly INTERSECTION_TOLERANCE = 1e-9;
+
+    public static normalizeDegrees(angle: number): number {
+        return ((angle % 360) + 360) % 360;
+    }
+
+    public static arcTraversalAngleD(arc: Arc2D, point: Point2D): number {
+        const pointAngle = Math.atan2(point.y - arc.center.y, point.x - arc.center.x) * 180 / Math.PI;
+        return GeometryUtils.normalizeDegrees((pointAngle - arc.startAngleD) * arc.sweepDirection);
+    }
+
+    public static isPointOnArc(arc: Arc2D, point: Point2D): boolean {
+        const distance = Math.hypot(point.x - arc.center.x, point.y - arc.center.y);
+        if (Math.abs(distance - arc.radius) > GeometryUtils.INTERSECTION_TOLERANCE * Math.max(1, arc.radius)) return false;
+        if (arc.isFullCircle) return true;
+
+        const sweep = GeometryUtils.normalizeDegrees((arc.endAngleD - arc.startAngleD) * arc.sweepDirection);
+        const traversed = GeometryUtils.arcTraversalAngleD(arc, point);
+        return traversed <= sweep + GeometryUtils.INTERSECTION_TOLERANCE ||
+            360 - traversed <= GeometryUtils.INTERSECTION_TOLERANCE;
+    }
+
+    public static arcIntersectionPoints(first: Arc2D, second: Arc2D): Point2D[] {
+        const deltaX = second.center.x - first.center.x;
+        const deltaY = second.center.y - first.center.y;
+        const distance = Math.hypot(deltaX, deltaY);
+        const scale = Math.max(1, first.radius, second.radius, distance);
+        const tolerance = GeometryUtils.INTERSECTION_TOLERANCE * scale;
+        if (distance <= tolerance) return [];
+        if (distance > first.radius + second.radius + tolerance ||
+            distance < Math.abs(first.radius - second.radius) - tolerance) return [];
+
+        const along = (first.radius ** 2 - second.radius ** 2 + distance ** 2) / (2 * distance);
+        const heightSquared = first.radius ** 2 - along ** 2;
+        if (heightSquared < -tolerance * scale) return [];
+
+        const unitX = deltaX / distance;
+        const unitY = deltaY / distance;
+        const base = new Point2D(first.center.x + along * unitX, first.center.y + along * unitY);
+        const height = Math.sqrt(Math.max(0, heightSquared));
+        const intersections = height <= tolerance
+            ? [base]
+            : [
+                new Point2D(base.x - unitY * height, base.y + unitX * height),
+                new Point2D(base.x + unitY * height, base.y - unitX * height)
+            ];
+        return intersections
+            .filter(point => GeometryUtils.isPointOnArc(first, point) && GeometryUtils.isPointOnArc(second, point))
+            .sort((pointA, pointB) =>
+                GeometryUtils.arcTraversalAngleD(first, pointA) - GeometryUtils.arcTraversalAngleD(first, pointB)
+            );
+    }
+
+    public static lineArcIntersectionPoints(
+        arc: Arc2D,
+        start: Point2D,
+        end: Point2D
+    ): Array<{ point: Point2D; ratio: number }> {
+        const deltaX = end.x - start.x;
+        const deltaY = end.y - start.y;
+        const lengthSquared = deltaX ** 2 + deltaY ** 2;
+        if (lengthSquared === 0) throw new Error('The line points must be distinct.');
+
+        const centerOffsetX = arc.center.x - start.x;
+        const centerOffsetY = arc.center.y - start.y;
+        const centerRatio = (centerOffsetX * deltaX + centerOffsetY * deltaY) / lengthSquared;
+        const closestX = start.x + centerRatio * deltaX;
+        const closestY = start.y + centerRatio * deltaY;
+        const distanceSquared = (arc.center.x - closestX) ** 2 + (arc.center.y - closestY) ** 2;
+        const radiusSquared = arc.radius ** 2;
+        const tolerance = GeometryUtils.INTERSECTION_TOLERANCE * Math.max(1, radiusSquared, distanceSquared);
+        if (distanceSquared > radiusSquared + tolerance) return [];
+
+        const ratioOffset = Math.sqrt(Math.max(0, radiusSquared - distanceSquared) / lengthSquared);
+        const ratios = ratioOffset <= GeometryUtils.INTERSECTION_TOLERANCE
+            ? [centerRatio]
+            : [centerRatio - ratioOffset, centerRatio + ratioOffset];
+        return ratios
+            .map(ratio => ({
+                ratio,
+                point: new Point2D(start.x + ratio * deltaX, start.y + ratio * deltaY)
+            }))
+            .filter(candidate => GeometryUtils.isPointOnArc(arc, candidate.point))
+            .sort((first, second) => first.ratio - second.ratio);
+    }
 
     public static calculateArcBoundingBox(
         center: Point2D,
