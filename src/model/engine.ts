@@ -1206,9 +1206,7 @@ export class PatternEngine {
         const labelOffset = appConfig.features.draggableReferencePointLabels
             ? element.referencePointLabelOffset
             : new Point2D();
-        if (element.drawingTool instanceof ToolPointAbsolute) {
-            elementGroup.add(element.drawingTool.createSvgOutput(element, labelOffset));
-        } else if (element.outputShape) {
+        if (element.outputShape) {
             const style = element.outputShape instanceof Text2D && this.currentDesignFile
                 ? {
                     ...element.getEffectiveStyle(),

@@ -1072,6 +1072,37 @@ describe('PatternEngine reference-point label dragging', () => {
         expect(point.referencePointLabelOffset).toEqual(new Point2D(0, 0));
         expect(selected).toBeUndefined();
     });
+
+    it('renders absolute points through the shared output-shape path', () => {
+        const point = new DrawnDesignElement({
+            id: 'absolute-point',
+            drawingTool: new ToolPointAbsolute('TPA')
+        });
+        const offset = new Point2D(8, -4);
+        point.referencePointLabelOffset = offset;
+        const output = new ReferencePoint2D(new Point2D(10, 20), point.id);
+        let renderedOffset: Point2D | undefined;
+        output.createSvgOutput = (_style, labelOffset) => {
+            renderedOffset = labelOffset;
+            return {} as any;
+        };
+        point.outputShape = output;
+
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [point] });
+        const group = {
+            attr: () => group,
+            addClass: () => group,
+            removeClass: () => group,
+            add: () => group
+        };
+        engine.primaryGroup = { group: () => group } as any;
+        (engine as any).renderedElementGroups = new Map();
+
+        (engine as any).renderDesignElement(point);
+
+        expect(renderedOffset).toBe(offset);
+    });
 });
 
 describe('PatternEngine value expression context', () => {
