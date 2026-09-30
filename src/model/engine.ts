@@ -966,6 +966,16 @@ export class PatternEngine {
         };
     }
 
+    public getExpressionBuilderContextForNewDesignParameter(): ExpressionBuilderContext {
+        const parameters = this.designServices.designElements.filter(
+            (element): element is DesignParameterElement => element instanceof DesignParameterElement
+        );
+        return {
+            scope: this.designServices.getExpressionScopeForElements(parameters),
+            items: this.designServices.getExpressionItemsForElements(parameters)
+        };
+    }
+
     public registerExpressionFunction(definition: ExpressionFunctionDefinition): void {
         this.designServices.expressionFunctionRegistry.register(definition);
     }

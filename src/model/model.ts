@@ -492,7 +492,10 @@ export class DesignServicesContainer {
     }
 
     public getExpressionItemsInScopeForElementId(elementId: string): ExpressionScopeItem[] {
-        const elements = this.getElementsInScopeForElementId(elementId);
+        return this.getExpressionItemsForElements(this.getElementsInScopeForElementId(elementId));
+    }
+
+    public getExpressionItemsForElements(elements: DesignElement[]): ExpressionScopeItem[] {
         const parameters: ExpressionScopeItem[] = elements
             .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement && !!element.name)
             .map(element => ({

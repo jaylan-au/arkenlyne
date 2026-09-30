@@ -993,6 +993,33 @@ describe('PatternEngine value expression context', () => {
             'elements["point"].y',
             'cad.geometry.double('
         ]);
+        const draftServices = new DesignServicesContainer();
+        const draftSource = new DesignParameterElement({ id: 'draft-source', name: 'waist', designServices: draftServices });
+        draftSource.setExpressionString('96');
+        draftServices.designElements.push(draftSource);
+        draftSource.executeOrderedUpdate();
+        const draftPoint = new DrawnDesignElement({ id: 'draft-point', designServices: draftServices });
+        draftPoint.setReferencePoint(new Point2D(1, 2));
+        draftServices.designElements.push(draftPoint);
+        const draftEngine = Object.create(PatternEngine.prototype) as PatternEngine;
+        draftEngine.designServices = draftServices;
+        draftEngine.registerExpressionFunction({
+            path: 'geometry.double',
+            displayName: 'Double',
+            signature: 'double(value)',
+            implementation: double
+        });
+
+        const newParameterContext = draftEngine.getExpressionBuilderContextForNewDesignParameter();
+        expect(newParameterContext.items.map(item => item.expression)).toEqual([
+            '$waist',
+            'cad.geometry.double('
+        ]);
+        expect(newParameterContext.scope).toEqual([
+            { $waist: 96 },
+            { elements: {} },
+            { cad: { geometry: { double } } }
+        ]);
         expect(engine.getValueExpressionContextForElementId('missing')).toBeUndefined();
     });
 

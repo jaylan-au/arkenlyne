@@ -1,7 +1,8 @@
 import { Component, h } from 'preact';
 import { DesignElement, DesignParameterElement } from '../model/model';
-import { PatternEngine } from '../model/engine';
-import { ModalDialog } from './ui-components';
+import { PatternEngine, type ExpressionBuilderContext } from '../model/engine';
+import { ValueExpression } from '../model/value-expression';
+import { ExpressionBuilderModal, ModalDialog } from './ui-components';
 
 type ParameterDraft = {
     id: string;
@@ -18,7 +19,11 @@ type ParameterDraft = {
 
 export class DesignParametersPage extends Component<
     { patternEngine: PatternEngine },
-    { rows: ParameterDraft[]; dependencyDialogId?: string }
+    {
+        rows: ParameterDraft[];
+        dependencyDialogId?: string;
+        expressionBuilder?: { rowId: string; context: ExpressionBuilderContext; initialExpression: string };
+    }
 > {
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
@@ -63,6 +68,31 @@ export class DesignParametersPage extends Component<
     private updateRow = (id: string, field: 'name' | 'description' | 'expression', value: string) => {
         this.setState(state => ({
             rows: state.rows.map(row => row.id === id ? { ...row, [field]: value, error: undefined } : row)
+        }));
+    };
+
+    private openExpressionBuilder = (row: ParameterDraft) => {
+        const context = row.isNew
+            ? this.props.patternEngine.getExpressionBuilderContextForNewDesignParameter()
+            : this.props.patternEngine.getExpressionBuilderContextForElementId(row.id);
+        if (!context) return;
+        this.setState({
+            expressionBuilder: {
+                rowId: row.id,
+                context,
+                initialExpression: row.expression
+            }
+        });
+    };
+
+    private saveBuiltExpression = (expression: string) => {
+        const rowId = this.state.expressionBuilder?.rowId;
+        if (!rowId) return;
+        this.setState(state => ({
+            rows: state.rows.map(row => row.id === rowId
+                ? { ...row, expression: `${ValueExpression.getExpressionIdentifier()}${expression}`, error: undefined }
+                : row),
+            expressionBuilder: undefined
         }));
     };
 
@@ -212,15 +242,24 @@ export class DesignParametersPage extends Component<
                                                 />
                                             </td>
                                             <td>
-                                                <input
-                                                    type="text"
-                                                    class="parameter-expression-input"
-                                                    value={row.expression}
-                                                    aria-label={`${row.id} value expression`}
-                                                    aria-invalid={!!row.error}
-                                                    placeholder="=$waist / 4"
-                                                    onInput={event => this.updateRow(row.id, 'expression', (event.currentTarget as HTMLInputElement).value)}
-                                                />
+                                                <div class="parameter-expression-control">
+                                                    <input
+                                                        type="text"
+                                                        class="parameter-expression-input"
+                                                        value={row.expression}
+                                                        aria-label={`${row.id} value expression`}
+                                                        aria-invalid={!!row.error}
+                                                        placeholder="=$waist / 4"
+                                                        onInput={event => this.updateRow(row.id, 'expression', (event.currentTarget as HTMLInputElement).value)}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        class="expression-builder-trigger"
+                                                        onClick={() => this.openExpressionBuilder(row)}
+                                                    >
+                                                        Build expression
+                                                    </button>
+                                                </div>
                                                 {row.error && <div class="parameter-row-error">{row.error}</div>}
                                             </td>
                                             <td><output class="parameter-current-value">{row.currentValue ?? '—'}</output></td>
@@ -308,6 +347,14 @@ export class DesignParametersPage extends Component<
                         </section>
                     </div>
                 </ModalDialog>
+                {this.state.expressionBuilder && (
+                    <ExpressionBuilderModal
+                        context={this.state.expressionBuilder.context}
+                        initialExpression={this.state.expressionBuilder.initialExpression}
+                        onSave={this.saveBuiltExpression}
+                        onClose={() => this.setState({ expressionBuilder: undefined })}
+                    />
+                )}
             </main>
         );
     }

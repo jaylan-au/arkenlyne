@@ -1102,6 +1102,13 @@ body.pattern-print-page-active #app {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
 }
 
+.parameter-expression-control {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
 .parameter-current-value {
     display: inline-block;
     padding-top: 7px;
