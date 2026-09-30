@@ -1,5 +1,6 @@
 import { Point2D, BoundingBox2D, GeometryUtils, ArcTypeR2D, Transform2D } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
+import { appConfig } from "../app-config";
 
 export type ShapeOutputStyle = {
     lineColor?: string;
@@ -344,16 +345,46 @@ export class ReferencePoint2D extends Shape2D {
         );
     }
 
-    public createSvgOutput(style?: ShapeOutputStyle): G {
+    public createSvgOutput(style?: ShapeOutputStyle, labelOffset = new Point2D()): G {
         const output = SVG().group();
         const standardStyle = ReferencePoint2D.standardStyle;
+        const useLabelOffset = appConfig.features.draggableReferencePointLabels;
+        const offsetX = useLabelOffset ? labelOffset.x : 0;
+        const offsetY = useLabelOffset ? labelOffset.y : 0;
         output.circle(this.pointRadius * 2)
             .center(this.point.x, this.point.y)
             .fill(standardStyle.fillColor)
             .stroke({ color: standardStyle.strokeColor, width: standardStyle.strokeWidth });
-        output.text(this.label ?? "")
+        const label = output.text(this.label ?? "")
             .addClass("reference-point-label")
-            .move(this.point.x + this.pointRadius + 2, this.point.y - this.pointRadius - 2);
+            .move(
+                this.point.x + this.pointRadius + 2 + offsetX,
+                this.point.y - this.pointRadius - 2 + offsetY
+            );
+        if (useLabelOffset) {
+            label.attr("data-reference-point-label", "true");
+            try {
+                const labelBounds = label.bbox();
+                const labelX = Math.max(labelBounds.x, Math.min(this.point.x, labelBounds.x + labelBounds.width));
+                const labelY = Math.max(labelBounds.y, Math.min(this.point.y, labelBounds.y + labelBounds.height));
+                const deltaX = labelX - this.point.x;
+                const deltaY = labelY - this.point.y;
+                const distance = Math.hypot(deltaX, deltaY);
+                if (distance > this.pointRadius + 4) {
+                    const startRatio = this.pointRadius / distance;
+                    output.line(
+                        this.point.x + deltaX * startRatio,
+                        this.point.y + deltaY * startRatio,
+                        labelX,
+                        labelY
+                    ).addClass("reference-point-leader")
+                        .stroke({ color: standardStyle.strokeColor, width: 0.6 })
+                        .attr("pointer-events", "none");
+                }
+            } catch {
+                // SVG text bounds are unavailable in non-browser rendering environments.
+            }
+        }
         for (const shape of this.constructionShapes) output.add(shape.createSvgOutput(style));
         return output;
     }

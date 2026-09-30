@@ -11,6 +11,7 @@ html, body {
     margin: 0;
     padding: 0;
     overflow: hidden;
+    font-family: sans-serif;
 }
 
 body {
@@ -42,6 +43,15 @@ body {
     font-family: var(--element-label-font-family, sans-serif);
     font-size: var(--element-label-font-size, 3mm);
     fill: var(--element-label-color, #172321);
+}
+
+.reference-point-label[data-reference-point-label] {
+    cursor: move;
+    user-select: none;
+}
+
+.reference-point-leader {
+    pointer-events: none;
 }
 
 #app {

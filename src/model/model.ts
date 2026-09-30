@@ -797,6 +797,7 @@ export class DrawnDesignElement extends DesignElement {
     drawingTool: DrawingTool | undefined;
     inputParameters!: DesignInputParameter[];
     referencePoint!: Point2D;
+    referencePointLabelOffset: Point2D;
     designStyle: DesignStyle | undefined;
     designLayers: DesignLayer[] | undefined;
     localStyle: LineStyleDescriptor;
@@ -809,6 +810,10 @@ export class DrawnDesignElement extends DesignElement {
         this.drawingToolId = init?.drawingToolId ?? "";
         this.drawingTool = init?.drawingTool;
         this.inputParameters = init?.inputParameters ?? [];
+        this.referencePointLabelOffset = new Point2D(
+            Number.isFinite(init?.referencePointLabelOffset?.x) ? init!.referencePointLabelOffset.x : 0,
+            Number.isFinite(init?.referencePointLabelOffset?.y) ? init!.referencePointLabelOffset.y : 0
+        );
         this.designStyle = init?.designStyle;
         this.designLayers = init?.designLayers;
         this.localStyle = init?.localStyle ?? new LineStyleDescriptor({
@@ -997,6 +1002,10 @@ export class DrawnDesignElement extends DesignElement {
             drawingToolId: this.drawingTool?.id ?? this.drawingToolId,
             designStyleName: this.designStyle?.styleName,
             designLayerNames: this.designLayers?.map(layer => layer.layerName),
+            referencePointLabelOffset: {
+                x: this.referencePointLabelOffset.x,
+                y: this.referencePointLabelOffset.y
+            },
             localStyle: serializeDesignValue(this.localStyle, orderInDesign),
             inputParameters: this.inputParameters.map(input => Object.fromEntries(
                 Object.entries(input).map(([key, value]) => [key, serializeDesignValue(value, orderInDesign)])
@@ -1619,6 +1628,10 @@ export class DesignFile {
                 drawingTool,
                 designStyle: element.designStyleName ? stylesByName.get(element.designStyleName) : undefined,
                 designLayers: (element.designLayerNames ?? []).map((name: string) => layersByName.get(name)).filter(Boolean),
+                referencePointLabelOffset: new Point2D(
+                    Number.isFinite(element.referencePointLabelOffset?.x) ? element.referencePointLabelOffset.x : 0,
+                    Number.isFinite(element.referencePointLabelOffset?.y) ? element.referencePointLabelOffset.y : 0
+                ),
                 localStyle: new LineStyleDescriptor(element.localStyle),
                 inputParameters: []
             });

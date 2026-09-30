@@ -835,6 +835,7 @@ describe('DesignFile JSON persistence', () => {
 
         const origin = file.addNewDrawnDesignElement(pointTool, board) as DrawnDesignElement;
         origin.name = 'Origin';
+        origin.referencePointLabelOffset = new Point2D(14, -8);
         origin.setInputParameterValue('X', new ValueExpression('$width / 4', { designServices }), false);
         origin.setInputParameterValue('Y', 12, false);
         origin.setInputParameterValue('visible', true, false);
@@ -862,6 +863,7 @@ describe('DesignFile JSON persistence', () => {
         expect(saved.designElements[2].inputParameters.find((input: any) => input.id === 'Sources').value).toEqual([
             { type: 'design-element-reference', id: origin.id }
         ]);
+        expect(saved.designElements[1].referencePointLabelOffset).toEqual({ x: 14, y: -8 });
         expect(saved.designElements[1].inputParameters.find((input: any) => input.id === 'visible')).toMatchObject({
             id: 'visible',
             inputType: ToolInputParameterType.BOOLEAN,
@@ -888,8 +890,17 @@ describe('DesignFile JSON persistence', () => {
         expect(restoredOffset.inputParameters.find(input => input.id === 'Sources')?.value).toEqual([restoredOrigin]);
         expect(restoredOrigin.referencePoint.x).toBe(24);
         expect(restoredOffset.referencePoint.y).toBe(17);
+        expect(restoredOrigin.referencePointLabelOffset).toEqual(new Point2D(14, -8));
         expect(restoredServices.designElementGraph.getDependencies(restoredOrigin.id)).toEqual([restoredWidth]);
         expect(restoredServices.designElementGraph.getDependencies(restoredOffset.id)).toEqual([restoredOrigin]);
+
+        const legacyData = JSON.parse(json);
+        delete legacyData.designElements[1].referencePointLabelOffset;
+        const legacyFile = DesignFile.fromJSONForLoad(
+            legacyData,
+            new DesignServicesContainer({ toolLibrary: [pointTool, offsetTool] })
+        );
+        expect((legacyFile.designElements[1] as DrawnDesignElement).referencePointLabelOffset).toEqual(new Point2D(0, 0));
     });
 
     it('saves and restores design font formats with defaults for older files', () => {

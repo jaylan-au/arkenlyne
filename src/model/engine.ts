@@ -30,6 +30,7 @@ import { ValueExpression } from "./value-expression";
 import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
 import { type ExpressionFunctionDefinition, type ExpressionScopeItem } from "./expression-functions";
 import { createStandardExpressionFunctionRegistry } from "./standard-expression-functions";
+import { appConfig } from "../app-config";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
@@ -206,6 +207,16 @@ export class PatternEngine {
 
     private enableCanvasNavigation(): void {
         const svgElement = this.canvas.node;
+        let labelDrag: {
+            pointerId: number;
+            element: DrawnDesignElement;
+            startClientX: number;
+            startClientY: number;
+            startPoint: Point2D;
+            startOffsetX: number;
+            startOffsetY: number;
+            moved: boolean;
+        } | undefined;
         let panGesture: { pointerId: number; x: number; y: number } | undefined;
         let selectionGesture: {
             pointerId: number;
@@ -257,6 +268,29 @@ export class PatternEngine {
                 svgElement.style.cursor = 'grabbing';
                 return;
             }
+            if (appConfig.features.draggableReferencePointLabels && event.button === 0) {
+                const label = target?.closest?.('[data-reference-point-label]');
+                const elementGroup = target?.closest?.('[data-design-element-id]');
+                const elementId = elementGroup?.getAttribute('data-design-element-id');
+                const element = this.designServices.designElements.find(candidate => candidate.id === elementId);
+                if (label && element instanceof DrawnDesignElement) {
+                    const startPoint = this.canvas.point(event.clientX, event.clientY);
+                    labelDrag = {
+                        pointerId: event.pointerId,
+                        element,
+                        startClientX: event.clientX,
+                        startClientY: event.clientY,
+                        startPoint: new Point2D(startPoint.x, startPoint.y),
+                        startOffsetX: element.referencePointLabelOffset.x,
+                        startOffsetY: element.referencePointLabelOffset.y,
+                        moved: false
+                    };
+                    this.pendingClickElementId = element.id;
+                    svgElement.setPointerCapture(event.pointerId);
+                    svgElement.style.cursor = 'grabbing';
+                    return;
+                }
+            }
             if (this.handleDesignAreaPointerDown(event)) return;
             if (event.button !== 0) return;
 
@@ -275,6 +309,21 @@ export class PatternEngine {
         });
 
         svgElement.addEventListener("pointermove", (event: PointerEvent) => {
+            if (labelDrag?.pointerId === event.pointerId) {
+                const clientDeltaX = event.clientX - labelDrag.startClientX;
+                const clientDeltaY = event.clientY - labelDrag.startClientY;
+                if (!labelDrag.moved && Math.hypot(clientDeltaX, clientDeltaY) < dragThreshold) return;
+
+                labelDrag.moved = true;
+                event.preventDefault();
+                const point = this.canvas.point(event.clientX, event.clientY);
+                labelDrag.element.referencePointLabelOffset = new Point2D(
+                    labelDrag.startOffsetX + point.x - labelDrag.startPoint.x,
+                    labelDrag.startOffsetY + point.y - labelDrag.startPoint.y
+                );
+                this.renderDesignElement(labelDrag.element);
+                return;
+            }
             const pieceDrag = this.patternPiecePreviewDrag;
             if (pieceDrag?.pointerId === event.pointerId) {
                 const piece = this.patternPiecePreviewElements.get(pieceDrag.pieceId);
@@ -310,6 +359,32 @@ export class PatternEngine {
         });
 
         const stopGesture = (event: PointerEvent, cancelled = false) => {
+            if (labelDrag?.pointerId === event.pointerId) {
+                const gesture = labelDrag;
+                labelDrag = undefined;
+                releasePointer(event.pointerId);
+                restoreCursor();
+                if (cancelled) {
+                    if (gesture.moved) {
+                        gesture.element.referencePointLabelOffset = new Point2D(
+                            gesture.startOffsetX,
+                            gesture.startOffsetY
+                        );
+                        this.renderDesignElement(gesture.element);
+                    }
+                    this.pendingClickElementId = undefined;
+                } else if (gesture.moved) {
+                    this.pendingClickElementId = undefined;
+                    this.suppressNextClick = true;
+                    setTimeout(() => { this.suppressNextClick = false; }, 0);
+                } else {
+                    this.pendingClickElementId = gesture.element.id;
+                    setTimeout(() => {
+                        if (this.pendingClickElementId === gesture.element.id) this.pendingClickElementId = undefined;
+                    }, 0);
+                }
+                return;
+            }
             const pieceDrag = this.patternPiecePreviewDrag;
             if (pieceDrag?.pointerId === event.pointerId) {
                 this.patternPiecePreviewDrag = undefined;
@@ -352,6 +427,20 @@ export class PatternEngine {
         svgElement.addEventListener("pointerup", event => stopGesture(event));
         svgElement.addEventListener("pointercancel", event => stopGesture(event, true));
         svgElement.addEventListener("lostpointercapture", () => {
+            if (labelDrag) {
+                const gesture = labelDrag;
+                labelDrag = undefined;
+                if (gesture.moved) {
+                    gesture.element.referencePointLabelOffset = new Point2D(
+                        gesture.startOffsetX,
+                        gesture.startOffsetY
+                    );
+                    this.renderDesignElement(gesture.element);
+                    this.suppressNextClick = true;
+                    setTimeout(() => { this.suppressNextClick = false; }, 0);
+                }
+                this.pendingClickElementId = undefined;
+            }
             panGesture = undefined;
             selectionGesture = undefined;
             this.selectionOverlayGroup.clear();
@@ -824,7 +913,8 @@ export class PatternEngine {
 
         const target = event.target as Element | null;
         const elementGroup = target?.closest?.("[data-design-element-id]");
-        const elementId = elementGroup?.getAttribute("data-design-element-id");
+        const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
+        this.pendingClickElementId = undefined;
         const designElement = this.designServices.designElements.find(element => element.id === elementId);
         if (activeSelection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS) {
             if (designElement && this.isDesignElementSelectable(designElement)) {
@@ -1113,8 +1203,11 @@ export class PatternEngine {
         }
         this.updateDesignElementSelectableClass(element.id, elementGroup);
         this.renderedElementGroups.set(element.id, elementGroup);
+        const labelOffset = appConfig.features.draggableReferencePointLabels
+            ? element.referencePointLabelOffset
+            : new Point2D();
         if (element.drawingTool instanceof ToolPointAbsolute) {
-            elementGroup.add(element.drawingTool.createSvgOutput(element));
+            elementGroup.add(element.drawingTool.createSvgOutput(element, labelOffset));
         } else if (element.outputShape) {
             const style = element.outputShape instanceof Text2D && this.currentDesignFile
                 ? {
@@ -1124,7 +1217,9 @@ export class PatternEngine {
                     fontSize: this.currentDesignFile.textElementFontFormat.sizeMm
                 }
                 : element.getEffectiveStyle();
-            elementGroup.add(element.outputShape.createSvgOutput(style));
+            elementGroup.add(element.outputShape instanceof ReferencePoint2D
+                ? element.outputShape.createSvgOutput(style, labelOffset)
+                : element.outputShape.createSvgOutput(style));
             if (element.outputShape instanceof Arc2D) {
                 elementGroup.path(element.outputShape.getSVGPathData())
                     .fill('none')

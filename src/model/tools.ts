@@ -61,9 +61,9 @@ export class ToolPointAbsolute extends DrawingTool {
         return returnedShape;
     }
 
-    public createSvgOutput(designElement: DrawnDesignElement): G {
+    public createSvgOutput(designElement: DrawnDesignElement, labelOffset = new Point2D()): G {
         return designElement.outputShape instanceof ReferencePoint2D
-            ? designElement.outputShape.createSvgOutput(designElement.getEffectiveStyle())
+            ? designElement.outputShape.createSvgOutput(designElement.getEffectiveStyle(), labelOffset)
             : SVG().group();
     }
 

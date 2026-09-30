@@ -981,6 +981,99 @@ describe('PatternEngine zoom to fit', () => {
     });
 });
 
+describe('PatternEngine reference-point label dragging', () => {
+    const createLabelEngine = (element: DrawnDesignElement) => {
+        const listeners = new Map<string, (event: any) => void>();
+        const capturedPointers = new Set<number>();
+        const canvasNode = {
+            style: { cursor: '' },
+            addEventListener: (name: string, listener: (event: any) => void) => listeners.set(name, listener),
+            setPointerCapture: (pointerId: number) => capturedPointers.add(pointerId),
+            hasPointerCapture: (pointerId: number) => capturedPointers.has(pointerId),
+            releasePointerCapture: (pointerId: number) => capturedPointers.delete(pointerId),
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 })
+        };
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        engine.defaultViewBox = { x: 0, y: 0, width: 210, height: 297 };
+        engine.canvas = {
+            node: canvasNode,
+            point: (x: number, y: number) => new Point2D(x / 2, y / 2),
+            viewbox: () => ({ x: 0, y: 0, width: 210, height: 297 })
+        } as any;
+        (engine as any).selectionOverlayGroup = { clear: () => {} };
+        (engine as any).renderedElementGroups = new Map([[element.id, { addClass: () => {}, removeClass: () => {} }]]);
+        (engine as any).renderDesignElement = () => {};
+        (engine as any).enableCanvasNavigation();
+
+        const labelTarget = {
+            closest: (selector: string) => selector === '[data-reference-point-label]'
+                ? labelTarget
+                : selector === '[data-design-element-id]'
+                    ? { getAttribute: () => element.id }
+                    : null
+        };
+        return { engine, listeners, canvasNode, labelTarget };
+    };
+
+    it('moves the label in design coordinates without selecting the point', () => {
+        const point = new DrawnDesignElement({ id: 'point' });
+        point.outputShape = new ReferencePoint2D(new Point2D(0, 0), point.id);
+        const { engine, listeners, canvasNode, labelTarget } = createLabelEngine(point);
+        let selected: DesignAreaSelection | undefined;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; });
+
+        listeners.get('pointerdown')!({
+            target: labelTarget, button: 0, pointerId: 1, clientX: 100, clientY: 100
+        });
+        listeners.get('pointermove')!({
+            pointerId: 1, clientX: 140, clientY: 120, preventDefault: () => {}
+        });
+        listeners.get('pointerup')!({ pointerId: 1 });
+        listeners.get('click')!({ target: canvasNode } as MouseEvent);
+
+        expect(point.referencePointLabelOffset).toEqual(new Point2D(20, 10));
+        expect(selected).toBeUndefined();
+    });
+
+    it('keeps click-to-pick behavior when the label is not dragged', () => {
+        const point = new DrawnDesignElement({ id: 'point' });
+        point.outputShape = new ReferencePoint2D(new Point2D(0, 0), point.id);
+        const { engine, listeners, canvasNode, labelTarget } = createLabelEngine(point);
+        let selected: DesignAreaSelection | undefined;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; });
+
+        listeners.get('pointerdown')!({
+            target: labelTarget, button: 0, pointerId: 1, clientX: 100, clientY: 100
+        });
+        listeners.get('pointerup')!({ pointerId: 1 });
+        listeners.get('click')!({ target: canvasNode } as MouseEvent);
+
+        expect(point.referencePointLabelOffset).toEqual(new Point2D(0, 0));
+        expect(selected).toBe(point.outputShape);
+    });
+
+    it('rolls back an interrupted drag and suppresses its click', () => {
+        const point = new DrawnDesignElement({ id: 'point' });
+        point.outputShape = new ReferencePoint2D(new Point2D(0, 0), point.id);
+        const { engine, listeners, canvasNode, labelTarget } = createLabelEngine(point);
+        let selected: DesignAreaSelection | undefined;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, value => { selected = value; });
+
+        listeners.get('pointerdown')!({
+            target: labelTarget, button: 0, pointerId: 1, clientX: 100, clientY: 100
+        });
+        listeners.get('pointermove')!({
+            pointerId: 1, clientX: 140, clientY: 120, preventDefault: () => {}
+        });
+        listeners.get('lostpointercapture')!({});
+        listeners.get('click')!({ target: canvasNode } as MouseEvent);
+
+        expect(point.referencePointLabelOffset).toEqual(new Point2D(0, 0));
+        expect(selected).toBeUndefined();
+    });
+});
+
 describe('PatternEngine value expression context', () => {
     it('provides expression values, element outputs, and registered functions in scope', () => {
         const designServices = new DesignServicesContainer();
