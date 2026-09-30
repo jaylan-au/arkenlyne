@@ -21,6 +21,7 @@ import {
     ToolReflectCopy,
     ToolRotateCopy,
     ToolTextAtPoint,
+    ToolPrintedMarkerPoint,
     ToolTranslateCopy,
     ToolTranslatedCopy
 } from "./tools";
@@ -1345,6 +1346,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolReflectCopy("TREFLECT"));
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
         this.addToolToLibrary(new ToolTextAtPoint('TTAP'));
+        this.addToolToLibrary(new ToolPrintedMarkerPoint('TPMP'));
         this.addToolToLibrary(new ToolPointDeltaXY('TPDXY'));
         this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
         this.addToolToLibrary(new ToolPointTangentToArcEnd('TPTAE'));

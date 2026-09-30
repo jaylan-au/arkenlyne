@@ -24,6 +24,7 @@ import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.s
 import translateCopyIcon from '../assets/icon-translate-copy.svg';
 import rotateCopyIcon from '../assets/icon-rotate-copy.svg';
 import reflectCopyIcon from '../assets/icon-reflect-copy.svg';
+import printedMarkerPointIcon from '../assets/icon-printed-marker-point.svg';
 import zoomToFitIcon from '../assets/icon-zoom-to-fit.svg';
 import { ToolTranslatedCopy } from '../model/tools';
 
@@ -127,6 +128,7 @@ const toolIcons: Record<string, string> = {
     'icon-translate-copy': translateCopyIcon,
     'icon-rotate-copy': rotateCopyIcon,
     'icon-reflect-copy': reflectCopyIcon,
+    'icon-printed-marker-point': printedMarkerPointIcon,
 };
 
 /**

@@ -3,8 +3,8 @@ import { DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, TransformOperationElement } from './model';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
-import { Arc2D, ReferencePoint2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
@@ -15,7 +15,7 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TABPWH', 'TAWP', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPMP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TABPWH', 'TAWP', 'TFBL'
         ]);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TPTAE')).toBeInstanceOf(ToolPointTangentToArcEnd);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TAWP')).toBeInstanceOf(ToolArcWaveBetweenPoints);
@@ -23,6 +23,7 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.getToolLibrary().find(tool => tool.id === 'TPLAI')).toBeInstanceOf(ToolPointAtLineArcIntersection);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TTAP')).toBeInstanceOf(ToolTextAtPoint);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TPMP')).toBeInstanceOf(ToolPrintedMarkerPoint);
     });
 
     it('selects a drawn design element in single design-element selection mode', () => {
@@ -62,6 +63,50 @@ describe('PatternEngine design element clicks', () => {
         expect(output.rotationPivot).toEqual(pivot.point);
         expect(designElement.outputShape).toBe(output);
         expect(designElement.getReferencePoint()).toEqual(output.position);
+    });
+
+    it('creates a printed cross marker and labels its offset center', () => {
+        const tool = new ToolPrintedMarkerPoint('TPMP');
+        const designElement = new DrawnDesignElement({ id: 'printed-marker' });
+        const source = new ReferencePoint2D(new Point2D(10, 20), 'source');
+
+        const output = tool.execute(designElement, {
+            At: source,
+            MarkerSize: 5,
+            Label: 'P1',
+            LabelAngle: 35,
+            OffsetX: 3,
+            OffsetY: -2
+        }) as ShapeGroup2D;
+
+        const horizontal = output.shapes.get('Horizontal') as Line2D;
+        const vertical = output.shapes.get('Vertical') as Line2D;
+        const label = output.shapes.get('Label') as Text2D;
+        expect(horizontal.start).toEqual(new Point2D(10.5, 18));
+        expect(horizontal.end).toEqual(new Point2D(15.5, 18));
+        expect(vertical.start).toEqual(new Point2D(13, 15.5));
+        expect(vertical.end).toEqual(new Point2D(13, 20.5));
+        expect(label.text).toBe('P1');
+        expect(label.position).toEqual(new Point2D(17.5, 13.5));
+        expect(label.rotationD).toBe(35);
+        expect(label.rotationPivot).toEqual(new Point2D(13, 18));
+        expect(designElement.outputShape).toBe(output);
+        expect(designElement.getReferencePoint()).toEqual(new Point2D(13, 18));
+    });
+
+    it('uses the documented printed marker defaults and rejects invalid size', () => {
+        const tool = new ToolPrintedMarkerPoint('TPMP');
+        expect(tool.toolParameters.map(parameter => [parameter.id, parameter.defaultValue])).toEqual([
+            ['At', undefined], ['MarkerSize', 5], ['Label', ''], ['LabelAngle', 0], ['OffsetX', 0], ['OffsetY', 0]
+        ]);
+        expect(() => tool.execute(new DrawnDesignElement({ id: 'invalid-marker' }), {
+            At: new ReferencePoint2D(new Point2D(0, 0)),
+            MarkerSize: 0,
+            Label: '',
+            LabelAngle: 0,
+            OffsetX: 0,
+            OffsetY: 0
+        })).toThrow(/positive marker size/);
     });
 
     it('preserves event listeners when design services are reset', () => {
