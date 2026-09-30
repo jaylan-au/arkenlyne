@@ -45,6 +45,19 @@ export class SidebarSection extends Component<{
     }
 }
 
+export const ZoomToFitButton = ({ onZoomToFit }: { onZoomToFit?: () => void }) => (
+    <button
+        type="button"
+        class="zoom-to-fit-button"
+        aria-label="Zoom to fit all"
+        title="Zoom to fit all design geometry"
+        onClick={onZoomToFit}
+    >
+        <img src={zoomToFitIcon} alt="" />
+        <span>Zoom to fit all</span>
+    </button>
+);
+
 export class ElementSearch extends Component<{
     elements: DrawnDesignElement[];
     onZoomToElement: (elementId: string) => void;
@@ -63,8 +76,7 @@ export class ElementSearch extends Component<{
             : [];
 
         return (
-            <section class="element-search">
-                <h2>Find Element</h2>
+            <div class="element-search">
                 <label class="element-search-field">
                     <span>Search</span>
                     <input
@@ -89,7 +101,7 @@ export class ElementSearch extends Component<{
                         </ul>
                     ) : <p class="element-search-empty">No elements found</p>
                 )}
-            </section>
+            </div>
         );
     }
 }
@@ -477,16 +489,7 @@ export class PropertyInspector extends Component<{
 
     private renderZoomToFitButton = () => (
         <div class="inspector-footer">
-            <button
-                type="button"
-                class="zoom-to-fit-button"
-                aria-label="Zoom to fit all"
-                title="Zoom to fit all design geometry"
-                onClick={this.props.onZoomToFit}
-            >
-                <img src={zoomToFitIcon} alt="" />
-                <span>Zoom to fit all</span>
-            </button>
+            <ZoomToFitButton onZoomToFit={this.props.onZoomToFit} />
         </div>
     );
 

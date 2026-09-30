@@ -936,10 +936,10 @@ describe('PatternEngine zoom to fit', () => {
         expect(engine.zoomToFitAll()).toBe(true);
         expect(fittedViewBox).toBeDefined();
         expect(fittedViewBox![2] / fittedViewBox![3]).toBeCloseTo(2);
-        expect(fittedViewBox![0]).toBeLessThan(6);
-        expect(fittedViewBox![1]).toBeLessThan(0);
-        expect(fittedViewBox![0] + fittedViewBox![2]).toBeGreaterThan(110);
-        expect(fittedViewBox![1] + fittedViewBox![3]).toBeGreaterThan(24);
+        expect(6 - fittedViewBox![0]).toBeCloseTo(20.8);
+        expect(-fittedViewBox![1]).toBeCloseTo(24.4);
+        expect(fittedViewBox![0] + fittedViewBox![2] - 110).toBeCloseTo(20.8);
+        expect(fittedViewBox![1] + fittedViewBox![3] - 24).toBeCloseTo(24.4);
     });
 
     it('zooms to rendered element IDs with padding without changing selection or emitting click events', () => {

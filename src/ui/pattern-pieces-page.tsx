@@ -1,5 +1,6 @@
 import { Component, h } from 'preact';
 import { DesignAreaSelectMode, PatternEngine } from '../model/engine';
+import { ElementSearch, SidebarSection, ZoomToFitButton } from './ui-components';
 import {
     DesignStyle,
     DrawnDesignElement,
@@ -399,6 +400,20 @@ export class PatternPiecesPage extends Component<
                     </div>
                     <button type="button" class="pattern-primary-button" onClick={this.createPiece}>New piece</button>
                 </header>
+                <div class="pattern-piece-navigation-sections">
+                    <SidebarSection title="View" initiallyOpen={false}>
+                        <ZoomToFitButton onZoomToFit={() => this.props.patternEngine.zoomToFitAll()} />
+                    </SidebarSection>
+                    <SidebarSection title="Find Element" initiallyOpen={false}>
+                        <ElementSearch
+                            elements={(this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
+                                (element): element is DrawnDesignElement =>
+                                    element instanceof DrawnDesignElement && !!element.outputShape
+                            )}
+                            onZoomToElement={elementId => this.props.patternEngine.zoomToDesignElements([elementId])}
+                        />
+                    </SidebarSection>
+                </div>
                 <section class="pattern-piece-list" aria-label="Pattern pieces">
                     {pieces.length ? pieces.map(item => (
                         <div class={`pattern-piece-list-row${item.id === piece?.id ? ' is-active' : ''}`} key={item.id}>

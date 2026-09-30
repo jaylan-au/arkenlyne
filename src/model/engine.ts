@@ -1016,7 +1016,7 @@ export class PatternEngine {
         );
     }
 
-    public zoomToFitAll(paddingRatio = 0.08): boolean {
+    public zoomToFitAll(paddingRatio = 0.2): boolean {
         const bounds = this.getDesignBounds();
         if (!bounds) return false;
 

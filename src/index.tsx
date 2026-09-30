@@ -87,13 +87,15 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                         getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
                     />
                 </SidebarSection>
-                <ElementSearch
-                    elements={patternEngine.designServices.designElements.filter(
-                        (element): element is DrawnDesignElement =>
-                            element instanceof DrawnDesignElement && !!element.outputShape
-                    )}
-                    onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
-                />
+                <SidebarSection title="Find Element" initiallyOpen={false}>
+                    <ElementSearch
+                        elements={patternEngine.designServices.designElements.filter(
+                            (element): element is DrawnDesignElement =>
+                                element instanceof DrawnDesignElement && !!element.outputShape
+                        )}
+                        onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
+                    />
+                </SidebarSection>
             </div>
             <div
                 ref={props.toolPaletteRef}
