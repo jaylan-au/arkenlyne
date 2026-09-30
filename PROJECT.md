@@ -52,5 +52,14 @@ npm test
 npm run build
 ```
 
+## Optional Splash Content
+
+The splash screen is shown by default and can be bypassed with `?nosplash=1`. Build-time Vite
+variables control optional content:
+
+- `VITE_SPLASH_TEMPLATE_FILE` — filename of a design JSON placed directly in `src/assets/`;
+  setting it adds a template-start option.
+- `VITE_SPLASH_GUIDE_URL` — external URL for the online guide link.
+
 See `AGENTS.md` for repository conventions. The application is actively evolving; treat the UI
 and the user guide as the source of truth for currently available workflows.
