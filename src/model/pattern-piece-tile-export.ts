@@ -1,5 +1,5 @@
-import { DesignStyle, PatternPieceElement, PrintedOutputOptions } from './model';
-import { getPatternPiecePreviewPaths } from './pattern-piece-export';
+import { DesignStyle, FontFaceProperties, PatternPieceElement, PrintedOutputOptions } from './model';
+import { getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
 import {
     PatternPrintLayout,
     PRINT_PAGE_CALIBRATION_GUTTER_MM
@@ -46,17 +46,13 @@ function renderPlacedPiece(
     piece: PatternPieceElement,
     placement: PatternPrintLayout['placements'][number],
     transform: string,
-    styles: DesignStyle[]
+    styles: DesignStyle[],
+    textElementFontFormat?: FontFaceProperties
 ): string {
     const paths = getPatternPiecePreviewPaths(piece, styles);
     const boundary = `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
     const features = paths.features.map(feature => {
-        const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
-        const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
-        const dashAttribute = feature.lineStyle.dashStyle
-            ? ` stroke-dasharray="${escapeXml(feature.lineStyle.dashStyle)}"`
-            : '';
-        return `<path${roleAttribute}${styleAttribute} d="${feature.path}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>`;
+        return renderPatternPieceFeatureSvg(feature, textElementFontFormat);
     }).join('');
     return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
 }
@@ -64,7 +60,8 @@ function renderPlacedPiece(
 export function exportPatternPrintLayoutSvg(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
-    styles: DesignStyle[] = []
+    styles: DesignStyle[] = [],
+    textElementFontFormat?: FontFaceProperties
 ): string {
     if (!layout.placements.length || layout.layoutWidthMm <= 0 || layout.layoutHeightMm <= 0) {
         throw new Error('There are no packed pieces to export.');
@@ -73,7 +70,7 @@ export function exportPatternPrintLayoutSvg(
     const contents = layout.placements.map(placement => {
         const piece = piecesById.get(placement.pieceId);
         if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
-        return renderPlacedPiece(piece, placement, getFullLayoutPlacementTransform(placement), styles);
+        return renderPlacedPiece(piece, placement, getFullLayoutPlacementTransform(placement), styles, textElementFontFormat);
     }).join('');
     const width = format(layout.layoutWidthMm);
     const height = format(layout.layoutHeightMm);
@@ -84,7 +81,8 @@ export function exportPatternPrintPageSvgs(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
     options: PrintedOutputOptions,
-    styles: DesignStyle[] = []
+    styles: DesignStyle[] = [],
+    textElementFontFormat?: FontFaceProperties
 ): string[] {
     const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
     const pages: string[] = [];
@@ -96,7 +94,7 @@ export function exportPatternPrintPageSvgs(
                 const piece = piecesById.get(placement.pieceId);
                 if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
                 const transform = getPlacementTransform(placement, options, tileX, tileY);
-                return renderPlacedPiece(piece, placement, transform, styles);
+                return renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat);
             }).join('');
 
             const pageNumber = row * layout.tileColumns + column + 1;

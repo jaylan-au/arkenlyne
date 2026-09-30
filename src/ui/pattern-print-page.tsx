@@ -56,9 +56,19 @@ export class PatternPrintPage extends Component<
         const algorithmResults = PRINT_LAYOUT_ALGORITHMS.map(({ id, label }) => {
             try {
                 const algorithmOptions = new PrintedOutputOptions({ ...options, layoutAlgorithm: id });
-                const layout = buildPatternPiecePrintLayout(pieces, algorithmOptions);
+                const layout = buildPatternPiecePrintLayout(
+                    pieces,
+                    algorithmOptions,
+                    this.props.patternEngine.currentDesignFile?.textElementFontFormat.sizeMm ?? 4
+                );
                 const pageSvgs = layout.placements.length
-                    ? exportPatternPrintPageSvgs(pieces, layout, algorithmOptions, this.props.patternEngine.currentDesignFile?.getStyles() ?? [])
+                    ? exportPatternPrintPageSvgs(
+                        pieces,
+                        layout,
+                        algorithmOptions,
+                        this.props.patternEngine.currentDesignFile?.getStyles() ?? [],
+                        this.props.patternEngine.currentDesignFile?.textElementFontFormat
+                    )
                     : [];
                 return { algorithm: id, label, layout, pageSvgs };
             } catch (error) {
@@ -106,7 +116,8 @@ export class PatternPrintPage extends Component<
                 this.getPieces(),
                 layout,
                 options,
-                this.props.patternEngine.currentDesignFile?.getStyles() ?? []
+                this.props.patternEngine.currentDesignFile?.getStyles() ?? [],
+                this.props.patternEngine.currentDesignFile?.textElementFontFormat
             );
             if (!blob.size) throw new Error('PDF generation produced an empty file.');
             const url = URL.createObjectURL(blob);
@@ -133,7 +144,8 @@ export class PatternPrintPage extends Component<
             const svg = exportPatternPrintLayoutSvg(
                 this.getPieces(),
                 layout,
-                this.props.patternEngine.currentDesignFile?.getStyles() ?? []
+                this.props.patternEngine.currentDesignFile?.getStyles() ?? [],
+                this.props.patternEngine.currentDesignFile?.textElementFontFormat
             );
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
             const anchor = document.createElement('a');

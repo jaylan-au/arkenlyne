@@ -25,7 +25,7 @@ import {
     ToolTranslateCopy,
     ToolTranslatedCopy
 } from "./tools";
-import { Arc2D, ReferencePoint2D, Text2D } from "./shapes";
+import { Arc2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
@@ -194,12 +194,23 @@ export class PatternEngine {
                     fold: { color: '#e38a65', width: 0.55, dash: '4 2' },
                     stitch: { color: '#72b8aa', width: 0.35, dash: '1 1.5' }
                 }[feature.role];
-                const line = group.path(feature.path).fill('none').stroke({
-                    color: legacyStyle?.color ?? feature.lineStyle.lineColor,
-                    width: legacyStyle?.width ?? feature.lineStyle.lineWidth
-                });
-                const dash = legacyStyle?.dash ?? feature.lineStyle.dashStyle;
-                if (dash) line.attr('stroke-dasharray', dash);
+                if (feature.kind === 'path') {
+                    const line = group.path(feature.path).fill('none').stroke({
+                        color: legacyStyle?.color ?? feature.lineStyle.lineColor,
+                        width: legacyStyle?.width ?? feature.lineStyle.lineWidth
+                    });
+                    const dash = legacyStyle?.dash ?? feature.lineStyle.dashStyle;
+                    if (dash) line.attr('stroke-dasharray', dash);
+                } else {
+                    const style = legacyStyle
+                        ? new LineStyleDescriptor({
+                            lineColor: legacyStyle.color,
+                            lineWidth: legacyStyle.width,
+                            dashStyle: legacyStyle.dash ?? ''
+                        })
+                        : feature.lineStyle;
+                    group.add(this.createDesignShapeSvgOutput(feature.element.outputShape!, style));
+                }
             }
             this.patternPiecePreviewGroups.set(piece.id, group);
             this.patternPiecePreviewElements.set(piece.id, piece);
@@ -1208,17 +1219,9 @@ export class PatternEngine {
             ? element.referencePointLabelOffset
             : new Point2D();
         if (element.outputShape) {
-            const style = element.outputShape instanceof Text2D && this.currentDesignFile
-                ? {
-                    ...element.getEffectiveStyle(),
-                    lineColor: this.currentDesignFile.textElementFontFormat.color,
-                    fontFamily: this.currentDesignFile.textElementFontFormat.type,
-                    fontSize: this.currentDesignFile.textElementFontFormat.sizeMm
-                }
-                : element.getEffectiveStyle();
             elementGroup.add(element.outputShape instanceof ReferencePoint2D
-                ? element.outputShape.createSvgOutput(style, labelOffset)
-                : element.outputShape.createSvgOutput(style));
+                ? element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset)
+                : this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));
             if (element.outputShape instanceof Arc2D) {
                 elementGroup.path(element.outputShape.getSVGPathData())
                     .fill('none')
@@ -1226,6 +1229,28 @@ export class PatternEngine {
                     .attr('pointer-events', 'stroke');
             }
         }
+    }
+
+    private createDesignShapeSvgOutput(shape: Shape2D, style: LineStyleDescriptor): G {
+        if (shape instanceof Text2D) {
+            const textFormat = this.currentDesignFile?.textElementFontFormat;
+            return shape.createSvgOutput(textFormat
+                ? {
+                    ...style,
+                    lineColor: textFormat.color,
+                    fontFamily: textFormat.type,
+                    fontSize: textFormat.sizeMm
+                }
+                : style);
+        }
+        if (shape instanceof ShapeGroup2D) {
+            const output = SVG().group();
+            for (const child of shape.shapes.values()) {
+                output.add(this.createDesignShapeSvgOutput(child, style));
+            }
+            return output;
+        }
+        return shape.createSvgOutput(style);
     }
 
     public addToolToLibrary(tool: DrawingTool): void {

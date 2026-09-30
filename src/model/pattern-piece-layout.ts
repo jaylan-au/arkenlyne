@@ -387,7 +387,8 @@ function isBetterCandidate(candidate: PackedCandidate, current: PackedCandidate 
 
 export function buildPatternPiecePrintLayout(
     pieces: PatternPieceElement[],
-    options: PrintedOutputOptions
+    options: PrintedOutputOptions,
+    textFontSizeMm = 4
 ): PatternPrintLayout {
     const page = PRINTED_PAGE_SIZES[options.pageSize];
     if (!page) throw new Error('Choose A4 or A3 as the printed page size.');
@@ -422,7 +423,7 @@ export function buildPatternPiecePrintLayout(
                 validatePatternPieceFeaturePath(feature.pathItems, 1, options.allowLargePatternPieceGaps).errors
             )
         ];
-        const bounds = piece.getBoundingBox();
+        const bounds = piece.getBoundingBox(textFontSizeMm);
         if (!bounds) errors.push('Piece has no usable geometry bounds.');
         if (options.printPieceCopies && (!Number.isInteger(piece.quantity) || piece.quantity < 1)) {
             errors.push('Piece quantity must be a positive whole number when printing requested copies.');

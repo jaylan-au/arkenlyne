@@ -1,12 +1,12 @@
 import { Point2D } from './geometry';
-import { DesignStyle, LineStyleDescriptor, PatternPieceElement, PatternPieceFeature, PatternPieceFeatureRole, PatternPiecePathItem } from './model';
+import { DesignStyle, DrawnDesignElement, FontFaceProperties, LineStyleDescriptor, PatternPieceElement, PatternPieceFeature, PatternPieceFeatureRole, PatternPiecePathItem } from './model';
 import {
     distanceBetweenPoints,
     getPatternPieceBoundaryEndpoints,
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { Arc2D } from './shapes';
+import { Arc2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, ShapeGroup2D, Text2D } from './shapes';
 
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
@@ -16,6 +16,20 @@ const LEGACY_FEATURE_STYLES: Record<PatternPieceFeatureRole, LineStyleDescriptor
     fold: new LineStyleDescriptor({ lineWidth: 0.25, lineColor: '#c04f26', dashStyle: '4 2' }),
     stitch: new LineStyleDescriptor({ lineWidth: 0.25, lineColor: '#326c60', dashStyle: '1 1.5' })
 };
+const DEFAULT_TEXT_FORMAT: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'> = {
+    type: 'sans-serif',
+    sizeMm: 4,
+    color: '#172321'
+};
+
+export type PatternPieceFeaturePreview = {
+    role?: PatternPieceFeatureRole;
+    styleName?: string;
+    lineStyle: LineStyleDescriptor;
+} & (
+    | { kind: 'path'; path: string }
+    | { kind: 'text' | 'marker'; element: DrawnDesignElement }
+);
 
 function format(value: number): string {
     return Number(value.toFixed(4)).toString();
@@ -96,19 +110,71 @@ function getFeatureStyle(feature: PatternPieceFeature, styles: DesignStyle[]): L
 
 export function getPatternPiecePreviewPaths(piece: PatternPieceElement, styles: DesignStyle[] = []): {
     boundary: string;
-    features: { role?: PatternPieceFeatureRole; styleName?: string; path: string; lineStyle: LineStyleDescriptor }[];
+    features: PatternPieceFeaturePreview[];
 } {
     return {
         boundary: piece.boundarySegments.length ? getPathData(piece.boundarySegments, true) : '',
         features: piece.features
             .filter(feature => feature.pathItems.length > 0)
-            .map(feature => ({
-                role: feature.role,
-                styleName: feature.styleName,
-                path: getPathData(feature.pathItems, false),
-                lineStyle: getFeatureStyle(feature, styles)
-            }))
+            .map(feature => {
+                const item = feature.pathItems[0];
+                const isStandalone = feature.pathItems.length === 1 && item.element &&
+                    (item.kind === 'text' && item.element.outputShape instanceof Text2D ||
+                        item.kind === 'marker' && isPrintedMarkerPointShape(item.element.outputShape));
+                const properties = {
+                    role: feature.role,
+                    styleName: feature.styleName,
+                    lineStyle: getFeatureStyle(feature, styles)
+                };
+                if (isStandalone) {
+                    return { ...properties, kind: item.kind, element: item.element } as PatternPieceFeaturePreview;
+                }
+                return {
+                    ...properties,
+                    kind: 'path',
+                    path: getPathData(feature.pathItems, false)
+                };
+            })
     };
+}
+
+function renderText(text: Text2D, textFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'>): string {
+    const rotation = text.rotationD
+        ? ` transform="rotate(${format(text.rotationD)} ${format(text.position.x)} ${format(text.position.y)})"`
+        : '';
+    return `<text x="${format(text.position.x)}" y="${format(text.position.y)}" dominant-baseline="hanging" font-family="${escapeXml(textFormat.type)}" font-size="${format(textFormat.sizeMm)}" fill="${escapeXml(textFormat.color)}"${rotation}>${escapeXml(text.text)}</text>`;
+}
+
+export function renderPatternPieceFeatureSvg(
+    feature: PatternPieceFeaturePreview,
+    textFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'> = DEFAULT_TEXT_FORMAT
+): string {
+    const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
+    const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
+    if (feature.kind === 'path') {
+        const dashAttribute = feature.lineStyle.dashStyle
+            ? ` stroke-dasharray="${escapeXml(feature.lineStyle.dashStyle)}"`
+            : '';
+        return `<path${roleAttribute}${styleAttribute} d="${feature.path}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>`;
+    }
+
+    const shape = feature.element.outputShape;
+    const textShape = shape instanceof Text2D
+        ? shape
+        : isPrintedMarkerPointShape(shape) ? shape.shapes.get('Label') as Text2D : undefined;
+    if (!textShape) return '';
+    const textSvg = renderText(textShape, textFormat);
+    if (feature.kind === 'text') return `<g${roleAttribute}${styleAttribute}>${textSvg}</g>`;
+
+    const marker = shape as ShapeGroup2D;
+    const lines = [marker.shapes.get('Horizontal'), marker.shapes.get('Vertical')]
+        .filter((line): line is Line2D => line instanceof Line2D)
+        .map(line => `M ${format(line.start.x)} ${format(line.start.y)} L ${format(line.end.x)} ${format(line.end.y)}`)
+        .join(' ');
+    const dashAttribute = feature.lineStyle.dashStyle
+        ? ` stroke-dasharray="${escapeXml(feature.lineStyle.dashStyle)}"`
+        : '';
+    return `<g${roleAttribute}${styleAttribute}><path d="${lines}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>${textSvg}</g>`;
 }
 
 function angleIsOnArc(angle: number, start: number, direction: number, sweep: number): boolean {
@@ -116,12 +182,17 @@ function angleIsOnArc(angle: number, start: number, direction: number, sweep: nu
     return progress <= sweep + 1e-8;
 }
 
-function collectPiecePoints(piece: PatternPieceElement): Point2D[] {
+function collectPiecePoints(piece: PatternPieceElement, textFontSizeMm: number): Point2D[] {
     const points: Point2D[] = [];
     for (const item of [
         ...piece.boundarySegments,
         ...piece.features.flatMap(feature => feature.pathItems ?? [])
     ]) {
+        if ((item.kind === 'text' || item.kind === 'marker') && item.element?.outputShape) {
+            const bounds = getShapeBoundingBox(item.element.outputShape, textFontSizeMm);
+            points.push(bounds.min, bounds.max);
+            continue;
+        }
         const endpoints = getPatternPieceBoundaryEndpoints(item);
         if (!endpoints) continue;
         points.push(endpoints.start, endpoints.end);
@@ -142,7 +213,12 @@ function collectPiecePoints(piece: PatternPieceElement): Point2D[] {
     return points;
 }
 
-export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps = false, styles: DesignStyle[] = []): string {
+export function exportPatternPieceSvg(
+    piece: PatternPieceElement,
+    allowLargeGaps = false,
+    styles: DesignStyle[] = [],
+    textElementFontFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'> = DEFAULT_TEXT_FORMAT
+): string {
     const validation = validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps);
     if (!validation.valid) throw new Error(validation.errors.join(' '));
     const featureErrors = piece.features.flatMap(feature =>
@@ -153,7 +229,7 @@ export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps
         throw new Error('Piece quantity must be a positive whole number.');
     }
 
-    const points = collectPiecePoints(piece);
+    const points = collectPiecePoints(piece, textElementFontFormat.sizeMm);
     if (!points.length) throw new Error('The piece has no printable geometry.');
     const minX = Math.min(...points.map(point => point.x));
     const minY = Math.min(...points.map(point => point.y));
@@ -173,16 +249,12 @@ export function exportPatternPieceSvg(piece: PatternPieceElement, allowLargeGaps
         const offsetY = MARGIN_MM - minY;
         return `<g transform="translate(${format(offsetX)} ${format(offsetY)})" data-copy="${index + 1}"><path d="${path}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/></g>`;
     }).join('');
-    const featureLines = piece.features.map(feature => {
-            const featurePath = getPathData(feature.pathItems, false);
-            const style = getFeatureStyle(feature, styles);
-            const roleAttribute = feature.role ? ` data-role="${feature.role}"` : '';
-            const styleAttribute = feature.styleName ? ` data-style="${escapeXml(feature.styleName)}"` : '';
-            const dashAttribute = style.dashStyle ? ` stroke-dasharray="${escapeXml(style.dashStyle)}"` : '';
+    const previewFeatures = getPatternPiecePreviewPaths(piece, styles).features;
+    const featureLines = previewFeatures.map(feature => {
             const copiesForFeature = Array.from({ length: piece.quantity }, (_, index) => {
                 const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;
                 const offsetY = MARGIN_MM - minY;
-                return `<path transform="translate(${format(offsetX)} ${format(offsetY)})" d="${featurePath}" fill="none" stroke="${escapeXml(style.lineColor)}" stroke-width="${format(style.lineWidth)}"${dashAttribute}${roleAttribute}${styleAttribute}/>`;
+                return `<g transform="translate(${format(offsetX)} ${format(offsetY)})">${renderPatternPieceFeatureSvg(feature, textElementFontFormat)}</g>`;
             }).join('');
             return copiesForFeature;
         }).join('');

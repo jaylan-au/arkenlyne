@@ -26,6 +26,19 @@ export abstract class Shape2D {
     public abstract transformed(transform: Transform2D): Shape2D;
 }
 
+export function getShapeBoundingBox(shape: Shape2D, textFontSizeMm = 4): BoundingBox2D {
+    if (shape instanceof Text2D) return shape.getBoundingBox(textFontSizeMm);
+    if (shape instanceof ShapeGroup2D) {
+        const bounds = Array.from(shape.shapes.values(), child => getShapeBoundingBox(child, textFontSizeMm));
+        if (!bounds.length) return shape.getBoundingBox();
+        return new BoundingBox2D(
+            new Point2D(Math.min(...bounds.map(box => box.min.x)), Math.min(...bounds.map(box => box.min.y))),
+            new Point2D(Math.max(...bounds.map(box => box.max.x)), Math.max(...bounds.map(box => box.max.y)))
+        );
+    }
+    return shape.getBoundingBox();
+}
+
 export class Line2D extends Shape2D {
     start: Point2D;
     end: Point2D;
@@ -268,9 +281,23 @@ export class Text2D extends Shape2D {
         this.rotationPivot = rotationPivot;
     }
 
-    public getBoundingBox(): BoundingBox2D {
-        // For simplicity, treat the text as a point for the bounding box
-        return new BoundingBox2D(this.position, this.position);
+    public getBoundingBox(fontSizeMm = 4): BoundingBox2D {
+        const width = this.text.length * fontSizeMm * 0.6;
+        const height = fontSizeMm;
+        const radians = this.rotationD * Math.PI / 180;
+        const corners = [
+            new Point2D(0, 0),
+            new Point2D(width, 0),
+            new Point2D(width, height),
+            new Point2D(0, height)
+        ].map(point => new Point2D(
+            this.position.x + point.x * Math.cos(radians) - point.y * Math.sin(radians),
+            this.position.y + point.x * Math.sin(radians) + point.y * Math.cos(radians)
+        ));
+        return new BoundingBox2D(
+            new Point2D(Math.min(...corners.map(point => point.x)), Math.min(...corners.map(point => point.y))),
+            new Point2D(Math.max(...corners.map(point => point.x)), Math.max(...corners.map(point => point.y)))
+        );
     }
 
     public createSvgOutput(style?: ShapeOutputStyle): G {
@@ -396,6 +423,13 @@ export class ReferencePoint2D extends Shape2D {
         point.constructionShapes = this.constructionShapes.map(shape => shape.transformed(transform));
         return point;
     }
+}
+
+export function isPrintedMarkerPointShape(shape: Shape2D | undefined): shape is ShapeGroup2D {
+    return shape instanceof ShapeGroup2D &&
+        shape.shapes.get("Horizontal") instanceof Line2D &&
+        shape.shapes.get("Vertical") instanceof Line2D &&
+        shape.shapes.get("Label") instanceof Text2D;
 }
 
 function assertRigidTransform(transform: Transform2D): void {

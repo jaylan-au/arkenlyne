@@ -7,7 +7,7 @@ import {
     PrintedOutputOptions,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, ReferencePoint2D } from './shapes';
+import { Arc2D, ReferencePoint2D, Text2D } from './shapes';
 import { buildPatternPiecePrintLayout } from './pattern-piece-layout';
 import { exportPatternPrintLayoutSvg, exportPatternPrintPageSvgs } from './pattern-piece-tile-export';
 
@@ -28,6 +28,11 @@ function rectanglePiece(id: string, width: number, height: number, quantity = 1)
             pointItem(`${id}-d`, 0, height)
         ]
     });
+}
+
+function textItem(id: string, text: string, x: number, y: number): PatternPiecePathItem {
+    const element = { id, outputShape: new Text2D(new Point2D(x, y), text) } as any;
+    return { elementId: id, kind: 'text', direction: 'forward', element };
 }
 
 function sourceJsonPieceFixture(): PatternPieceElement[] {
@@ -238,6 +243,20 @@ describe('Pattern piece print layout', () => {
 
         expect(svg).toContain('data-style="Dashed"');
         expect(svg).toContain('stroke="#224466" stroke-width="0.7" stroke-dasharray="3 2"');
+    });
+
+    it('packs and renders standalone text features with the design font format', () => {
+        const piece = rectanglePiece('labeled-panel', 20, 10);
+        piece.features = [{ id: 'label', pathItems: [textItem('text-label', 'Long label', 25, 12)] }];
+        const options = new PrintedOutputOptions({ printPieceCopies: false });
+        const textFormat = { type: 'serif' as const, sizeMm: 10, color: '#456789' };
+        const layout = buildPatternPiecePrintLayout([piece], options, textFormat.sizeMm);
+        const pages = exportPatternPrintPageSvgs([piece], layout, options, [], textFormat);
+        const packedSvg = exportPatternPrintLayoutSvg([piece], layout, [], textFormat);
+
+        expect(Math.max(layout.placements[0].width, layout.placements[0].height)).toBe(85);
+        expect(pages[0]).toContain('font-family="serif" font-size="10" fill="#456789"');
+        expect(packedSvg).toContain('Long label');
     });
 
     it('reports invalid pieces separately and rejects unusable margins or overlap', () => {

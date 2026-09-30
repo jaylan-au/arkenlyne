@@ -3,7 +3,7 @@ import {
     PatternPieceBoundaryDirection,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, ReferencePoint2D } from './shapes';
+import { Arc2D, isPrintedMarkerPointShape, ReferencePoint2D, Text2D } from './shapes';
 
 export type PatternPieceBoundaryEndpoints = {
     start: Point2D;
@@ -146,14 +146,25 @@ export function validatePatternPieceFeaturePath(
     const seen = new Set<string>();
     let pointCount = 0;
     let arcCount = 0;
+    const standaloneItems = items.filter(item => item.kind === 'text' || item.kind === 'marker');
     for (const item of items) {
         if (seen.has(item.elementId)) errors.push(`Feature item ${item.elementId} is duplicated.`);
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
         if (item.kind === 'arc') arcCount++;
-        if (!getPatternPieceBoundaryEndpoints(item)) errors.push(`Feature item ${item.elementId} must be a point or arc.`);
+        const shape = item.element?.outputShape;
+        const isStandalone = item.kind === 'text' && shape instanceof Text2D ||
+            item.kind === 'marker' && isPrintedMarkerPointShape(shape);
+        if (!isStandalone && !getPatternPieceBoundaryEndpoints(item)) {
+            errors.push(`Feature item ${item.elementId} must be a point, arc, text label, or printed marker.`);
+        }
     }
     if (errors.length) return { valid: false, errors };
+    if (standaloneItems.length) {
+        return items.length === 1
+            ? { valid: true, errors: [] }
+            : { valid: false, errors: ['A text label or printed marker must be the only item in its feature.'] };
+    }
     if (items.length === 1 && items[0].kind === 'arc') return { valid: true, errors: [] };
     if (!arcCount && pointCount < 2) {
         return { valid: false, errors: ['Select at least two reference points, or one arc, for this feature.'] };

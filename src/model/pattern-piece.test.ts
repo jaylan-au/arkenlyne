@@ -18,8 +18,8 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { exportPatternPieceSvg, getPatternPiecePreviewPaths } from './pattern-piece-export';
-import { Arc2D, ReferencePoint2D } from './shapes';
+import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
+import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
@@ -37,6 +37,23 @@ function arcItem(
     const element = new DrawnDesignElement({ id, outputShape: arc });
     element.setReferencePoint(arc.center);
     return { elementId: id, kind: 'arc', direction, element };
+}
+
+function textItem(id: string, text: string, position: Point2D): PatternPiecePathItem {
+    const element = new DrawnDesignElement({ id, outputShape: new Text2D(position, text) });
+    element.setReferencePoint(position);
+    return { elementId: id, kind: 'text', direction: 'forward', element };
+}
+
+function markerItem(id: string, text: string, position: Point2D): PatternPiecePathItem {
+    const element = new DrawnDesignElement({ id });
+    element.outputShape = new ShapeGroup2D(new Map([
+        ['Horizontal', new Line2D(new Point2D(position.x - 2, position.y), new Point2D(position.x + 2, position.y))],
+        ['Vertical', new Line2D(new Point2D(position.x, position.y - 2), new Point2D(position.x, position.y + 2))],
+        ['Label', new Text2D(position, text)]
+    ]));
+    element.setReferencePoint(position);
+    return { elementId: id, kind: 'marker', direction: 'forward', element };
 }
 
 describe('Pattern piece boundary geometry', () => {
@@ -141,6 +158,17 @@ describe('Pattern piece fold and stitch path validation', () => {
 
         expect(result.valid).toBe(false);
         expect(result.errors[0]).toMatch(/at least two reference points/);
+    });
+
+    it('accepts a single text label or marker but rejects mixing either with a path', () => {
+        const label = textItem('label', 'Front', new Point2D(4, 5));
+        const marker = markerItem('marker', 'A', new Point2D(8, 9));
+        const point = pointItem('point', new Point2D(10, 10));
+
+        expect(validatePatternPieceFeaturePath([label]).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([marker]).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([label, point]).errors[0]).toMatch(/only item/);
+        expect(validatePatternPieceFeaturePath([marker, point]).errors[0]).toMatch(/only item/);
     });
 });
 
@@ -369,5 +397,33 @@ describe('Pattern piece SVG export', () => {
 
         piece.boundarySegments.pop();
         expect(() => exportPatternPieceSvg(piece)).toThrow(/two reference-point vertices/);
+    });
+
+    it('renders standalone text and marker features with the design font and includes their bounds', () => {
+        const piece = new PatternPieceElement({
+            id: 'labeled-piece',
+            name: 'Labeled piece',
+            boundarySegments: [
+                pointItem('label-boundary-1', new Point2D(0, 0)),
+                pointItem('label-boundary-2', new Point2D(20, 0)),
+                pointItem('label-boundary-3', new Point2D(20, 10)),
+                pointItem('label-boundary-4', new Point2D(0, 10))
+            ],
+            features: [
+                { id: 'text-feature', pathItems: [textItem('label', 'Long label', new Point2D(25, 12))] },
+                { id: 'marker-feature', pathItems: [markerItem('printed-marker', 'A&B', new Point2D(10, 5))] }
+            ]
+        });
+        const textFormat = { type: 'monospace' as const, sizeMm: 10, color: '#aabbcc' };
+        const preview = getPatternPiecePreviewPaths(piece);
+        const svg = exportPatternPieceSvg(piece, false, [], textFormat);
+
+        expect(preview.features.map(feature => feature.kind)).toEqual(['text', 'marker']);
+        expect(svg).toContain('width="95mm"');
+        expect(svg).toContain('font-family="monospace" font-size="10" fill="#aabbcc"');
+        expect(svg).toContain('Long label');
+        expect(svg).toContain('A&amp;B');
+        expect(svg).toContain('<path d="M 8 5 L 12 5 M 10 3 L 10 7"');
+        expect(renderPatternPieceFeatureSvg(preview.features[0], textFormat)).toContain('dominant-baseline="hanging"');
     });
 });

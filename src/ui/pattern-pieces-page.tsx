@@ -15,7 +15,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from '../model/pattern-piece-geometry';
-import { Arc2D, ReferencePoint2D } from '../model/shapes';
+import { Arc2D, isPrintedMarkerPointShape, ReferencePoint2D, Text2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
 
 type FeaturePickingState = {
@@ -178,11 +178,45 @@ export class PatternPiecesPage extends Component<
         );
     }
 
+    private getEligibleFeatureElements(): DrawnDesignElement[] {
+        return (this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
+            (element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement &&
+                (!element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard) &&
+                element.hasReferencePoint() &&
+                (element.outputShape instanceof ReferencePoint2D ||
+                    element.outputShape instanceof Arc2D ||
+                    element.outputShape instanceof Text2D ||
+                    isPrintedMarkerPointShape(element.outputShape))
+        );
+    }
+
     private createPathItem(element: DrawnDesignElement, pathItems: PatternPiecePathItem[]): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
                 : undefined;
         if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
+        const previous = pathItems.length
+            ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
+            : undefined;
+        const direction = kind === 'arc' && previous
+            ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
+            : 'forward';
+        return { elementId: element.id, kind, direction, element };
+    }
+
+    private createFeaturePathItem(
+        element: DrawnDesignElement,
+        pathItems: PatternPiecePathItem[]
+    ): PatternPiecePathItem | undefined {
+        const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
+            : element.outputShape instanceof Arc2D ? 'arc'
+                : element.outputShape instanceof Text2D ? 'text'
+                    : isPrintedMarkerPointShape(element.outputShape) ? 'marker'
+                        : undefined;
+        if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
+        const hasStandaloneItem = pathItems.some(item => item.kind === 'text' || item.kind === 'marker');
+        if (hasStandaloneItem || ((kind === 'text' || kind === 'marker') && pathItems.length)) return undefined;
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
@@ -300,12 +334,12 @@ export class PatternPiecesPage extends Component<
             DesignAreaSelectMode.REFERENCE_POINT,
             selection => {
                 const selectedReference = selection as ReferencePoint2D;
-                const element = this.getEligibleGeometry().find(candidate =>
+                const element = this.getEligibleFeatureElements().find(candidate =>
                     candidate.id === selectedReference.label || candidate.outputShape === selectedReference
                 );
-                const item = element ? this.createPathItem(element, pathItems) : undefined;
+                const item = element ? this.createFeaturePathItem(element, pathItems) : undefined;
                 if (!item) {
-                    this.refresh({ message: 'Select a new point or arc design element.' });
+                    this.refresh({ message: 'Select a new point, arc, text label, or printed marker. Text and markers must be used alone.' });
                     this.beginFeaturePointPick(styleName, pathItems);
                     return;
                 }
@@ -315,7 +349,7 @@ export class PatternPiecesPage extends Component<
                 });
                 this.beginFeaturePointPick(styleName, [...pathItems, item]);
             },
-            this.getEligibleGeometry()
+            this.getEligibleFeatureElements()
         );
     };
 
@@ -365,7 +399,7 @@ export class PatternPiecesPage extends Component<
         try {
             const file = this.props.patternEngine.currentDesignFile;
             const allowLargeGaps = file?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
-            const svg = exportPatternPieceSvg(piece, allowLargeGaps, file?.getStyles() ?? []);
+            const svg = exportPatternPieceSvg(piece, allowLargeGaps, file?.getStyles() ?? [], file?.textElementFontFormat);
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
             const anchor = document.createElement('a');
             anchor.href = url;
@@ -511,11 +545,11 @@ export class PatternPiecesPage extends Component<
                                         <select value={selectedFeatureStyleName} aria-label="Internal line style" onChange={event => this.setState({ featureStyleName: (event.currentTarget as HTMLSelectElement).value })}>
                                             {featureStyles.map(style => <option key={style.styleName} value={style.styleName}>{style.styleName}</option>)}
                                         </select>
-                                        <button type="button" onClick={() => this.beginFeaturePointPick(selectedFeatureStyleName)}>Pick points / arcs</button>
+                                        <button type="button" onClick={() => this.beginFeaturePointPick(selectedFeatureStyleName)}>Pick feature elements</button>
                                     </div>
                                 )}
                             </div>
-                            {pending && <p class="pattern-piece-prompt">Click points and arcs in path order, then choose Done.</p>}
+                            {pending && <p class="pattern-piece-prompt">Click points and arcs in path order, or choose one text label or marker, then choose Done.</p>}
                             {piece.features.length ? (
                                 <ul class="pattern-feature-list">
                                     {piece.features.map(feature => (

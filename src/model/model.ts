@@ -1,6 +1,6 @@
 import mitt from "mitt";
 import { Point2D, BoundingBox2D } from "./geometry";
-import { Arc2D, ReferencePoint2D, Shape2D } from "./shapes";
+import { Arc2D, getShapeBoundingBox, isPrintedMarkerPointShape, ReferencePoint2D, Shape2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";       
 import { PatternEngine } from "./engine";
 import { ExpressionFunctionRegistry, type ExpressionScopeItem } from "./expression-functions";
@@ -1096,7 +1096,7 @@ export class TransformOperationElement extends DesignElement {
 export type PatternPieceBoundaryDirection = 'forward' | 'reverse';
 export type PatternPiecePathItem = {
     elementId: string;
-    kind: 'point' | 'arc';
+    kind: 'point' | 'arc' | 'text' | 'marker';
     direction: PatternPieceBoundaryDirection;
     element?: DrawnDesignElement;
 };
@@ -1139,7 +1139,7 @@ export class PatternPieceElement extends DesignElement {
         );
     }
 
-    public getBoundingBox(): BoundingBox2D | undefined {
+    public getBoundingBox(textFontSizeMm = 4): BoundingBox2D | undefined {
         const items = [
             ...this.boundarySegments,
             ...this.features.flatMap(feature => feature.pathItems ?? [])
@@ -1159,6 +1159,10 @@ export class PatternPieceElement extends DesignElement {
                     return undefined;
                 }
                 bounds.push(arcBounds);
+            } else if (item.kind === 'text' && shape instanceof Text2D) {
+                bounds.push(getShapeBoundingBox(shape, textFontSizeMm));
+            } else if (item.kind === 'marker' && isPrintedMarkerPointShape(shape)) {
+                bounds.push(getShapeBoundingBox(shape, textFontSizeMm));
             } else {
                 return undefined;
             }

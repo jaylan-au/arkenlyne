@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, TransformOperationElement } from './model';
+import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
@@ -1147,6 +1147,29 @@ describe('PatternEngine reference-point label dragging', () => {
         (engine as any).renderDesignElement(point);
 
         expect(renderedOffset).toBe(offset);
+    });
+});
+
+describe('PatternEngine design text rendering', () => {
+    it('applies the design text font to printed marker labels', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.currentDesignFile = new DesignFile({
+            textElementFontFormat: new FontFaceProperties({ type: 'serif', sizeMm: 7, color: '#123456' })
+        }, false);
+        const label = new Text2D(new Point2D(12, 18), 'Marker');
+        let renderedStyle: unknown;
+        label.createSvgOutput = style => {
+            renderedStyle = style;
+            return {} as any;
+        };
+        (engine as any).createDesignShapeSvgOutput(label, new LineStyleDescriptor({ lineColor: '#000000', lineWidth: 2 }));
+
+        expect(renderedStyle).toMatchObject({
+            lineColor: '#123456',
+            fontFamily: 'serif',
+            fontSize: 7,
+            lineWidth: 2
+        });
     });
 });
 
