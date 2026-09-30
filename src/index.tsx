@@ -3,7 +3,7 @@ import Router, { Link } from 'preact-router';
 
 import './style.scss';
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
-import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
+import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
 import { DesignSetupPage, syncElementLabelCss } from './ui/design-setup-page';
 import { PatternPiecesPage } from './ui/pattern-pieces-page';
@@ -87,6 +87,13 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                         getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
                     />
                 </SidebarSection>
+                <ElementSearch
+                    elements={patternEngine.designServices.designElements.filter(
+                        (element): element is DrawnDesignElement =>
+                            element instanceof DrawnDesignElement && !!element.outputShape
+                    )}
+                    onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
+                />
             </div>
             <div
                 ref={props.toolPaletteRef}

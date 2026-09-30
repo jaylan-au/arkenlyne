@@ -942,6 +942,37 @@ describe('PatternEngine zoom to fit', () => {
         expect(fittedViewBox![1] + fittedViewBox![3]).toBeGreaterThan(24);
     });
 
+    it('zooms to rendered element IDs with padding without changing selection or emitting click events', () => {
+        const first = new DrawnDesignElement({ id: 'first' });
+        const second = new DrawnDesignElement({ id: 'second' });
+        const designServices = new DesignServicesContainer({ designElements: [first, second] });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.selectedDesignElement = first;
+        engine.defaultViewBox = { x: 0, y: 0, width: 210, height: 297 };
+        let fittedViewBox: number[] | undefined;
+        engine.canvas = {
+            node: { getBoundingClientRect: () => ({ width: 800, height: 400 }) },
+            viewbox: (...values: number[]) => { fittedViewBox = values; }
+        } as any;
+        (engine as any).renderedElementGroups = new Map([
+            [first.id, { node: { getBBox: () => ({ x: 10, y: 20, width: 4, height: 4 }) } }],
+            [second.id, { node: { getBBox: () => ({ x: 50, y: 10, width: 20, height: 8 }) } }]
+        ]);
+        let clickEvents = 0;
+        designServices.emitter.on('User:ElementClicked', () => clickEvents++);
+
+        expect(engine.zoomToDesignElements([first.id, second.id])).toBe(true);
+        expect(fittedViewBox).toBeDefined();
+        expect(fittedViewBox![0]).toBeLessThan(10);
+        expect(fittedViewBox![1]).toBeLessThan(10);
+        expect(fittedViewBox![0] + fittedViewBox![2]).toBeGreaterThan(70);
+        expect(fittedViewBox![1] + fittedViewBox![3]).toBeGreaterThan(24);
+        expect(engine.selectedDesignElement).toBe(first);
+        expect(clickEvents).toBe(0);
+        expect(engine.zoomToDesignElements(['missing'])).toBe(false);
+    });
+
     it('does nothing when the design has no drawable bounds', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.currentDesignFile = new DesignFile({}, false);

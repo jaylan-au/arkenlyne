@@ -928,18 +928,55 @@ export class PatternEngine {
 
     public zoomToFitAll(paddingRatio = 0.08): boolean {
         const bounds = this.getDesignBounds();
-        if (!bounds || !this.canvas?.node) return false;
+        if (!bounds) return false;
+
+        return this.zoomToBounds({
+            minX: bounds.min.x,
+            minY: bounds.min.y,
+            maxX: bounds.max.x,
+            maxY: bounds.max.y
+        }, paddingRatio);
+    }
+
+    public zoomToDesignElements(elementIds: string[], paddingRatio = 0.2): boolean {
+        const bounds = [...new Set(elementIds)].flatMap(elementId => {
+            const node = this.renderedElementGroups.get(elementId)?.node;
+            if (!node) return [];
+            try {
+                const box = node.getBBox();
+                if (![box.x, box.y, box.width, box.height].every(Number.isFinite)) return [];
+                return [{ minX: box.x, minY: box.y, maxX: box.x + box.width, maxY: box.y + box.height }];
+            } catch {
+                return [];
+            }
+        });
+        if (!bounds.length) return false;
+
+        return this.zoomToBounds({
+            minX: Math.min(...bounds.map(box => box.minX)),
+            minY: Math.min(...bounds.map(box => box.minY)),
+            maxX: Math.max(...bounds.map(box => box.maxX)),
+            maxY: Math.max(...bounds.map(box => box.maxY))
+        }, paddingRatio);
+    }
+
+    private zoomToBounds(
+        bounds: { minX: number; minY: number; maxX: number; maxY: number },
+        paddingRatio: number
+    ): boolean {
+        if (!this.canvas?.node) return false;
 
         const viewport = this.canvas.node.getBoundingClientRect();
         const viewportWidth = viewport.width || this.defaultViewBox.width;
         const viewportHeight = viewport.height || this.defaultViewBox.height;
         if (viewportWidth <= 0 || viewportHeight <= 0) return false;
 
-        const centerX = (bounds.min.x + bounds.max.x) / 2;
-        const centerY = (bounds.min.y + bounds.max.y) / 2;
-        const padding = Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, 1) * paddingRatio;
-        let width = Math.max(bounds.max.x - bounds.min.x + padding * 2, 1);
-        let height = Math.max(bounds.max.y - bounds.min.y + padding * 2, 1);
+        const centerX = (bounds.minX + bounds.maxX) / 2;
+        const centerY = (bounds.minY + bounds.maxY) / 2;
+        const padding = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, 1) *
+            (Number.isFinite(paddingRatio) ? Math.max(0, paddingRatio) : 0);
+        let width = Math.max(bounds.maxX - bounds.minX + padding * 2, 1);
+        let height = Math.max(bounds.maxY - bounds.minY + padding * 2, 1);
         const viewportAspect = viewportWidth / viewportHeight;
         if (width / height < viewportAspect) width = height * viewportAspect;
         else height = width / viewportAspect;
