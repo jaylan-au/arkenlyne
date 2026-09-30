@@ -15,6 +15,8 @@ import {
     ToolPointFractionOfLine,
     ToolPointIntersectionOfLines,
     ToolPointIntersectionXY,
+    ToolPointAtArcIntersection,
+    ToolPointAtLineArcIntersection,
     ToolPointTangentToArcEnd,
     ToolReflectCopy,
     ToolRotateCopy,
@@ -1187,6 +1189,8 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolPointAtAngleAndDistanceFromLine('TPAADFL'));
         this.addToolToLibrary(new ToolPointIntersectionXY('TPIXY'));
         this.addToolToLibrary(new ToolPointIntersectionOfLines('TPIOL'));
+        this.addToolToLibrary(new ToolPointAtArcIntersection('TPAI'));
+        this.addToolToLibrary(new ToolPointAtLineArcIntersection('TPLAI'));
         this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
         this.addToolToLibrary(new ToolArcBetweenPointsWithHeight('TABPWH'));
         this.addToolToLibrary(new ToolArcWaveBetweenPoints('TAWP'));

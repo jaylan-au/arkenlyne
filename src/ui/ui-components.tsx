@@ -12,6 +12,8 @@ import pointBisectorIcon from '../assets/icon-point-bisector.svg';
 import pointAngleDistanceFromLineIcon from '../assets/icon-point-angle-distance-line.svg';
 import pointIntersectionXYIcon from '../assets/icon-point-intersection-xy.svg';
 import pointIntersectionOfLinesIcon from '../assets/icon-point-intersection-lines.svg';
+import pointArcIntersectionIcon from '../assets/icon-point-arc-intersection.svg';
+import pointLineArcIntersectionIcon from '../assets/icon-point-line-arc-intersection.svg';
 import pointTangentToArcEndIcon from '../assets/icon-point-tangent-arc-end.svg';
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
@@ -52,6 +54,8 @@ const toolIcons: Record<string, string> = {
     'icon-point-angle-distance-line': pointAngleDistanceFromLineIcon,
     'icon-point-intersection': pointIntersectionXYIcon,
     'icon-point-intersection-lines': pointIntersectionOfLinesIcon,
+    'icon-point-arc-intersection': pointArcIntersectionIcon,
+    'icon-point-line-arc-intersection': pointLineArcIntersectionIcon,
     'icon-point-tangent-arc-end': pointTangentToArcEndIcon,
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,

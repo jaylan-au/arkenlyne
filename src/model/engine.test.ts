@@ -4,7 +4,7 @@ import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, De
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, ReferencePoint2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointTangentToArcEnd, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine design element clicks', () => {
@@ -15,10 +15,12 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TACRA', 'TABPWH', 'TAWP', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TTAP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TABPWH', 'TAWP', 'TFBL'
         ]);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TPTAE')).toBeInstanceOf(ToolPointTangentToArcEnd);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TAWP')).toBeInstanceOf(ToolArcWaveBetweenPoints);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TPAI')).toBeInstanceOf(ToolPointAtArcIntersection);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TPLAI')).toBeInstanceOf(ToolPointAtLineArcIntersection);
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TTAP')).toBeInstanceOf(ToolTextAtPoint);
     });

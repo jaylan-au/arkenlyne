@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
+import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
@@ -54,6 +54,65 @@ describe('DrawnDesignElement input updates', () => {
         expect(element.outputShape).toBeInstanceOf(Arc2D);
         expect((element.outputShape as Arc2D).center.x).toBeCloseTo(5);
         expect((element.outputShape as Arc2D).center.y).toBeCloseTo(5.25);
+    });
+
+    it('creates a reference point where two arc segments intersect', () => {
+        const firstArc = new DrawnDesignElement({ id: 'first-arc' });
+        firstArc.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 180);
+        const secondArc = new DrawnDesignElement({ id: 'second-arc' });
+        secondArc.outputShape = new Arc2D(new Point2D(6, 0), 5, 0, 180);
+        const element = new DrawnDesignElement({ id: 'arc-intersection' });
+
+        const output = new ToolPointAtArcIntersection('TPAI').execute(element, {
+            ArcA: firstArc,
+            ArcB: secondArc
+        }) as ReferencePoint2D;
+
+        expect(output.point.x).toBeCloseTo(3);
+        expect(output.point.y).toBeCloseTo(4);
+        expect(output.constructionShapes).toHaveLength(2);
+        expect(element.getReferencePoint()).toEqual(output.point);
+    });
+
+    it('throws when the selected arc segments do not intersect', () => {
+        const firstArc = new DrawnDesignElement({ id: 'first-arc' });
+        firstArc.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 90);
+        const secondArc = new DrawnDesignElement({ id: 'second-arc' });
+        secondArc.outputShape = new Arc2D(new Point2D(6, 0), 5, 180, 270);
+
+        expect(() => new ToolPointAtArcIntersection('TPAI').execute(new DrawnDesignElement({ id: 'miss' }), {
+            ArcA: firstArc,
+            ArcB: secondArc
+        })).toThrow(/arcs do not intersect/);
+    });
+
+    it('creates a reference point where an infinite line intersects an arc', () => {
+        const arc = new DrawnDesignElement({ id: 'arc' });
+        arc.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 180);
+        const linePointA = new ReferencePoint2D(new Point2D(0, -10), 'line-a');
+        const linePointB = new ReferencePoint2D(new Point2D(0, 10), 'line-b');
+        const element = new DrawnDesignElement({ id: 'line-arc-intersection' });
+
+        const output = new ToolPointAtLineArcIntersection('TPLAI').execute(element, {
+            Arc: arc,
+            LinePointA: linePointA,
+            LinePointB: linePointB
+        }) as ReferencePoint2D;
+
+        expect(output.point.x).toBeCloseTo(0);
+        expect(output.point.y).toBeCloseTo(5);
+        expect(output.constructionShapes).toHaveLength(2);
+        expect(element.getReferencePoint()).toEqual(output.point);
+    });
+
+    it('throws when the line does not intersect the selected arc segment', () => {
+        const arc = new DrawnDesignElement({ id: 'arc' });
+        arc.outputShape = new Arc2D(new Point2D(0, 0), 5, 0, 90);
+        expect(() => new ToolPointAtLineArcIntersection('TPLAI').execute(new DrawnDesignElement({ id: 'miss' }), {
+            Arc: arc,
+            LinePointA: new ReferencePoint2D(new Point2D(-10, -2), 'line-a'),
+            LinePointB: new ReferencePoint2D(new Point2D(10, -2), 'line-b')
+        })).toThrow(/line and arc do not intersect/);
     });
 
     it('creates a two-arc wave through the requested line crossing point and angle', () => {
