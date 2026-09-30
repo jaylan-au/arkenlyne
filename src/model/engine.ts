@@ -50,7 +50,7 @@ export interface ExpressionBuilderContext {
     items: ExpressionScopeItem[];
 }
 
-export const A4_VIEW_BOX = { x: 0, y: 0, width: 210, height: 297 };
+export const A4_VIEW_BOX = { x: -105, y: -148.5, width: 210, height: 297 };
 
 export const DesignAreaSelectMode = {
     REFERENCE_POINT: "reference-point",

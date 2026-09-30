@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { DesignAreaSelectMode, PatternEngine } from './engine';
+import { A4_VIEW_BOX, DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
+
+describe('PatternEngine viewport defaults', () => {
+    it('centers the coordinate origin in the initial canvas view', () => {
+        expect(A4_VIEW_BOX).toEqual({ x: -105, y: -148.5, width: 210, height: 297 });
+    });
+});
 
 describe('PatternEngine design element clicks', () => {
     it('registers every available point and arc tool', () => {
