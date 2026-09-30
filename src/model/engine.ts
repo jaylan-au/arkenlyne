@@ -3,6 +3,7 @@ import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignS
 import { DrawingTool } from "./model";
 import {
     ToolArcBetweenPointsWithHeight,
+    ToolArcWaveBetweenPoints,
     ToolArcFromCenterRadiusAngles,
     ToolFilletBetweenLines,
     ToolPointAbsolute,
@@ -1188,6 +1189,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolPointIntersectionOfLines('TPIOL'));
         this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
         this.addToolToLibrary(new ToolArcBetweenPointsWithHeight('TABPWH'));
+        this.addToolToLibrary(new ToolArcWaveBetweenPoints('TAWP'));
         this.addToolToLibrary(new ToolFilletBetweenLines('TFBL'));
     }
 }

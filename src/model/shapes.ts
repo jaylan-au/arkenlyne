@@ -352,8 +352,8 @@ export class ReferencePoint2D extends Shape2D {
             .fill(standardStyle.fillColor)
             .stroke({ color: standardStyle.strokeColor, width: standardStyle.strokeWidth });
         output.text(this.label ?? "")
-            .move(this.point.x + this.pointRadius + 2, this.point.y - this.pointRadius - 2)
-            .fill(standardStyle.labelColor);
+            .addClass("reference-point-label")
+            .move(this.point.x + this.pointRadius + 2, this.point.y - this.pointRadius - 2);
         for (const shape of this.constructionShapes) output.add(shape.createSvgOutput(style));
         return output;
     }

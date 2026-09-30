@@ -3,8 +3,8 @@ import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, Desi
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { Point2D } from './geometry';
-import { Arc2D, Line2D, ReferencePoint2D } from './shapes';
-import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolFilletBetweenLines } from './tools';
+import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
+import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolFilletBetweenLines } from './tools';
 
 describe('DrawnDesignElement input updates', () => {
     it('uses a configurable standard style for reference points', () => {
@@ -54,6 +54,56 @@ describe('DrawnDesignElement input updates', () => {
         expect(element.outputShape).toBeInstanceOf(Arc2D);
         expect((element.outputShape as Arc2D).center.x).toBeCloseTo(5);
         expect((element.outputShape as Arc2D).center.y).toBeCloseTo(5.25);
+    });
+
+    it('creates a two-arc wave through the requested line crossing point and angle', () => {
+        const start = new ReferencePoint2D(new Point2D(0, 0), 'A');
+        const end = new ReferencePoint2D(new Point2D(10, 0), 'B');
+        const element = new DrawnDesignElement({ id: 'arc-wave' });
+        const output = new ToolArcWaveBetweenPoints('TAWP').execute(element, {
+            Start: start,
+            End: end,
+            LineCrossingRatio: 0.25,
+            CrossingAngle: 45
+        }) as ShapeGroup2D;
+        const [startArc, endArc] = [...output.shapes.values()] as Arc2D[];
+        const arcPoint = (arc: Arc2D, angleD: number) => new Point2D(
+            arc.center.x + arc.radius * Math.cos(angleD * Math.PI / 180),
+            arc.center.y + arc.radius * Math.sin(angleD * Math.PI / 180)
+        );
+
+        expect(output.shapes.size).toBe(2);
+        expect(arcPoint(startArc, startArc.startAngleD).x).toBeCloseTo(start.point.x);
+        expect(arcPoint(startArc, startArc.startAngleD).y).toBeCloseTo(start.point.y);
+        expect(arcPoint(startArc, startArc.endAngleD).x).toBeCloseTo(2.5);
+        expect(arcPoint(startArc, startArc.endAngleD).y).toBeCloseTo(0);
+        expect(arcPoint(endArc, endArc.startAngleD).x).toBeCloseTo(2.5);
+        expect(arcPoint(endArc, endArc.startAngleD).y).toBeCloseTo(0);
+        expect(arcPoint(endArc, endArc.endAngleD).x).toBeCloseTo(end.point.x);
+        expect(arcPoint(endArc, endArc.endAngleD).y).toBeCloseTo(end.point.y);
+        expect(startArc.sweepDirection).toBe(-1);
+        expect(endArc.sweepDirection).toBe(1);
+        expect(startArc.center.y).toBeLessThan(0);
+        expect(endArc.center.y).toBeGreaterThan(0);
+        expect(element.getReferencePoint()).toEqual(end.point);
+    });
+
+    it('rejects invalid crossing ratios, angles, and coincident endpoints', () => {
+        const start = new ReferencePoint2D(new Point2D(0, 0), 'A');
+        const end = new ReferencePoint2D(new Point2D(10, 0), 'B');
+        const tool = new ToolArcWaveBetweenPoints('TAWP');
+        const element = new DrawnDesignElement({ id: 'arc-wave' });
+
+        expect(() => tool.execute(element, { Start: start, End: end, LineCrossingRatio: 0, CrossingAngle: 45 }))
+            .toThrow(/crossing ratio/);
+        expect(() => tool.execute(element, { Start: start, End: end, LineCrossingRatio: 0.5, CrossingAngle: 91 }))
+            .toThrow(/Crossing angle/);
+        expect(() => tool.execute(element, {
+            Start: start,
+            End: new ReferencePoint2D(new Point2D(0, 0), 'same'),
+            LineCrossingRatio: 0.5,
+            CrossingAngle: 45
+        })).toThrow(/distinct/);
     });
 
     it.each([

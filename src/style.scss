@@ -38,6 +38,12 @@ body {
     background: transparent;
 }
 
+.reference-point-label {
+    font-family: var(--element-label-font-family, sans-serif);
+    font-size: var(--element-label-font-size, 3mm);
+    fill: var(--element-label-color, #172321);
+}
+
 #app {
     flex: 0 0 350px;
     width: 350px;

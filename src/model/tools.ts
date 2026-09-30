@@ -1,5 +1,5 @@
 import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement, LineStyleDescriptor, TransformOperationElement } from "./model";
-import { Shape2D, ReferencePoint2D, Arc2D, Line2D, Text2D } from "./shapes";
+import { Shape2D, ReferencePoint2D, Arc2D, Line2D, ShapeGroup2D, Text2D } from "./shapes";
 import { Point2D, GeometryUtils, Transform2D } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
@@ -844,6 +844,108 @@ export class ToolArcBetweenPointsWithHeight extends DrawingTool {
         designElement.setReferencePoint(arc.center);
         designElement.outputShape = arc;
         return arc;
+    }
+}
+
+export class ToolArcWaveBetweenPoints extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Arc Wave Between Points";
+        this.description = "Creates two opposing arcs that meet the start-to-end line at a shared crossing angle.";
+        this.icon = "icon-arc-wave-between-points";
+        this.category = "Arc";
+        this.initializeParameters();
+    }
+
+    initializeParameters(): void {
+        this.addReferencePointParameter("Start", "Start Point");
+        this.addReferencePointParameter("End", "End Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "LineCrossingRatio",
+            name: "Line Crossing Ratio",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0.5,
+            description: "Position of the crossing along the start-to-end line (greater than 0 and less than 1)"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "CrossingAngle",
+            name: "Crossing Angle (Degrees)",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 45,
+            description: "Shared angle where the arcs meet the start-to-end line (1 to 90 degrees)"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const start: ReferencePoint2D = this.resolveInputParameterValue(inputParameters.Start, "Start", designElement.id);
+        const end: ReferencePoint2D = this.resolveInputParameterValue(inputParameters.End, "End", designElement.id);
+        const crossingRatio = this.resolveInputParameterValue(inputParameters.LineCrossingRatio, "LineCrossingRatio", designElement.id);
+        const crossingAngle = this.resolveInputParameterValue(inputParameters.CrossingAngle, "CrossingAngle", designElement.id);
+        if (!(start instanceof ReferencePoint2D) || !(end instanceof ReferencePoint2D) ||
+            !Number.isFinite(crossingRatio) || !Number.isFinite(crossingAngle)) {
+            throw new Error("Start and end reference points, a finite crossing ratio, and a finite crossing angle are required.");
+        }
+        if (crossingRatio <= 0 || crossingRatio >= 1) {
+            throw new Error("Line crossing ratio must be greater than 0 and less than 1.");
+        }
+        if (crossingAngle < 1 || crossingAngle > 90) {
+            throw new Error("Crossing angle must be between 1 and 90 degrees.");
+        }
+
+        const startPoint = start.point;
+        const endPoint = end.point;
+        const deltaX = endPoint.x - startPoint.x;
+        const deltaY = endPoint.y - startPoint.y;
+        const length = Math.hypot(deltaX, deltaY);
+        if (length === 0) throw new Error("Start and end points must be distinct.");
+
+        const unitX = deltaX / length;
+        const unitY = deltaY / length;
+        const normalX = -unitY;
+        const normalY = unitX;
+        const crossingDistance = length * crossingRatio;
+        const remainingDistance = length - crossingDistance;
+        const crossingPoint = new Point2D(
+            startPoint.x + unitX * crossingDistance,
+            startPoint.y + unitY * crossingDistance
+        );
+        const angleRadians = crossingAngle * Math.PI / 180;
+        const tangentOffset = 1 / Math.tan(angleRadians);
+        const firstHeight = crossingDistance * tangentOffset / 2;
+        const secondHeight = remainingDistance * tangentOffset / 2;
+        const firstCenter = new Point2D(
+            startPoint.x + unitX * crossingDistance / 2 - normalX * firstHeight,
+            startPoint.y + unitY * crossingDistance / 2 - normalY * firstHeight
+        );
+        const secondCenter = new Point2D(
+            crossingPoint.x + unitX * remainingDistance / 2 + normalX * secondHeight,
+            crossingPoint.y + unitY * remainingDistance / 2 + normalY * secondHeight
+        );
+        const baselineAngle = Math.atan2(unitY, unitX) * 180 / Math.PI;
+        const firstArc = new Arc2D(
+            firstCenter,
+            Math.hypot(crossingDistance / 2, firstHeight),
+            baselineAngle + 90 + crossingAngle,
+            baselineAngle + 90 - crossingAngle,
+            -1
+        );
+        const secondArc = new Arc2D(
+            secondCenter,
+            Math.hypot(remainingDistance / 2, secondHeight),
+            baselineAngle + 270 - crossingAngle,
+            baselineAngle + 270 + crossingAngle,
+            1
+        );
+        const output = new ShapeGroup2D(new Map([
+            ["StartArc", firstArc],
+            ["EndArc", secondArc]
+        ]));
+
+        designElement.setReferencePoint(endPoint);
+        designElement.outputShape = output;
+        return output;
     }
 }
 

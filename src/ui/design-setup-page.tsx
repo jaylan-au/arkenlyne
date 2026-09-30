@@ -43,6 +43,16 @@ type PrintedOutputDraft = {
     allowLargePatternPieceGaps: boolean;
 };
 
+export function syncElementLabelCss(patternEngine: PatternEngine): void {
+    const format = patternEngine.currentDesignFile?.elementLabelFontFormat;
+    if (!format) return;
+
+    const renderView = patternEngine.displayElement;
+    renderView.style.setProperty('--element-label-font-family', format.type);
+    renderView.style.setProperty('--element-label-font-size', `${format.sizeMm}mm`);
+    renderView.style.setProperty('--element-label-color', format.color);
+}
+
 export class DesignSetupPage extends Component<
     { patternEngine: PatternEngine },
     {
@@ -69,6 +79,10 @@ export class DesignSetupPage extends Component<
                 designFile?.printedOutputOptions ?? new PrintedOutputOptions()
             )
         };
+    }
+
+    componentDidMount(): void {
+        syncElementLabelCss(this.props.patternEngine);
     }
 
     private toPrintedOutputDraft(options: PrintedOutputOptions): PrintedOutputDraft {
@@ -191,6 +205,7 @@ export class DesignSetupPage extends Component<
                 }
             }
         }
+        if (formatKey === 'elementLabelFontFormat') syncElementLabelCss(this.props.patternEngine);
 
         this.setState(state => ({
             [formatKey]: { ...state[formatKey], [property]: value }

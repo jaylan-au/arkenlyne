@@ -5,7 +5,7 @@ import './style.scss';
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from './model/engine';
 import { ToolPalette, PropertyInspector, SidebarSection, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
-import { DesignSetupPage } from './ui/design-setup-page';
+import { DesignSetupPage, syncElementLabelCss } from './ui/design-setup-page';
 import { PatternPiecesPage } from './ui/pattern-pieces-page';
 import { PatternPrintPage } from './ui/pattern-print-page';
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignStyle, LineStyleDescriptor, TransformOperationElement } from './model/model';
@@ -643,6 +643,7 @@ class App extends Component<
         try {
             const json = await file.text();
             this.props.patternEngine.loadDesignFileFromJSON(json);
+            syncElementLabelCss(this.props.patternEngine);
             this.pendingParameterIds.clear();
             this.setState({
                 selectedElement: undefined,

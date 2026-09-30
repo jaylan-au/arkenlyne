@@ -15,6 +15,7 @@ import pointIntersectionOfLinesIcon from '../assets/icon-point-intersection-line
 import pointTangentToArcEndIcon from '../assets/icon-point-tangent-arc-end.svg';
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
+import arcWaveBetweenPointsIcon from '../assets/icon-arc-wave-between-points.svg';
 import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
 import translateCopyIcon from '../assets/icon-translate-copy.svg';
 import rotateCopyIcon from '../assets/icon-rotate-copy.svg';
@@ -54,6 +55,7 @@ const toolIcons: Record<string, string> = {
     'icon-point-tangent-arc-end': pointTangentToArcEndIcon,
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
+    'icon-arc-wave-between-points': arcWaveBetweenPointsIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
     'icon-translate-copy': translateCopyIcon,
     'icon-rotate-copy': rotateCopyIcon,
