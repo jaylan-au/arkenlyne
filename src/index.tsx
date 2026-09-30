@@ -434,6 +434,14 @@ class App extends Component<
     };
 
     handleWindowKeyDown = (event: KeyboardEvent) => {
+        const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+        const isSaveShortcut = event.key.toLowerCase() === 's' && !event.altKey && !event.shiftKey &&
+            (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+        if (isSaveShortcut) {
+            event.preventDefault();
+            this.handleFileDownload();
+            return;
+        }
         if (event.key === 'Enter' && !(event.target instanceof HTMLInputElement) &&
             this.props.patternEngine.completeDesignElementsSelection()) {
             event.preventDefault();
