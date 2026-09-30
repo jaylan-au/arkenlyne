@@ -28,6 +28,8 @@ import { Arc2D, ReferencePoint2D, Text2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
+import { type ExpressionFunctionDefinition, type ExpressionScopeItem } from "./expression-functions";
+import { createStandardExpressionFunctionRegistry } from "./standard-expression-functions";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
@@ -39,6 +41,11 @@ export interface PatternEngineOptions {
 export interface ValueExpressionContext {
     valueExpression: ValueExpression;
     scope: Record<string, any>[];
+}
+
+export interface ExpressionBuilderContext {
+    scope: Record<string, any>[];
+    items: ExpressionScopeItem[];
 }
 
 export const A4_VIEW_BOX = { x: 0, y: 0, width: 210, height: 297 };
@@ -564,14 +571,12 @@ export class PatternEngine {
 
         const scopeElements = parameter
             ? this.designServices.getElementsInScopeForElementId(parameter.id)
-            : this.designServices.designElements;
-        const scope = scopeElements
-            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement)
-            .map(element => {
-                const values: Record<string, number | undefined> = {};
-                if (element.name) values[ValueExpression.getParameterVariableName(element.name)] = element.getValue();
-                return values;
-            });
+            : this.designServices.designElements.filter(
+                (element): element is DesignParameterElement => element instanceof DesignParameterElement
+            );
+        const scope = parameter
+            ? this.designServices.getExpressionScopeForElementId(parameter.id)
+            : this.designServices.getExpressionScopeForElements(scopeElements);
         const candidateExpression = new ValueExpression(expression, { designServices: this.designServices });
         if (candidateExpression.evaluate(scope) === undefined) {
             throw new Error(candidateExpression.errorMessage || "Enter a valid value expression.");
@@ -611,15 +616,10 @@ export class PatternEngine {
             if (dependant instanceof DesignParameterElement) {
                 dependant.executeOrderedUpdate();
                 graph.clearDependencies(dependant.id);
-                const dependantScope = this.designServices.getElementsInScopeForElementId(dependant.id)
-                    .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement);
-                for (const variable of dependant.valueExpression.dependsOnElements()) {
-                    const parameterName = ValueExpression.getParameterName(variable);
-                    const dependency = parameterName
-                        ? dependantScope.find(element => element.name === parameterName)
-                        : undefined;
-                    if (dependency) graph.addDependency(dependant.id, dependency);
-                }
+                for (const dependency of this.designServices.getExpressionDependenciesForElementId(
+                    dependant.id,
+                    dependant.valueExpression.dependsOnElements()
+                )) graph.addDependency(dependant.id, dependency);
             } else if (dependant instanceof DrawnDesignElement) {
                 dependant.updateInputParameters();
             }
@@ -949,15 +949,34 @@ export class PatternEngine {
 
         return {
             valueExpression: designElement.valueExpression,
-            scope: this.designServices.getValuesInScopeForElementId(elementId)
+            scope: this.designServices.getExpressionScopeForElementId(elementId)
         };
+    }
+
+    public getExpressionScopeForElementId(elementId: string): Record<string, any>[] {
+        return this.designServices.getExpressionScopeForElementId(elementId);
+    }
+
+    public getExpressionBuilderContextForElementId(elementId: string): ExpressionBuilderContext | undefined {
+        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        if (!designElement) return undefined;
+        return {
+            scope: this.designServices.getExpressionScopeForElementId(elementId),
+            items: this.designServices.getExpressionItemsInScopeForElementId(elementId)
+        };
+    }
+
+    public registerExpressionFunction(definition: ExpressionFunctionDefinition): void {
+        this.designServices.expressionFunctionRegistry.register(definition);
     }
 
     private resetDesignServices(): void {
         //snapshot the tool library before resetting the design services
         const toolLibrarySnapshot = this.designServices ? [...this.designServices.toolLibrary] : undefined;
+        const expressionFunctionRegistry = this.designServices?.expressionFunctionRegistry ??
+            createStandardExpressionFunctionRegistry();
         const emitter = this.designServices?.emitter;
-        this.designServices = new DesignServicesContainer();
+        this.designServices = new DesignServicesContainer({ expressionFunctionRegistry });
         if (toolLibrarySnapshot) {
             this.designServices.toolLibrary = toolLibrarySnapshot;
         }
@@ -1002,6 +1021,7 @@ export class PatternEngine {
         const previousDesignFile = this.currentDesignFile;
         const toolLibrary = [...previousServices.toolLibrary];
         const nextServices = new DesignServicesContainer({ toolLibrary });
+        nextServices.expressionFunctionRegistry = previousServices.expressionFunctionRegistry;
         nextServices.emitter = previousServices.emitter;
 
         try {

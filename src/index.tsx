@@ -84,6 +84,7 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                         onStyleChange={props.onStyleChange}
                         onElementDelete={props.onElementDelete}
                         onZoomToFit={props.onZoomToFit}
+                        getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
                     />
                 </SidebarSection>
             </div>

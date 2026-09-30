@@ -3,6 +3,7 @@ import { Point2D, BoundingBox2D } from "./geometry";
 import { Arc2D, ReferencePoint2D, Shape2D } from "./shapes";
 import { ValueExpression } from "./value-expression";       
 import { PatternEngine } from "./engine";
+import { ExpressionFunctionRegistry, type ExpressionScopeItem } from "./expression-functions";
 
 
 export class DesignLayer {
@@ -442,6 +443,7 @@ export class DesignServicesContainer {
     scopeResolver: ScopeResolver;
     designElements: DesignElement[];
     toolLibrary: DrawingTool[];
+    expressionFunctionRegistry: ExpressionFunctionRegistry;
 
     //TODO Add a mathjs reference here so we only create it once and reuse it throughout the design environment.
     //TODO add the event emitter here for handling updates etc
@@ -450,6 +452,7 @@ export class DesignServicesContainer {
     constructor(init?: Partial<DesignServicesContainer>) {
         this.designElements = init?.designElements ?? [];
         this.toolLibrary = init?.toolLibrary ?? [];
+        this.expressionFunctionRegistry = init?.expressionFunctionRegistry ?? new ExpressionFunctionRegistry();
         this.designElementGraph = new DesignElementGraph();
         this.scopeResolver = new ScopeResolver({ designElements: this.designElements });
     }
@@ -464,6 +467,77 @@ export class DesignServicesContainer {
 
     public getValuesInScopeForElementId(elementId: string): any[] {
         return this.scopeResolver.getValuesInScopeForElementId(elementId);
+    }
+
+    public getExpressionScopeForElementId(elementId: string): Record<string, any>[] {
+        const elements = this.getElementsInScopeForElementId(elementId);
+        return this.getExpressionScopeForElements(elements);
+    }
+
+    public getExpressionScopeForElements(elements: DesignElement[]): Record<string, any>[] {
+        const parameterScope = elements
+            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement)
+            .map(element => {
+                const values: Record<string, any> = {};
+                if (element.name) values[ValueExpression.getParameterVariableName(element.name)] = element.getValue();
+                return values;
+            });
+        const elementOutputs: Record<string, Record<string, number>> = {};
+        for (const element of elements) {
+            if (!(element instanceof DrawnDesignElement)) continue;
+            const outputs = element.getNumericExpressionOutputs();
+            if (outputs.length) elementOutputs[element.id] = Object.fromEntries(outputs.map(output => [output.name, output.value]));
+        }
+        return [...parameterScope, { elements: elementOutputs }, { cad: this.expressionFunctionRegistry.getScope() }];
+    }
+
+    public getExpressionItemsInScopeForElementId(elementId: string): ExpressionScopeItem[] {
+        const elements = this.getElementsInScopeForElementId(elementId);
+        const parameters: ExpressionScopeItem[] = elements
+            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement && !!element.name)
+            .map(element => ({
+                kind: 'parameter',
+                path: ValueExpression.getParameterVariableName(element.name),
+                expression: ValueExpression.getParameterVariableName(element.name),
+                displayName: element.name,
+                description: element.description,
+                value: element.getValue()
+            }));
+        const outputs: ExpressionScopeItem[] = elements.flatMap(element => {
+            if (!(element instanceof DrawnDesignElement)) return [];
+            return element.getNumericExpressionOutputs().map(output => ({
+                kind: 'element-output' as const,
+                path: `elements[${JSON.stringify(element.id)}].${output.name}`,
+                expression: `elements[${JSON.stringify(element.id)}].${output.name}`,
+                displayName: `${element.name || element.id} - ${output.displayName}`,
+                description: output.description,
+                value: output.value
+            }));
+        });
+        return [...parameters, ...outputs, ...this.expressionFunctionRegistry.getItems()];
+    }
+
+    public getExpressionDependenciesForElementId(elementId: string, references: string[]): DesignElement[] {
+        const scopeElements = this.getElementsInScopeForElementId(elementId);
+        const dependencies = new Map<string, DesignElement>();
+        for (const reference of references) {
+            const parameterName = ValueExpression.getParameterName(reference);
+            const parameter = parameterName
+                ? scopeElements.find((element): element is DesignParameterElement =>
+                    element instanceof DesignParameterElement && element.name === parameterName
+                )
+                : undefined;
+            if (parameter) {
+                dependencies.set(parameter.id, parameter);
+                continue;
+            }
+            const outputReference = ValueExpression.getElementOutputDependency(reference);
+            const source = outputReference
+                ? scopeElements.find(element => element.id === outputReference.elementId)
+                : undefined;
+            if (source) dependencies.set(source.id, source);
+        }
+        return [...dependencies.values()];
     }
 
     public getOrderedUpdateListForElement(designElement: DesignElement): DesignElement[] {
@@ -512,13 +586,13 @@ export abstract class DrawingTool {
         if (toolParam.inputType === ToolInputParameterType.NUMBER && toolParam.acceptsExpression) {
             // If the input is a ValueExpression, evaluate it with the current scope
             if (inputParameter instanceof ValueExpression) {
-                const scope = this.designServices?.getValuesInScopeForElementId(elementId) || [];
+                const scope = this.designServices?.getExpressionScopeForElementId(elementId) || [];
                 return inputParameter.evaluate(scope);
             }
             // If the input is a string, it might be an expression - try to evaluate it
             else if (typeof inputParameter === 'string' && ValueExpression.isExpressionString(inputParameter)) {
                 try {
-                    const scope = this.designServices?.getValuesInScopeForElementId(elementId) || [];
+                    const scope = this.designServices?.getExpressionScopeForElementId(elementId) || [];
                     const tempExpression = ValueExpression.fromInputString(inputParameter, { designServices: this.designServices });
                     return tempExpression.evaluate(scope);
                 } catch {
@@ -769,6 +843,20 @@ export class DrawnDesignElement extends DesignElement {
         return referencePoint;
     }
 
+    public getNumericExpressionOutputs(): Array<{
+        name: 'x' | 'y';
+        displayName: string;
+        description: string;
+        value: number;
+    }> {
+        if (!this.hasReferencePoint()) return [];
+        const point = this.getReferencePoint();
+        return [
+            { name: 'x', displayName: 'X coordinate', description: 'Reference point X coordinate', value: point.x },
+            { name: 'y', displayName: 'Y coordinate', description: 'Reference point Y coordinate', value: point.y }
+        ];
+    }
+
     public hasReferencePoint(): boolean {
         const point = this.getReferencePoint();
         return !!point && Number.isFinite(point.x) && Number.isFinite(point.y);
@@ -820,10 +908,7 @@ export class DrawnDesignElement extends DesignElement {
 
         const dependencies = new Map<string, DesignElement>();
         const scopeElements = this.designServices?.getElementsInScopeForElementId(this.id) ?? [];
-        const designParameters = scopeElements.filter(
-            (element): element is DesignParameterElement => element instanceof DesignParameterElement
-        );
-        const valueScope = this.designServices?.getValuesInScopeForElementId(this.id) ?? [];
+        const valueScope = this.designServices?.getExpressionScopeForElementId(this.id) ?? [];
 
         for (const input of this.inputParameters) {
             const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id);
@@ -843,13 +928,10 @@ export class DrawnDesignElement extends DesignElement {
             if (value instanceof ValueExpression) {
                 value.designServices = this.designServices;
                 value.evaluate(valueScope);
-                for (const variable of value.dependsOnElements()) {
-                    const parameterName = ValueExpression.getParameterName(variable);
-                    const dependency = parameterName
-                        ? designParameters.find(parameter => parameter.name === parameterName)
-                        : undefined;
-                    if (dependency) dependencies.set(dependency.id, dependency);
-                }
+                for (const dependency of this.designServices?.getExpressionDependenciesForElementId(
+                    this.id,
+                    value.dependsOnElements()
+                ) ?? []) dependencies.set(dependency.id, dependency);
             } else if (
                 toolParameter?.inputType === ToolInputParameterType.DESIGN_ELEMENT ||
                 toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT ||
@@ -1143,18 +1225,13 @@ export class DesignParameterElement extends DesignElement{
 
     public executeOrderedUpdate(sendEvents: boolean = false): void {
         this.valueExpression.designServices = this.designServices;
-        this.valueExpression.evaluate(this.designServices.getValuesInScopeForElementId(this.id));
+        this.valueExpression.evaluate(this.designServices.getExpressionScopeForElementId(this.id));
         const graph = this.designServices.designElementGraph;
         graph.clearDependencies(this.id);
-        const scope = this.designServices.getElementsInScopeForElementId(this.id)
-            .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement);
-        for (const variable of this.valueExpression.dependsOnElements()) {
-            const parameterName = ValueExpression.getParameterName(variable);
-            const dependency = parameterName
-                ? scope.find(element => element.name === parameterName)
-                : undefined;
-            if (dependency) graph.addDependency(this.id, dependency);
-        }
+        for (const dependency of this.designServices.getExpressionDependenciesForElementId(
+            this.id,
+            this.valueExpression.dependsOnElements()
+        )) graph.addDependency(this.id, dependency);
     }
 
     public toJSONForSave(orderInDesign: number): DesignElementJSON {

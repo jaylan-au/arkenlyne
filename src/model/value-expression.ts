@@ -54,6 +54,19 @@ export class ValueExpression {
             : undefined;
     }
 
+    public static getElementOutputDependency(reference: string): { elementId: string; output: 'x' | 'y' } | undefined {
+        const match = /^elements\[("(?:[^"\\]|\\.)*")\]\.([xy])$/.exec(reference);
+        if (!match) return undefined;
+        try {
+            const elementId = JSON.parse(match[1]);
+            return typeof elementId === 'string'
+                ? { elementId, output: match[2] as 'x' | 'y' }
+                : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
     public static isExpressionString(value: unknown): boolean {
         return typeof value === "string" && value.startsWith(this.expressionIdentifier);
     }
@@ -155,10 +168,29 @@ export class ValueExpression {
 
     private extractVariablesFromExpression(expression: string, scope: Record<string, any>): string[] {
         try {
-            const variables = math.parse(expression)
-                .filter((node: any) => node.type === 'SymbolNode' && Object.prototype.hasOwnProperty.call(scope, node.name))
-                .map((node: any) => node.name);
-            return [...new Set(variables)]; // Remove duplicates
+            const variables = new Set<string>();
+            math.parse(expression).traverse((node: any) => {
+                if (node.type === 'SymbolNode' &&
+                    ValueExpression.getParameterName(node.name) !== undefined &&
+                    Object.prototype.hasOwnProperty.call(scope, node.name)) {
+                    variables.add(node.name);
+                    return;
+                }
+
+                if (node.type !== 'AccessorNode' || node.object?.type !== 'AccessorNode' ||
+                    node.object.object?.type !== 'SymbolNode' || node.object.object.name !== 'elements') return;
+
+                const elementIdNode = node.object.index?.dimensions?.[0];
+                const outputNode = node.index?.dimensions?.[0];
+                if (elementIdNode?.type !== 'ConstantNode' || typeof elementIdNode.value !== 'string' ||
+                    outputNode?.type !== 'ConstantNode' || !['x', 'y'].includes(outputNode.value)) return;
+
+                const outputScope = scope.elements?.[elementIdNode.value];
+                if (outputScope && Object.prototype.hasOwnProperty.call(outputScope, outputNode.value)) {
+                    variables.add(`elements[${JSON.stringify(elementIdNode.value)}].${outputNode.value}`);
+                }
+            });
+            return [...variables];
         } catch (error) {
             // If we can't extract variables, return empty array
             return [];

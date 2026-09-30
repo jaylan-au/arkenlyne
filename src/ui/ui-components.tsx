@@ -1,6 +1,8 @@
 import { Component, h, type ComponentChildren } from 'preact';
 import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
+import type { ExpressionBuilderContext } from '../model/engine';
+import type { ExpressionScopeItem } from '../model/expression-functions';
 import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
 import textAtPointIcon from '../assets/icon-text-at-point.svg';
@@ -221,6 +223,157 @@ export class ModalDialog extends Component<{
     }
 }
 
+type ExpressionBuilderModalProps = {
+    context: ExpressionBuilderContext;
+    initialExpression: string;
+    onSave: (expression: string) => void;
+    onClose: () => void;
+};
+
+export class ExpressionBuilderModal extends Component<
+    ExpressionBuilderModalProps,
+    { expression: string; search: string }
+> {
+    private textarea?: HTMLTextAreaElement;
+    private selectionStart = 0;
+    private selectionEnd = 0;
+
+    constructor(props: ExpressionBuilderModalProps) {
+        super(props);
+        this.state = {
+            expression: ValueExpression.isExpressionString(props.initialExpression)
+                ? props.initialExpression.slice(ValueExpression.getExpressionIdentifier().length)
+                : props.initialExpression,
+            search: ''
+        };
+    }
+
+    componentDidMount(): void {
+        const cursor = this.state.expression.length;
+        this.textarea?.focus();
+        this.textarea?.setSelectionRange(cursor, cursor);
+        this.selectionStart = cursor;
+        this.selectionEnd = cursor;
+    }
+
+    private updateExpression = (event: Event) => {
+        const textarea = event.currentTarget as HTMLTextAreaElement;
+        this.selectionStart = textarea.selectionStart;
+        this.selectionEnd = textarea.selectionEnd;
+        this.setState({ expression: textarea.value });
+    };
+
+    private rememberSelection = (event: Event) => {
+        const textarea = event.currentTarget as HTMLTextAreaElement;
+        this.selectionStart = textarea.selectionStart;
+        this.selectionEnd = textarea.selectionEnd;
+    };
+
+    private insertItem = (item: ExpressionScopeItem) => {
+        const start = this.textarea?.selectionStart ?? this.selectionStart;
+        const end = this.textarea?.selectionEnd ?? this.selectionEnd;
+        const expression = `${this.state.expression.slice(0, start)}${item.expression}${this.state.expression.slice(end)}`;
+        const cursor = start + item.expression.length;
+        this.setState({ expression }, () => {
+            this.textarea?.focus();
+            this.textarea?.setSelectionRange(cursor, cursor);
+            this.selectionStart = cursor;
+            this.selectionEnd = cursor;
+        });
+    };
+
+    private getVisibleItems(): ExpressionScopeItem[] {
+        const query = this.state.search.trim().toLowerCase();
+        if (!query) return this.props.context.items;
+        return this.props.context.items.filter(item =>
+            [item.displayName, item.path, item.description, item.signature, item.expression]
+                .some(value => value?.toLowerCase().includes(query))
+        );
+    }
+
+    render() {
+        const visibleItems = this.getVisibleItems();
+        const groups: Array<{ kind: ExpressionScopeItem['kind']; title: string }> = [
+            { kind: 'parameter', title: 'Design parameters' },
+            { kind: 'element-output', title: 'Element outputs' },
+            { kind: 'function', title: 'Functions' }
+        ];
+        const previewExpression = this.state.expression.trim()
+            ? new ValueExpression(this.state.expression)
+            : undefined;
+        const previewValue = previewExpression?.evaluate(this.props.context.scope);
+        const isPreviewValid = previewExpression?.isExpressionValid() ?? false;
+
+        return (
+            <ModalDialog isOpen title="Expression Builder" onClose={this.props.onClose} size="large">
+                <div class="expression-builder">
+                    <label class="expression-builder-search">
+                        <span>Search scope</span>
+                        <input
+                            type="search"
+                            value={this.state.search}
+                            onInput={event => this.setState({ search: (event.currentTarget as HTMLInputElement).value })}
+                        />
+                    </label>
+                    <div class="expression-builder-workspace">
+                        <aside class="expression-builder-items" aria-label="Available expression items">
+                            {groups.map(group => {
+                                const items = visibleItems.filter(item => item.kind === group.kind);
+                                return (
+                                    <section class="expression-builder-group" key={group.kind}>
+                                        <h3>{group.title}</h3>
+                                        {items.length ? items.map(item => (
+                                            <button
+                                                type="button"
+                                                class="expression-builder-item"
+                                                key={`${item.kind}:${item.path}`}
+                                                onMouseDown={event => event.preventDefault()}
+                                                onClick={() => this.insertItem(item)}
+                                            >
+                                                <span>{item.displayName}</span>
+                                                <code>{item.kind === 'function'
+                                                    ? `${item.expression}${item.signature?.slice(item.signature.indexOf('(') + 1) ?? ')'}`
+                                                    : item.expression}</code>
+                                            </button>
+                                        )) : <p class="expression-builder-empty">No matches</p>}
+                                    </section>
+                                );
+                            })}
+                        </aside>
+                        <section class="expression-builder-editor">
+                            <label class="expression-builder-expression">
+                                <span>Expression</span>
+                                <textarea
+                                    ref={element => { this.textarea = element ?? undefined; }}
+                                    value={this.state.expression}
+                                    rows={8}
+                                    onInput={this.updateExpression}
+                                    onSelect={this.rememberSelection}
+                                />
+                            </label>
+                            <div class={`expression-builder-preview${isPreviewValid ? ' is-valid' : previewExpression ? ' is-invalid' : ''}`} role="status">
+                                <span>Preview</span>
+                                <strong>{isPreviewValid ? previewValue : previewExpression?.errorMessage || 'Enter an expression'}</strong>
+                            </div>
+                        </section>
+                    </div>
+                    <footer class="expression-builder-actions">
+                        <button type="button" class="expression-builder-cancel" onClick={this.props.onClose}>Cancel</button>
+                        <button
+                            type="button"
+                            class="expression-builder-save"
+                            disabled={!this.state.expression.trim()}
+                            onClick={() => this.props.onSave(this.state.expression)}
+                        >
+                            Save
+                        </button>
+                    </footer>
+                </div>
+            </ModalDialog>
+        );
+    }
+}
+
 /**
  * PropertyInspector component displays properties of the currently selected drawn design element,
  * including input parameters that can be edited.
@@ -234,7 +387,11 @@ export class PropertyInspector extends Component<{
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
     onZoomToFit?: () => void;
-}, { isDependencyDialogOpen: boolean }> {
+    getExpressionBuilderContext?: (elementId: string) => ExpressionBuilderContext | undefined;
+}, {
+    isDependencyDialogOpen: boolean;
+    expressionBuilder?: { parameterId: string; context: ExpressionBuilderContext; initialExpression: string };
+}> {
     constructor(props: PropertyInspector['props']) {
         super(props);
         this.state = { isDependencyDialogOpen: false };
@@ -246,6 +403,27 @@ export class PropertyInspector extends Component<{
 
     handleParameterCommit = () => {
         this.props.onParameterCommit?.();
+    };
+
+    private openExpressionBuilder = (paramId: string, currentValue: any) => {
+        const selectedElement = this.props.selectedElement;
+        const context = selectedElement && this.props.getExpressionBuilderContext?.(selectedElement.id);
+        if (!context) return;
+        const initialExpression = currentValue instanceof ValueExpression
+            ? currentValue.getExpressionString()
+            : String(currentValue ?? '');
+        this.setState({ expressionBuilder: { parameterId: paramId, context, initialExpression } });
+    };
+
+    private saveBuiltExpression = (expression: string) => {
+        const builder = this.state.expressionBuilder;
+        if (!builder) return;
+        this.props.onParameterChange?.(
+            builder.parameterId,
+            `${ValueExpression.getExpressionIdentifier()}${expression}`
+        );
+        this.props.onParameterCommit?.();
+        this.setState({ expressionBuilder: undefined });
     };
 
     private renderZoomToFitButton = () => (
@@ -329,21 +507,32 @@ export class PropertyInspector extends Component<{
                 const expression = currentValue instanceof ValueExpression ? currentValue : undefined;
                 const inputValue = expression?.getExpressionString() ?? value;
                 return (
-                    <div class="expression-input-row">
-                        <input
-                            type="text"
-                            inputMode="decimal"
-                            value={inputValue}
-                            class={error ? 'input-error' : ''}
-                            aria-invalid={!!error}
-                            onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
-                            onBlur={this.handleParameterCommit}
-                            placeholder={param.description || 'Enter number or expression'}
-                        />
-                        {error ? this.renderErrorIcon(error) : expression && (
-                            <div class="expression-result">
-                                Value: {expression.getValue() ?? 'Not evaluated'}
-                            </div>
+                    <div class="number-expression-control">
+                        <div class="expression-input-row">
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                value={inputValue}
+                                class={error ? 'input-error' : ''}
+                                aria-invalid={!!error}
+                                onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
+                                onBlur={this.handleParameterCommit}
+                                placeholder={param.description || 'Enter number or expression'}
+                            />
+                            {error ? this.renderErrorIcon(error) : expression && (
+                                <div class="expression-result">
+                                    Value: {expression.getValue() ?? 'Not evaluated'}
+                                </div>
+                            )}
+                        </div>
+                        {param.acceptsExpression && this.props.getExpressionBuilderContext && (
+                            <button
+                                type="button"
+                                class="expression-builder-trigger"
+                                onClick={() => this.openExpressionBuilder(param.id, inputValue)}
+                            >
+                                Build expression
+                            </button>
                         )}
                     </div>
                 );
@@ -748,6 +937,14 @@ export class PropertyInspector extends Component<{
                         </section>
                     </div>
                 </ModalDialog>
+                {this.state.expressionBuilder && (
+                    <ExpressionBuilderModal
+                        context={this.state.expressionBuilder.context}
+                        initialExpression={this.state.expressionBuilder.initialExpression}
+                        onSave={this.saveBuiltExpression}
+                        onClose={() => this.setState({ expressionBuilder: undefined })}
+                    />
+                )}
                 {this.renderZoomToFitButton()}
             </div>
         );

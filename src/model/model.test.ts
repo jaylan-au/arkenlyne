@@ -33,6 +33,24 @@ describe('DrawnDesignElement input updates', () => {
         expect(element.getEffectiveStyle()).toBe(localStyle);
     });
 
+    it('evaluates registered functions in design parameter scope', () => {
+        const designServices = new DesignServicesContainer();
+        designServices.expressionFunctionRegistry.register({
+            path: 'geometry.double',
+            displayName: 'Double',
+            signature: 'double(value)',
+            implementation: value => value * 2
+        });
+        const parameter = new DesignParameterElement({ id: 'function-result', designServices });
+        parameter.setExpressionString('cad.geometry.double(6)');
+        designServices.designElements.push(parameter);
+
+        parameter.executeOrderedUpdate();
+
+        expect(parameter.getValue()).toBe(12);
+        expect(parameter.valueExpression.dependsOnElements()).toEqual([]);
+    });
+
     it('creates an arc between two selected points at the requested height', () => {
         const designServices = new DesignServicesContainer();
         const pointA = new ReferencePoint2D(new Point2D(0, 0), 'A');
@@ -505,6 +523,38 @@ describe('DrawnDesignElement input updates', () => {
 
         expect(element.referencePoint.x).toBe(24);
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([parameter]);
+    });
+
+    it('evaluates reference-point outputs and records their source element dependency', () => {
+        const designServices = new DesignServicesContainer();
+        const source = new DrawnDesignElement({
+            id: 'source-point',
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            designServices,
+            inputParameters: [{ id: 'X', value: 4 }, { id: 'Y', value: 7 }]
+        });
+        designServices.designElements.push(source);
+        source.executeOrderedUpdate();
+
+        const target = new DrawnDesignElement({
+            id: 'target-point',
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            designServices,
+            inputParameters: [
+                { id: 'X', value: new ValueExpression('elements["source-point"].x + 1') },
+                { id: 'Y', value: new ValueExpression('elements["source-point"].y - 2') }
+            ]
+        });
+        designServices.designElements.push(target);
+        target.executeOrderedUpdate();
+
+        expect(target.getReferencePoint()).toEqual(new Point2D(5, 5));
+        expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([source]);
+        expect(designServices.getExpressionItemsInScopeForElementId(target.id)
+            .filter(item => item.kind === 'element-output').map(item => item.expression)).toEqual([
+            'elements["source-point"].x',
+            'elements["source-point"].y'
+        ]);
     });
 
     it('converts prefixed string parameters to expressions before dependency tracking', () => {

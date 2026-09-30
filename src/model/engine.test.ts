@@ -951,12 +951,16 @@ describe('PatternEngine zoom to fit', () => {
 });
 
 describe('PatternEngine value expression context', () => {
-    it('provides a design parameter expression with the values in scope', () => {
+    it('provides expression values, element outputs, and registered functions in scope', () => {
         const designServices = new DesignServicesContainer();
         const source = new DesignParameterElement({ id: 'source', name: 'waist', designServices });
         source.setExpressionString('96');
         designServices.designElements.push(source);
         source.executeOrderedUpdate();
+
+        const point = new DrawnDesignElement({ id: 'point', designServices });
+        point.setReferencePoint(new Point2D(4, 7));
+        designServices.designElements.push(point);
 
         const target = new DesignParameterElement({ id: 'target', designServices });
         target.setExpressionString('$waist / 4');
@@ -964,11 +968,91 @@ describe('PatternEngine value expression context', () => {
 
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.designServices = designServices;
+        const double = (value: number) => value * 2;
+        engine.registerExpressionFunction({
+            path: 'geometry.double',
+            displayName: 'Double',
+            signature: 'double(value)',
+            implementation: double
+        });
 
         expect(engine.getValueExpressionContextForElementId('target')).toEqual({
             valueExpression: target.valueExpression,
-            scope: [{ $waist: 96 }]
+            scope: [
+                { $waist: 96 },
+                { elements: { point: { x: 4, y: 7 } } },
+                { cad: { geometry: { double } } }
+            ]
         });
+        expect(engine.getExpressionScopeForElementId('target')).toEqual(
+            engine.getExpressionBuilderContextForElementId('target')?.scope
+        );
+        expect(engine.getExpressionBuilderContextForElementId('target')?.items.map(item => item.expression)).toEqual([
+            '$waist',
+            'elements["point"].x',
+            'elements["point"].y',
+            'cad.geometry.double('
+        ]);
         expect(engine.getValueExpressionContextForElementId('missing')).toBeUndefined();
+    });
+
+    it('recomputes expressions that depend on reference-point outputs', () => {
+        const designServices = new DesignServicesContainer();
+        const source = new DrawnDesignElement({
+            id: 'source-point',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [{ id: 'X', value: 4 }, { id: 'Y', value: 7 }]
+        });
+        designServices.designElements.push(source);
+        source.executeOrderedUpdate();
+        const target = new DrawnDesignElement({
+            id: 'target-point',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [
+                { id: 'X', value: new ValueExpression('elements["source-point"].x + 1') },
+                { id: 'Y', value: 0 }
+            ]
+        });
+        designServices.designElements.push(target);
+        target.executeOrderedUpdate();
+
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        (engine as any).renderDesignElement = () => {};
+        source.setInputParameterValue('X', 9, false);
+        engine.applyDataChange(source);
+
+        expect(target.getReferencePoint().x).toBe(10);
+        expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([source]);
+    });
+
+    it('preserves registered expression functions when resetting design services', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.registerExpressionFunction({
+            path: 'geometry.double',
+            displayName: 'Double',
+            signature: 'double(value)',
+            implementation: value => value * 2
+        });
+
+        (engine as any).resetDesignServices();
+
+        expect(engine.designServices.expressionFunctionRegistry.getItems().map(item => item.path))
+            .toEqual(['geometry.double']);
+    });
+
+    it('registers standard expression functions on a fresh engine', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        (engine as any).resetDesignServices();
+
+        expect(engine.designServices.expressionFunctionRegistry.getItems().map(item => item.path))
+            .toEqual(['bendAllowance']);
+        expect(engine.getExpressionScopeForElementId('missing')).toEqual([
+            { elements: {} },
+            { cad: { bendAllowance: expect.any(Function) } }
+        ]);
     });
 });
