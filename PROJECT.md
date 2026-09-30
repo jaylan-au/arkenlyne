@@ -1,51 +1,56 @@
 # Pattern CAD
 
-A browser-based 2D CAD tool for drafting leather craft patterns, built with Preact, TypeScript,
-and Vite. Rendering is done via SVG (`@svgdotjs/svg.js`), and geometric/parametric relationships
-are computed with `mathjs`.
+Pattern CAD is a browser-based 2D CAD application for drafting parametric craft patterns and
+preparing them for print. Designs are built from geometry on a canvas; values and references can
+connect elements so that edits flow through dependent geometry. Pattern pieces can be assembled
+from design geometry, arranged for output, and exported as tiled pages or vector files.
 
-## Stack
+The application is built with Preact, TypeScript, and Vite. SVG is used for interactive drawing
+and vector output, while `mathjs` evaluates expression-driven values.
 
-- **UI**: Preact (`src/index.tsx`), styled with SCSS (`src/style.scss`)
-- **Rendering**: SVG DOM, manipulated via `@svgdotjs/svg.js`
-- **Build**: Vite
-- **Events**: `mitt` (tiny event emitter) for internal pub/sub
-- **Math**: `mathjs`, used by expression-driven values (see `value-expression.ts`)
+## Product Areas
 
-## Structure
+- **Design** — construct and inspect geometry on the canvas, select elements, and edit their
+  properties.
+- **Parameters** — define named design values and expressions for reuse across a design.
+- **Setup** — configure shared visual styles, typography, and printed-output settings.
+- **Pieces** — define printable parts from design geometry, including cut boundaries and internal
+  features.
+- **Print** — compare layouts, preview tiled output, and download print-ready files.
 
-- `src/index.tsx` — app entry point, top-level Preact component (tool palette + property inspector)
-- `src/model/engine.ts` — `PatternEngine`, the main interface between the UI and the design logic;
-  owns the display element and dispatches data changes
-- `src/model/model.ts` — core design data model: `DesignFile`, `DesignBoard`, `DesignLayer`,
-  `DesignElement`, `DesignStyle`, `DesignServicesContainer`, `IdGenerator`
-- `src/model/shapes.ts` — shape primitives (`Shape2D` and variants) drawn on the design board
-- `src/model/geometry.ts` — geometric primitives (`Point2D`, `BoundingBox2D`) and math helpers
-- `src/model/tools.ts` — `DrawingTool` implementations (e.g. placing points at an angle/distance,
-  along a line) used to construct pattern geometry
-- `src/model/value-expression.ts` — parametric/expression-driven values (backed by `mathjs`)
-- `src/model/defaults.ts` — default styles/layers/config for new design files
-- `src/ui/ui-components.ts` — reusable UI component helpers
+For task-oriented usage instructions, see the [User Guide](docs/user-guide.md).
 
-## Key concepts
+## Key Concepts
 
-- A `DesignFile` contains one or more `DesignBoard`s, each holding `DesignElement`s organized
-  into `DesignLayer`s with `DesignStyle`s applied.
-- `DrawingTool`s are the mechanism for constructing geometry (points, lines) interactively.
-- `PatternEngine` is the single entry point the UI layer talks to — it holds the tool library,
-  the current design file/board, and pushes updates to the SVG display element.
+- A design file stores geometry, named values, styles, pattern pieces, and output settings.
+- Elements can refer to other elements or named values. These relationships form dependencies,
+  allowing downstream geometry to update when an input changes.
+- Pattern pieces describe how existing design geometry becomes cuttable parts and printed
+  features; the canvas remains the source for that geometry.
+- Measurements are expressed in millimeters. Exported print files should be printed at their
+  intended scale.
 
-## Running locally
+## Code Layout
+
+- `src/index.tsx` — application shell, navigation, file actions, and design workspace wiring
+- `src/model/engine.ts` — application-facing design engine and canvas coordination
+- `src/model/model.ts` — design-file, element, style, and dependency model
+- `src/model/shapes.ts` and `src/model/geometry.ts` — shape and geometric primitives
+- `src/model/tools.ts` — interactive construction and transformation operations
+- `src/model/value-expression.ts` and `src/model/standard-expression-functions.ts` — expression
+  evaluation and shared expression behavior
+- `src/model/pattern-piece-*` — pattern-piece validation, layout, and export
+- `src/ui/` — workspace and supporting design, setup, piece, and print views
+- `src/style.scss` — application styling
+
+## Local Development
 
 ```bash
 npm install
-npm run dev      # start Vite dev server
-npm run build    # production build
-npm run preview  # preview the production build
+npm run dev
+npm test
+npm run build
 ```
 
-## Status
-
-Early stage / actively evolving — many parts of the model (layers, styles, tool library,
-undo/redo, persistence) are still stubs or TODOs. Check `AGENTS.md` for contribution
-conventions before making changes.
+See `AGENTS.md` for repository conventions. The application is actively evolving; treat the UI
+and the user guide as the source of truth for currently available workflows.
