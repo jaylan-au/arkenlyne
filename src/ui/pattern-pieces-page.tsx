@@ -29,6 +29,7 @@ type PatternPiecesPageState = {
     selectingBoundary: boolean;
     featurePicking?: FeaturePickingState;
     featureStyleName: string;
+    designOpacity: number;
     revision: number;
     message?: string;
 };
@@ -52,6 +53,7 @@ export class PatternPiecesPage extends Component<
             selectedItemIds: [],
             selectingBoundary: false,
             featureStyleName: styles[0]?.styleName ?? DEFAULT_INTERNAL_LINE_STYLE.styleName,
+            designOpacity: 0.25,
             revision: 0
         };
     }
@@ -67,14 +69,18 @@ export class PatternPiecesPage extends Component<
         this.syncPatternPiecePreviews();
     }
 
-    componentDidUpdate(): void {
+    componentDidUpdate(_previousProps: PatternPiecesPage['props'], previousState: PatternPiecesPageState): void {
+        if (previousState.designOpacity !== this.state.designOpacity) {
+            this.props.patternEngine.setPatternPiecePreviewMode(true, this.state.designOpacity);
+            return;
+        }
         this.syncPatternPiecePreviews();
     }
 
     private syncPatternPiecePreviews = () => {
-        this.props.patternEngine.setPatternPiecePreviewMode(true);
+        this.props.patternEngine.setPatternPiecePreviewMode(true, this.state.designOpacity);
         this.props.patternEngine.renderPatternPiecePreviews(
-            this.getPieces(),
+            this.getPreviewPieces(),
             this.state.selectedPieceId,
             () => this.refresh(),
             this.handleFeatureHover
@@ -107,6 +113,24 @@ export class PatternPiecesPage extends Component<
     private getPieces(): PatternPieceElement[] {
         return (this.props.patternEngine.currentDesignFile?.designElements ?? [])
             .filter((element): element is PatternPieceElement => element instanceof PatternPieceElement);
+    }
+
+    private getPreviewPieces(): PatternPieceElement[] {
+        const pieces = this.getPieces();
+        const selectedPiece = this.getSelectedPiece();
+        const pendingFeature = this.state.featurePicking;
+        if (!selectedPiece || !pendingFeature?.pathItems.length) return pieces;
+
+        return pieces.map(piece => {
+            if (piece.id !== selectedPiece.id) return piece;
+            const previewPiece = Object.assign(Object.create(Object.getPrototypeOf(piece)), piece) as PatternPieceElement;
+            previewPiece.features = [...piece.features, {
+                id: '__pending-feature-preview__',
+                styleName: pendingFeature.styleName,
+                pathItems: pendingFeature.pathItems
+            }];
+            return previewPiece;
+        });
     }
 
     private getSelectedPiece(): PatternPieceElement | undefined {
@@ -361,11 +385,12 @@ export class PatternPiecesPage extends Component<
                     this.beginFeaturePointPick(styleName, pathItems);
                     return;
                 }
+                const nextPathItems = [...pathItems, item];
                 this.refresh({
-                    featurePicking: { styleName, pathItems: [...pathItems, item] },
+                    featurePicking: { styleName, pathItems: nextPathItems },
                     message: undefined
                 });
-                this.beginFeaturePointPick(styleName, [...pathItems, item]);
+                this.beginFeaturePointPick(styleName, nextPathItems);
             },
             this.getEligibleFeatureElements()
         );
@@ -451,6 +476,21 @@ export class PatternPiecesPage extends Component<
                         <div class="parameters-eyebrow">PRINTABLE PARTS</div>
                         <h1>Pattern Pieces</h1>
                     </div>
+                    <label class="pattern-design-opacity-control">
+                        <span>Design opacity</span>
+                        <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={Math.round(this.state.designOpacity * 100)}
+                            aria-label="Underlying design opacity"
+                            onInput={event => this.setState({
+                                designOpacity: Number((event.currentTarget as HTMLInputElement).value) / 100
+                            })}
+                        />
+                        <output>{Math.round(this.state.designOpacity * 100)}%</output>
+                    </label>
                     <button type="button" class="pattern-primary-button" onClick={this.createPiece}>New piece</button>
                 </header>
                 <div class="pattern-piece-navigation-sections">

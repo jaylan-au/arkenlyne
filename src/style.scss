@@ -484,6 +484,31 @@ body.pattern-print-page-active #app {
     }
 }
 
+.pattern-design-opacity-control {
+    display: grid;
+    flex: 0 1 150px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 7px;
+    color: #aebcb9;
+    font-size: 10px;
+
+    input {
+        grid-column: 1;
+        width: 100%;
+        min-width: 72px;
+        margin: 0;
+        accent-color: #6ed0bb;
+    }
+
+    output {
+        grid-column: 2;
+        grid-row: 2;
+        color: #dce5e2;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
 .pattern-piece-navigation-sections {
     display: grid;
     flex: 0 0 auto;
@@ -503,6 +528,7 @@ body.pattern-print-page-active #app {
 
 .pattern-primary-button,
 .pattern-piece-actions button,
+.pattern-piece-feature-controls button,
 .pattern-boundary-actions button,
 .pattern-feature-list button,
 .pattern-piece-delete,

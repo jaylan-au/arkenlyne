@@ -149,9 +149,10 @@ export class PatternEngine {
         this.enableCanvasNavigation();
     }
 
-    public setPatternPiecePreviewMode(enabled: boolean): void {
+    public setPatternPiecePreviewMode(enabled: boolean, designOpacity = 0.25): void {
         this.patternPiecePreviewMode = enabled;
-        this.primaryGroup.opacity(enabled ? 0.25 : 1);
+        const opacity = Number.isFinite(designOpacity) ? Math.min(1, Math.max(0, designOpacity)) : 0.25;
+        this.primaryGroup.opacity(enabled ? opacity : 1);
         if (!enabled) this.clearPatternPiecePreviews();
     }
 

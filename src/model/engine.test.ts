@@ -13,6 +13,32 @@ describe('PatternEngine viewport defaults', () => {
     });
 });
 
+describe('PatternEngine pattern-piece preview opacity', () => {
+    it('applies the configured opacity only while preview mode is enabled', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        const opacityValues: number[] = [];
+        (engine as any).primaryGroup = { opacity: (value: number) => opacityValues.push(value) };
+        (engine as any).patternPiecePreviewGroups = new Map();
+        (engine as any).patternPiecePreviewElements = new Map();
+
+        engine.setPatternPiecePreviewMode(true, 0.6);
+        engine.setPatternPiecePreviewMode(false, 0.6);
+
+        expect(opacityValues).toEqual([0.6, 1]);
+    });
+
+    it('clamps configured opacity to the supported range', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        const opacityValues: number[] = [];
+        (engine as any).primaryGroup = { opacity: (value: number) => opacityValues.push(value) };
+
+        engine.setPatternPiecePreviewMode(true, 1.5);
+        engine.setPatternPiecePreviewMode(true, -0.5);
+
+        expect(opacityValues).toEqual([1, 0]);
+    });
+});
+
 describe('PatternEngine design element clicks', () => {
     it('registers every available point and arc tool', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
@@ -1143,6 +1169,7 @@ describe('PatternEngine reference-point label dragging', () => {
         engine.designServices = new DesignServicesContainer({ designElements: [point] });
         const group = {
             attr: () => group,
+            opacity: () => group,
             addClass: () => group,
             removeClass: () => group,
             add: () => group
