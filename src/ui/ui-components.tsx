@@ -521,12 +521,14 @@ export class PropertyInspector extends Component<{
                     ? undefined
                     : 'Select a valid reference point.';
             case ToolInputParameterType.DESIGN_ELEMENT:
-                return (value instanceof DrawnDesignElement && !!value.outputShape) ||
-                    value instanceof TransformOperationElement
+                return (value instanceof DrawnDesignElement && !!value.outputShape &&
+                    (!param.acceptedOutputShapeType || value.outputShapeType === param.acceptedOutputShapeType)) ||
+                    (!param.acceptedOutputShapeType && value instanceof TransformOperationElement)
                     ? undefined : 'Select a valid design element.';
             case ToolInputParameterType.DESIGN_ELEMENTS:
                 return Array.isArray(value) && value.length > 0 && value.every(
-                    element => element instanceof DrawnDesignElement && !!element.outputShape
+                    element => element instanceof DrawnDesignElement && !!element.outputShape &&
+                        (!param.acceptedOutputShapeType || element.outputShapeType === param.acceptedOutputShapeType)
                 ) ? undefined : 'Select at least one design element.';
             default:
                 return undefined;
@@ -682,10 +684,12 @@ export class PropertyInspector extends Component<{
                 const candidates = this.props.selectedElement?.designServices
                     ?.getElementsInScopeForElementId(this.props.selectedElement.id)
                     .filter((element): element is DrawnDesignElement | TransformOperationElement =>
-                        (element instanceof DrawnDesignElement && !!element.outputShape) ||
-                        element instanceof TransformOperationElement
+                        (element instanceof DrawnDesignElement && !!element.outputShape &&
+                            (!param.acceptedOutputShapeType || element.outputShapeType === param.acceptedOutputShapeType)) ||
+                        (!param.acceptedOutputShapeType && element instanceof TransformOperationElement)
                     ) ?? [];
-                if (sourceDesignElement && !candidates.some(element => element.id === sourceDesignElement.id)) {
+                if (sourceDesignElement && !candidates.some(element => element.id === sourceDesignElement.id) &&
+                    (!param.acceptedOutputShapeType || sourceDesignElement.outputShapeType === param.acceptedOutputShapeType)) {
                     candidates.unshift(sourceDesignElement as DrawnDesignElement | TransformOperationElement);
                 }
                 return (
@@ -713,7 +717,8 @@ export class PropertyInspector extends Component<{
             }
             case ToolInputParameterType.DESIGN_ELEMENTS:
                 const selectedDesignElements = Array.isArray(value)
-                    ? value.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement)
+                    ? value.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
+                        (!param.acceptedOutputShapeType || element.outputShapeType === param.acceptedOutputShapeType))
                     : [];
                 return (
                     <div class="design-elements-parameter-control">

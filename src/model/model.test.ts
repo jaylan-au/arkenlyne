@@ -70,6 +70,7 @@ describe('DrawnDesignElement input updates', () => {
         element.executeOrderedUpdate();
 
         expect(element.outputShape).toBeInstanceOf(Arc2D);
+        expect(element.outputShapeType).toBe('Arc');
         expect((element.outputShape as Arc2D).center.x).toBeCloseTo(5);
         expect((element.outputShape as Arc2D).center.y).toBeCloseTo(5.25);
     });
@@ -80,6 +81,8 @@ describe('DrawnDesignElement input updates', () => {
         const secondArc = new DrawnDesignElement({ id: 'second-arc' });
         secondArc.outputShape = new Arc2D(new Point2D(6, 0), 5, 0, 180);
         const element = new DrawnDesignElement({ id: 'arc-intersection' });
+        expect(new ToolPointAtArcIntersection('TPAI').getToolParameters().map(parameter => parameter.acceptedOutputShapeType))
+            .toEqual(['Arc', 'Arc']);
 
         const output = new ToolPointAtArcIntersection('TPAI').execute(element, {
             ArcA: firstArc,

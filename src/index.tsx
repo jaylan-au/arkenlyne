@@ -389,10 +389,18 @@ class App extends Component<
 
     beginNextSingleElementSelection = () => {
         const session = this.state.creationSession;
-        if (!session?.singleElementParameters[session.singleElementSelectionIndex]) return;
+        const parameter = session?.singleElementParameters[session.singleElementSelectionIndex];
+        if (!session || !parameter) return;
+        const scope = parameter.acceptedOutputShapeType
+            ? this.props.patternEngine.designServices.designElements.filter(
+                (element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
+                    element.outputShapeType === parameter.acceptedOutputShapeType
+            )
+            : undefined;
         this.props.patternEngine.beginDesignAreaSelection(
             DesignAreaSelectMode.DESIGN_ELEMENTS,
-            this.handleSingleDesignElementSelected
+            this.handleSingleDesignElementSelected,
+            scope
         );
     };
 
@@ -421,10 +429,17 @@ class App extends Component<
                 !element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard
             )
             : undefined;
+        const acceptedOutputShapeType = parameter.acceptedOutputShapeType;
+        const selectionScope = acceptedOutputShapeType
+            ? (scope ?? this.props.patternEngine.designServices.designElements).filter(
+                (element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
+                    element.outputShapeType === acceptedOutputShapeType
+            )
+            : scope;
         this.props.patternEngine.beginDesignElementsSelection(
             this.handleDesignElementsSelected,
             session.elementSelections[session.elementSelectionIndex] ?? [],
-            scope
+            selectionScope
         );
     };
 
@@ -691,7 +706,16 @@ class App extends Component<
         const initialElements = Array.isArray(currentValue)
             ? currentValue.filter((element): element is DrawnDesignElement => element instanceof DrawnDesignElement)
             : [];
+        const parameter = selectedElement.drawingTool?.getToolParameters().find(item => item.id === paramId);
         const scope = selectedElement.designServices?.getElementsInScopeForElementId(selectedElement.id);
+        const selectionScope = parameter?.acceptedOutputShapeType
+            ? (scope ?? []).filter((element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && element.outputShapeType === parameter.acceptedOutputShapeType
+            )
+            : scope;
+        const compatibleInitialElements = parameter?.acceptedOutputShapeType
+            ? initialElements.filter(element => element.outputShapeType === parameter.acceptedOutputShapeType)
+            : initialElements;
         this.props.patternEngine.beginDesignElementsSelection(elements => {
             if (elements.length === 0) {
                 this.setState({ selectedElement });
@@ -701,7 +725,7 @@ class App extends Component<
             selectedElement.setInputParameterValue(paramId, elements, false);
             this.pendingParameterIds.add(paramId);
             this.setState({ selectedElement }, this.handleParameterCommit);
-        }, initialElements, scope);
+        }, compatibleInitialElements, selectionScope);
     };
 
     handleElementStyleChange = (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => {

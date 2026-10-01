@@ -56,7 +56,7 @@ export class ToolPointAbsolute extends DrawingTool {
         let returnedShape = new ReferencePoint2D(new Point2D(x, y), designElement.id);
 
         designElement.setReferencePoint(new Point2D(x, y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -106,7 +106,7 @@ export class ToolPointDeltaXY extends DrawingTool {
         const output = new ReferencePoint2D(point, designElement.id);
         output.addConstructionShape(new Line2D(from.point, point));
         designElement.setReferencePoint(point);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -174,7 +174,7 @@ export class ToolTextAtPoint extends DrawingTool {
         );
         const output = new Text2D(position, text, angle, false, pivot);
         designElement.setReferencePoint(position);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -256,7 +256,7 @@ export class ToolPrintedMarkerPoint extends DrawingTool {
         ]));
 
         designElement.setReferencePoint(center);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -409,7 +409,7 @@ export class ToolTranslatedCopy extends DrawingTool {
         designElement.designStyle = source.designStyle;
         designElement.localStyle = new LineStyleDescriptor(source.localStyle);
         designElement.setReferencePoint(transform.applyToPoint(source.getReferencePoint()));
-        designElement.outputShape = outputShape;
+        designElement.setOutputShape(outputShape);
         return outputShape;
     }
 }
@@ -472,7 +472,7 @@ export class ToolPointAtAngleAndDistance extends DrawingTool {
         returnedShape.addConstructionShape(new Line2D(referencePoint.point, calculatedPoint));
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -485,7 +485,7 @@ export class ToolPointTangentToArcEnd extends DrawingTool {
         this.description = "Creates a point from an arc endpoint using its end tangent as the angle baseline.";
         this.icon = "icon-point-tangent-arc-end";
         this.category = "Point";
-        this.addDesignElementParameter("Arc", "Arc");
+        this.addDesignElementParameter("Arc", "Arc", "Arc");
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "Angle",
             name: "Angle from Tangent",
@@ -522,7 +522,7 @@ export class ToolPointTangentToArcEnd extends DrawingTool {
         const output = new ReferencePoint2D(point, designElement.id);
         output.addConstructionShape(new Line2D(endPoint, point));
         designElement.setReferencePoint(point);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -576,7 +576,7 @@ export class ToolPointDistanceAlongLine extends DrawingTool {
         let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -622,7 +622,7 @@ export class ToolPointFractionOfLine extends DrawingTool {
         let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -663,7 +663,7 @@ export class ToolPointBisector extends DrawingTool {
         returnedShape.addConstructionShape(new Line2D(pointB.point, calculatedPoint));
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -721,7 +721,7 @@ export class ToolPointAtAngleAndDistanceFromLine extends DrawingTool {
         returnedShape.addConstructionShape(new Line2D(pointA.point, calculatedPoint));
 
         designElement.setReferencePoint(new Point2D(calculatedPoint.x, calculatedPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -760,7 +760,7 @@ export class ToolPointIntersectionXY extends DrawingTool {
         returnedShape.addConstructionShape(new Line2D(pointY.point, intersectionPoint));
 
         designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -812,7 +812,7 @@ export class ToolPointIntersectionOfLines extends DrawingTool {
         returnedShape.addConstructionShape(new Line2D(line2Point1.point, line2Point2.point));
 
         designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
-        designElement.outputShape = returnedShape;
+        designElement.setOutputShape(returnedShape);
 
         return returnedShape;
     }
@@ -833,8 +833,8 @@ export class ToolPointAtArcIntersection extends DrawingTool {
         this.description = "Creates a reference point at the first intersection of two arcs.";
         this.icon = "icon-point-arc-intersection";
         this.category = "Point";
-        this.addDesignElementParameter("ArcA", "First Arc");
-        this.addDesignElementParameter("ArcB", "Second Arc");
+        this.addDesignElementParameter("ArcA", "First Arc", "Arc");
+        this.addDesignElementParameter("ArcB", "Second Arc", "Arc");
     }
 
     public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
@@ -849,7 +849,7 @@ export class ToolPointAtArcIntersection extends DrawingTool {
         output.addConstructionShape(arcA);
         output.addConstructionShape(arcB);
         designElement.setReferencePoint(intersection);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -861,7 +861,7 @@ export class ToolPointAtLineArcIntersection extends DrawingTool {
         this.description = "Creates a reference point at the first intersection of a line and an arc.";
         this.icon = "icon-point-line-arc-intersection";
         this.category = "Point";
-        this.addDesignElementParameter("Arc", "Arc");
+        this.addDesignElementParameter("Arc", "Arc", "Arc");
         this.addReferencePointParameter("LinePointA", "Line Point A");
         this.addReferencePointParameter("LinePointB", "Line Point B");
     }
@@ -881,7 +881,7 @@ export class ToolPointAtLineArcIntersection extends DrawingTool {
         output.addConstructionShape(arc);
         output.addConstructionShape(new Line2D(linePointA.point, linePointB.point));
         designElement.setReferencePoint(intersection);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -944,7 +944,7 @@ export class ToolArcFromCenterRadiusAngles extends DrawingTool {
 
         const arc = new Arc2D(center.point, radius, startAngle, endAngle);
         designElement.setReferencePoint(new Point2D(center.point.x, center.point.y));
-        designElement.outputShape = arc;
+        designElement.setOutputShape(arc);
 
         return arc;
     }
@@ -985,7 +985,7 @@ export class ToolArcBetweenPointsWithHeight extends DrawingTool {
             GeometryUtils.arcBetweenPointsWithHeight(pointA.point, pointB.point, height)
         );
         designElement.setReferencePoint(arc.center);
-        designElement.outputShape = arc;
+        designElement.setOutputShape(arc);
         return arc;
     }
 }
@@ -1087,7 +1087,7 @@ export class ToolArcWaveBetweenPoints extends DrawingTool {
         ]));
 
         designElement.setReferencePoint(endPoint);
-        designElement.outputShape = output;
+        designElement.setOutputShape(output);
         return output;
     }
 }
@@ -1131,7 +1131,7 @@ export class ToolFilletBetweenLines extends DrawingTool {
             GeometryUtils.filletBetweenLines(pointA.point, corner.point, pointC.point, radius)
         );
         designElement.setReferencePoint(arc.center);
-        designElement.outputShape = arc;
+        designElement.setOutputShape(arc);
         return arc;
     }
 }

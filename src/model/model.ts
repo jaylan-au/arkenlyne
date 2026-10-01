@@ -1,6 +1,6 @@
 import mitt from "mitt";
 import { Point2D, BoundingBox2D } from "./geometry";
-import { Arc2D, getShapeBoundingBox, isPrintedMarkerPointShape, ReferencePoint2D, Shape2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";       
 import { PatternEngine } from "./engine";
 import { ExpressionFunctionRegistry, type ExpressionScopeItem } from "./expression-functions";
@@ -209,6 +209,18 @@ export class IdPrefixGenerator {
 
 export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeof ToolInputParameterType];
 
+export type DrawnDesignElementOutputShapeType = 'Arc' | 'Circle' | 'Group' | 'Line' | 'Point' | 'Text';
+
+export function getDrawnDesignElementOutputShapeType(shape: Shape2D | undefined): DrawnDesignElementOutputShapeType | undefined {
+    if (shape instanceof Arc2D) return 'Arc';
+    if (shape instanceof Circle2D) return 'Circle';
+    if (shape instanceof Line2D) return 'Line';
+    if (shape instanceof ReferencePoint2D) return 'Point';
+    if (shape instanceof ShapeGroup2D) return 'Group';
+    if (shape instanceof Text2D) return 'Text';
+    return undefined;
+}
+
 export class DrawingToolParameter {
     id!: string;
     name!: string;
@@ -218,6 +230,7 @@ export class DrawingToolParameter {
     description?: string;
     acceptsExpression: boolean = true;
     options?: any[] | null = [];
+    acceptedOutputShapeType?: DrawnDesignElementOutputShapeType;
 
     constructor(init?: Partial<DrawingToolParameter>) {
         Object.assign(this, init);
@@ -627,22 +640,24 @@ export abstract class DrawingTool {
         }));
     }
 
-    addDesignElementParameter(id: string, name: string): void {
+    addDesignElementParameter(id: string, name: string, acceptedOutputShapeType?: DrawnDesignElementOutputShapeType): void {
         this.addDrawingToolParameter(new DrawingToolParameter({
             id,
             name,
             inputType: ToolInputParameterType.DESIGN_ELEMENT,
             required: true,
+            acceptedOutputShapeType,
             description: "Source design element"
         }));
     }
 
-    addDesignElementsParameter(id: string, name: string): void {
+    addDesignElementsParameter(id: string, name: string, acceptedOutputShapeType?: DrawnDesignElementOutputShapeType): void {
         this.addDrawingToolParameter(new DrawingToolParameter({
             id,
             name,
             inputType: ToolInputParameterType.DESIGN_ELEMENTS,
             required: true,
+            acceptedOutputShapeType,
             description: "Design elements to use as reference points"
         }));
     }
@@ -802,11 +817,19 @@ export class DrawnDesignElement extends DesignElement {
     designLayers: DesignLayer[] | undefined;
     localStyle: LineStyleDescriptor;
     outputShape: Shape2D | undefined;
+    private storedOutputShapeType?: DrawnDesignElementOutputShapeType;
+    get outputShapeType(): DrawnDesignElementOutputShapeType | undefined {
+        return this.storedOutputShapeType ?? getDrawnDesignElementOutputShapeType(this.outputShape);
+    }
+    set outputShapeType(type: DrawnDesignElementOutputShapeType | undefined) {
+        this.storedOutputShapeType = type;
+    }
     outputShapeChanged: boolean = false;
     //TODO Consider adding references to the associated layer and style if needed
 
     constructor(init?: Partial<DrawnDesignElement>) {
         super(init);
+        this.storedOutputShapeType = init?.outputShapeType;
         this.drawingToolId = init?.drawingToolId ?? "";
         this.drawingTool = init?.drawingTool;
         this.inputParameters = init?.inputParameters ?? [];
@@ -832,6 +855,11 @@ export class DrawnDesignElement extends DesignElement {
     public setReferencePoint(point: Point2D) {
         this.referencePoint = point;
     };
+
+    public setOutputShape(shape: Shape2D): void {
+        this.outputShape = shape;
+        this.outputShapeType = getDrawnDesignElementOutputShapeType(shape);
+    }
 
     public getReferencePoint(): Point2D {
         if (this.outputShape instanceof ReferencePoint2D) return this.outputShape.point;
@@ -973,7 +1001,7 @@ export class DrawnDesignElement extends DesignElement {
             // Convert inputParameters from array format [{id, value}] to Record format {id: value} for tool execution
             const paramsAsRecord = this.convertInputParametersToRecord();
             const newOutputShape = this.drawingTool.execute(this, paramsAsRecord);
-            this.outputShape  = newOutputShape;
+            this.setOutputShape(newOutputShape);
             this.outputShapeChanged = true;
             //TODO check if we need to send events and if so send them
         }
