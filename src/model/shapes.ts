@@ -346,15 +346,19 @@ export class ReferencePoint2D extends Shape2D {
     point: Point2D;
     label: string | null = null;
     constructionShapes: Shape2D[] = [];
-
-    // TODO Consider how to handle the size of the reference point
-    pointRadius: number =  4;
+    pointRadius: number = 4;
+    private labelColor?: string;
 
     constructor(point: Point2D, label: string | null = null) {
         super();
         this.point = point;
         this.label = label;
         this.pointRadius = 4;
+    }
+
+    public applyElementLabelStyle(sizeMm: number, color: string): void {
+        if (Number.isFinite(sizeMm) && sizeMm > 0) this.pointRadius = sizeMm * 0.75;
+        this.labelColor = color;
     }
 
     public static setStandardStyle(style: Partial<ReferencePointStandardStyle>): void {
@@ -378,10 +382,11 @@ export class ReferencePoint2D extends Shape2D {
         const useLabelOffset = appConfig.features.draggableReferencePointLabels;
         const offsetX = useLabelOffset ? labelOffset.x : 0;
         const offsetY = useLabelOffset ? labelOffset.y : 0;
+        const lineColor = this.labelColor ?? standardStyle.strokeColor;
         output.circle(this.pointRadius * 2)
             .center(this.point.x, this.point.y)
             .fill(standardStyle.fillColor)
-            .stroke({ color: standardStyle.strokeColor, width: standardStyle.strokeWidth });
+            .stroke({ color: lineColor, width: standardStyle.strokeWidth });
         const label = output.text(this.label ?? "")
             .addClass("reference-point-label")
             .move(
@@ -405,7 +410,7 @@ export class ReferencePoint2D extends Shape2D {
                         labelX,
                         labelY
                     ).addClass("reference-point-leader")
-                        .stroke({ color: standardStyle.strokeColor, width: 0.6 })
+                        .stroke({ color: lineColor, width: 0.6 })
                         .attr("pointer-events", "none");
                 }
             } catch {
@@ -420,6 +425,7 @@ export class ReferencePoint2D extends Shape2D {
         assertRigidTransform(transform);
         const point = new ReferencePoint2D(transform.applyToPoint(this.point), this.label);
         point.pointRadius = this.pointRadius;
+        point.labelColor = this.labelColor;
         point.constructionShapes = this.constructionShapes.map(shape => shape.transformed(transform));
         return point;
     }

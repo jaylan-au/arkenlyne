@@ -600,6 +600,12 @@ export class PatternEngine {
         }
     }   
 
+    public refreshDesignElementRendering(): void {
+        for (const element of this.designServices.designElements) {
+            if (element instanceof DrawnDesignElement) this.renderDesignElement(element);
+        }
+    }
+
     public saveDesignStyle(
         styleName: string,
         styleDescriptor: LineStyleDescriptor,
@@ -1219,9 +1225,13 @@ export class PatternEngine {
             ? element.referencePointLabelOffset
             : new Point2D();
         if (element.outputShape) {
-            elementGroup.add(element.outputShape instanceof ReferencePoint2D
-                ? element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset)
-                : this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));
+            if (element.outputShape instanceof ReferencePoint2D) {
+                const labelFormat = this.currentDesignFile?.elementLabelFontFormat;
+                if (labelFormat) element.outputShape.applyElementLabelStyle(labelFormat.sizeMm, labelFormat.color);
+                elementGroup.add(element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset));
+            } else {
+                elementGroup.add(this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));
+            }
             if (element.outputShape instanceof Arc2D) {
                 elementGroup.path(element.outputShape.getSVGPathData())
                     .fill('none')

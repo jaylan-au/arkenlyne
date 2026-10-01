@@ -135,3 +135,17 @@ describe('Arc2D SVG output', () => {
         expect(reflected.rotationPivot?.y).toBeCloseTo(1);
     });
 });
+
+describe('ReferencePoint2D label styling', () => {
+    it('matches its circle diameter and outline color to the element-label format', () => {
+        const point = new ReferencePoint2D(new Point2D(1, 2), 'A');
+
+        point.applyElementLabelStyle(6, '#abcdef');
+
+        expect(point.pointRadius * 2).toBe(9);
+        expect(point.getBoundingBox()).toMatchObject({
+            min: new Point2D(-3.5, -2.5),
+            max: new Point2D(5.5, 6.5)
+        });
+    });
+});
