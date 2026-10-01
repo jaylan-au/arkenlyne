@@ -55,7 +55,11 @@ export function syncElementLabelCss(patternEngine: PatternEngine): void {
 }
 
 export class DesignSetupPage extends Component<
-    { patternEngine: PatternEngine },
+    {
+        patternEngine: PatternEngine;
+        agentApiEnabled: boolean;
+        onAgentApiEnabledChange: (enabled: boolean) => void;
+    },
     {
         rows: StyleDraft[];
         elementLabelFontFormat: FontFormatDraft;
@@ -388,6 +392,17 @@ export class DesignSetupPage extends Component<
                         <h1>Design Setup</h1>
                     </div>
                 </header>
+                <section class="browser-agent-opt-in" aria-labelledby="browser-agent-opt-in-title">
+                    <h2 id="browser-agent-opt-in-title">Browser agent API</h2>
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={this.props.agentApiEnabled}
+                            onChange={event => this.props.onAgentApiEnabledChange((event.currentTarget as HTMLInputElement).checked)}
+                        />
+                        <span>Enable window.patternCad</span>
+                    </label>
+                </section>
                 <section class="design-font-settings" aria-labelledby="design-font-settings-title">
                     <h2 id="design-font-settings-title">Typography</h2>
                     <div class="design-font-format-grid">

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a versioned, documented browser interface that an agent can use to inspect and author complete designs through stable, JSON-friendly operations. A transient Setup checkbox exposes `window.patternCad` and a raw-object escape hatch. The flag is not stored in design JSON and resets off after refresh. Preserve the existing unconditional `window.patternEngine` global for compatibility, so this is an additive interface, not an access-control boundary.
+Add a versioned, documented browser interface that an agent can use to inspect and author complete designs through stable, JSON-friendly operations. The user can expose `window.patternCad` and a raw-object escape hatch with the Setup checkbox or by opening the app with `?agentapi=1`. The flag is not stored in design JSON; after refresh, exposure defaults to whether the query parameter is present. Preserve the existing unconditional `window.patternEngine` global for compatibility, so this is an additive interface, not an access-control boundary.
 
 Cover tools, design parameters, pattern pieces, non-print design settings, and save/load. Printing, print-output configuration, and PDF workflows are out of scope.
 
@@ -13,7 +13,7 @@ Cover tools, design parameters, pattern pieces, non-print design settings, and s
 - Add a dedicated facade module, proposed as `src/model/browser-agent-api.ts`, with a version, capability discovery, JSON-safe DTOs, and consistent result and error behavior.
 - Resolve the current engine and design dynamically rather than capturing model instances that become stale after load or new-design operations.
 - Discover tools and parameter schemas from `PatternEngine.getToolLibrary()` and `DrawingTool.getToolParameters()`. Avoid per-tool allowlists so the entire registered tool library, including future tools, uses the same API.
-- Cover all input kinds: numbers, strings, expressions, reference points, single design elements, element lists, and enumerated choices. Resolve references by IDs inside the facade, with room for owner ID plus optional anchor ID as named anchors are implemented.
+- Cover all input kinds: numbers, strings, expressions, booleans, reference points, single design elements, element lists, and enumerated choices. Resolve references by IDs inside the facade, with room for owner ID plus optional anchor ID as named anchors are implemented.
 
 ### 2. Support Core Design Authoring
 
@@ -31,10 +31,11 @@ Cover tools, design parameters, pattern pieces, non-print design settings, and s
 - Ensure mutations validate/recalculate and notify the UI through existing update and event patterns.
 - Exclude print layout, output settings, PDF generation, and printing.
 
-### 4. Add Setup Opt-In and Page-Scope Exposure
+### 4. Add Setup and URL Opt-In With Page-Scope Exposure
 
-- Keep `agentApiEnabled` in top-level `App` state, defaulting to false. Pass it and a toggle callback to `DesignSetupPage`.
+- Keep `agentApiEnabled` in top-level `App` state, initially true only when the URL has `agentapi=1`. Pass it and a toggle callback to `DesignSetupPage`.
 - Add an accessible checkbox to Setup. Enabling installs `window.patternCad`; disabling removes it.
+- Treat the query parameter as a startup opt-in, not a permanent lock: the Setup checkbox can change the runtime state, while refresh restores the URL-derived initial value.
 - Expose the stable facade and a clearly marked `raw` section for advanced access to live engine, design, services, and tool objects. Prefer live getters so references do not go stale after loading or creating a design.
 - Preserve the existing `window.patternEngine` global unchanged for compatibility. This means the checkbox opts into the documented interface; it does not revoke existing page access.
 - Keep the state across route changes, reset it on refresh, and never serialize it into `DesignFile`, setup values, or saved JSON.
@@ -47,7 +48,7 @@ Cover tools, design parameters, pattern pieces, non-print design settings, and s
 
 ### 6. Verify Integration and Compatibility
 
-- Test default-off behavior, facade install/remove, and that refresh does not re-enable it.
+- Test default-off behavior without the query parameter, query-enabled behavior with `agentapi=1`, facade install/remove, and refresh restoring the URL-derived state.
 - Test tool-schema completeness across registered tools and input kinds; element creation/update; parameter expressions; all three transforms; pattern-piece boundaries/features; non-print settings; save/load; error cases; and live references after load/new-design.
 - Verify the flag is absent from saved JSON and the legacy `window.patternEngine` global remains intact.
 - Run focused Vitest coverage, `npm test`, and `npm run build`.
@@ -68,7 +69,7 @@ Cover tools, design parameters, pattern pieces, non-print design settings, and s
 
 ## Decisions and Scope
 
-- The Setup checkbox controls exposure of `window.patternCad`, defaults off, resets on refresh, and is never design data.
+- The Setup checkbox controls runtime exposure of `window.patternCad`; startup defaults from `agentapi=1`, and refresh re-evaluates that URL parameter. The state is never design data.
 - Preserve `window.patternEngine` unconditionally for compatibility. The opt-in is additive and is not a security boundary.
 - The versioned facade is the supported contract; raw objects are an explicitly unstable escape hatch and may be replaced by load/new-design.
 - Discover tools dynamically and support common input types generically so agents can use the full tool library without per-tool API branches.

@@ -14,6 +14,13 @@ import { ValueExpression } from './model/value-expression';
 import { Point2D } from './model/geometry';
 import { ReferencePoint2D } from './model/shapes';
 import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateCopy, ToolTranslatedCopy } from './model/tools';
+import { BROWSER_AGENT_API_CHANGE_EVENT, createBrowserAgentApi, shouldEnableBrowserAgentApi } from './model/browser-agent-api';
+
+declare global {
+    interface Window {
+        patternCad?: ReturnType<typeof createBrowserAgentApi>;
+    }
+}
 
 type ToolCreationSession = {
     tool: DrawingTool;
@@ -252,6 +259,8 @@ class App extends Component<
         isLoadModalOpen: boolean;
         isFileDropActive: boolean;
         showSplash: boolean;
+        agentApiEnabled: boolean;
+        designRevision: number;
         splashError?: string;
     }
 > {
@@ -261,9 +270,11 @@ class App extends Component<
     private toolPaletteElement?: HTMLDivElement;
     private toolPaletteDrag?: { pointerId: number; offsetX: number; offsetY: number };
     private jsonFileInput?: HTMLInputElement;
+    private browserAgentApi: ReturnType<typeof createBrowserAgentApi>;
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
+        this.browserAgentApi = createBrowserAgentApi(props.patternEngine);
         this.state = {
             selectedElement: undefined,
             toolPalettePosition: { x: 16, y: 16 },
@@ -272,6 +283,8 @@ class App extends Component<
             isFileMenuOpen: false,
             isLoadModalOpen: false,
             isFileDropActive: false,
+            agentApiEnabled: shouldEnableBrowserAgentApi(window.location.search),
+            designRevision: 0,
             showSplash: (window.location.pathname === '/' || window.location.pathname === '/design') &&
                 new URLSearchParams(window.location.search).get('nosplash') !== '1',
         };
@@ -827,11 +840,32 @@ class App extends Component<
     componentWillUnmount() {
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
         window.removeEventListener('keydown', this.handleWindowKeyDown);
+        window.removeEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
+        if (window.patternCad === this.browserAgentApi) delete window.patternCad;
     }
 
     componentDidMount() {
         window.addEventListener('keydown', this.handleWindowKeyDown);
+        window.addEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         this.setRouteClass(window.location.pathname);
+        this.syncBrowserAgentApi();
+    }
+
+    componentDidUpdate(_previousProps: { patternEngine: PatternEngine }, previousState: typeof this.state) {
+        if (previousState.agentApiEnabled !== this.state.agentApiEnabled) this.syncBrowserAgentApi();
+    }
+
+    private syncBrowserAgentApi = () => {
+        if (this.state.agentApiEnabled) window.patternCad = this.browserAgentApi;
+        else if (window.patternCad === this.browserAgentApi) delete window.patternCad;
+    };
+
+    private handleBrowserAgentApiChange = () => {
+        this.setState(state => ({ designRevision: state.designRevision + 1 }));
+    };
+
+    private setBrowserAgentApiEnabled = (agentApiEnabled: boolean) => {
+        this.setState({ agentApiEnabled });
     }
 
     setRouteClass = (path: string) => {
@@ -970,7 +1004,12 @@ class App extends Component<
                             onToolPaletteKeyDown={this.handleToolPaletteKeyDown}
                         />
                         <DesignParametersPage path="/parameters" patternEngine={patternEngine} />
-                        <DesignSetupPage path="/setup" patternEngine={patternEngine} />
+                        <DesignSetupPage
+                            path="/setup"
+                            patternEngine={patternEngine}
+                            agentApiEnabled={this.state.agentApiEnabled}
+                            onAgentApiEnabledChange={this.setBrowserAgentApiEnabled}
+                        />
                         <PatternPiecesPage path="/pieces" patternEngine={patternEngine} />
                         <PatternPrintPage path="/print" patternEngine={patternEngine} />
                     </Router>
