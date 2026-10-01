@@ -25,6 +25,7 @@ type FeaturePickingState = {
 
 type PatternPiecesPageState = {
     selectedPieceId?: string;
+    selectedFeatureId?: string;
     selectedItemIds: string[];
     selectingBoundary: boolean;
     featurePicking?: FeaturePickingState;
@@ -155,7 +156,7 @@ export class PatternPiecesPage extends Component<
         }
         const name = `Piece ${this.getPieces().length + 1}`;
         const piece = file.addPatternPieceElement(name, board);
-        this.refresh({ selectedPieceId: piece.id, selectedItemIds: [], message: undefined });
+        this.refresh({ selectedPieceId: piece.id, selectedFeatureId: undefined, selectedItemIds: [], message: undefined });
     };
 
     private deletePiece = (piece: PatternPieceElement) => {
@@ -165,6 +166,7 @@ export class PatternPiecesPage extends Component<
         }
         this.refresh({
             selectedPieceId: this.state.selectedPieceId === piece.id ? undefined : this.state.selectedPieceId,
+            selectedFeatureId: undefined,
             selectedItemIds: [],
             message: undefined
         });
@@ -434,6 +436,54 @@ export class PatternPiecesPage extends Component<
         if (!piece) return;
         piece.features = piece.features.filter(feature => feature.id !== featureId);
         piece.executeOrderedUpdate(false);
+        this.refresh({ selectedFeatureId: this.state.selectedFeatureId === featureId ? undefined : this.state.selectedFeatureId });
+    };
+
+    private toggleFeatureEditor = (featureId: string) => {
+        this.refresh({ selectedFeatureId: this.state.selectedFeatureId === featureId ? undefined : featureId });
+    };
+
+    private updateFeaturePathItems = (featureId: string, pathItems: PatternPiecePathItem[]) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.features = pathItems.length
+            ? piece.features.map(feature => feature.id === featureId ? { ...feature, pathItems } : feature)
+            : piece.features.filter(feature => feature.id !== featureId);
+        piece.executeOrderedUpdate(false);
+        this.refresh({ selectedFeatureId: pathItems.length ? featureId : undefined });
+    };
+
+    private moveFeaturePathItem = (featureId: string, index: number, offset: number) => {
+        const feature = this.getSelectedPiece()?.features.find(item => item.id === featureId);
+        if (!feature) return;
+        const destination = index + offset;
+        if (destination < 0 || destination >= feature.pathItems.length) return;
+        const pathItems = [...feature.pathItems];
+        [pathItems[index], pathItems[destination]] = [pathItems[destination], pathItems[index]];
+        this.updateFeaturePathItems(featureId, pathItems);
+    };
+
+    private reverseFeaturePathItem = (featureId: string, index: number) => {
+        const feature = this.getSelectedPiece()?.features.find(item => item.id === featureId);
+        if (!feature || feature.pathItems[index]?.kind !== 'arc') return;
+        const pathItems = [...feature.pathItems];
+        pathItems[index] = reversePatternPieceBoundarySegment(pathItems[index]);
+        this.updateFeaturePathItems(featureId, pathItems);
+    };
+
+    private removeFeaturePathItem = (featureId: string, index: number) => {
+        const feature = this.getSelectedPiece()?.features.find(item => item.id === featureId);
+        if (!feature) return;
+        const pathItems = [...feature.pathItems];
+        pathItems.splice(index, 1);
+        this.updateFeaturePathItems(featureId, pathItems);
+    };
+
+    private changeFeatureStyle = (featureId: string, styleName: string) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.features = piece.features.map(feature => feature.id === featureId ? { ...feature, styleName } : feature);
+        piece.executeOrderedUpdate(false);
         this.refresh();
     };
 
@@ -510,7 +560,7 @@ export class PatternPiecesPage extends Component<
                 <section class="pattern-piece-list" aria-label="Pattern pieces">
                     {pieces.length ? pieces.map(item => (
                         <div class={`pattern-piece-list-row${item.id === piece?.id ? ' is-active' : ''}`} key={item.id}>
-                            <button type="button" class="pattern-piece-select" onClick={() => this.refresh({ selectedPieceId: item.id, selectedItemIds: [] })}>
+                            <button type="button" class="pattern-piece-select" onClick={() => this.refresh({ selectedPieceId: item.id, selectedFeatureId: undefined, selectedItemIds: [] })}>
                                 <span>{item.name || 'Untitled piece'}</span>
                                 <small>{item.quantity} {item.quantity === 1 ? 'copy' : 'copies'}</small>
                             </button>
@@ -592,7 +642,7 @@ export class PatternPiecesPage extends Component<
                         </section>
                         <section class="pattern-piece-section">
                             <div class="pattern-piece-section-heading">
-                                <h2>Internal lines</h2>
+                                <button type="button" class="pattern-piece-section-title" aria-expanded={!!this.state.selectedFeatureId} onClick={() => this.refresh({ selectedFeatureId: undefined })}>Internal lines</button>
                                 {pending ? (
                                     <div class="pattern-piece-feature-controls">
                                         <span class="pattern-piece-prompt">{pending.pathItems.length} item{pending.pathItems.length === 1 ? '' : 's'}</span>
@@ -614,11 +664,41 @@ export class PatternPiecesPage extends Component<
                                     {piece.features.map(feature => (
                                         <li
                                             key={feature.id}
+                                            class={this.state.selectedFeatureId === feature.id ? 'is-selected' : ''}
                                             data-pattern-piece-id={piece.id}
                                             data-pattern-piece-feature-id={feature.id}
                                         >
-                                            <span>Internal line · {feature.styleName ?? 'Legacy style'} · {feature.pathItems.length} items</span>
+                                            <button type="button" class="pattern-feature-select" aria-expanded={this.state.selectedFeatureId === feature.id} onClick={() => this.toggleFeatureEditor(feature.id)}>
+                                                <span>Internal line · {feature.styleName ?? 'Legacy style'} · {feature.pathItems.length} items</span>
+                                            </button>
                                             <button type="button" aria-label="Remove internal line" onClick={() => this.removeFeature(feature.id)}>Remove</button>
+                                            {this.state.selectedFeatureId === feature.id && (
+                                                <div class="pattern-feature-editor">
+                                                    <label class="pattern-piece-field">
+                                                        <span>Line style</span>
+                                                        <select value={feature.styleName ?? ''} onChange={event => this.changeFeatureStyle(feature.id, (event.currentTarget as HTMLSelectElement).value)}>
+                                                            {featureStyles.map(style => <option key={style.styleName} value={style.styleName}>{style.styleName}</option>)}
+                                                        </select>
+                                                    </label>
+                                                    {feature.pathItems.length ? (
+                                                        <ol class="pattern-feature-path-list">
+                                                            {feature.pathItems.map((item, index) => (
+                                                                <li key={`${item.elementId}:${index}`}>
+                                                                    <span class="pattern-boundary-index">{index + 1}</span>
+                                                                    <span class="pattern-boundary-name">{item.element?.name || item.elementId}</span>
+                                                                    <span class="pattern-boundary-direction">{item.kind === 'point' ? 'Point' : item.kind === 'arc' ? item.direction === 'forward' ? 'Arc →' : 'Arc ←' : item.kind}</span>
+                                                                    <div class="pattern-boundary-actions">
+                                                                        <button type="button" aria-label={`Move internal line item ${index + 1} up`} disabled={index === 0} onClick={() => this.moveFeaturePathItem(feature.id, index, -1)}>Up</button>
+                                                                        <button type="button" aria-label={`Move internal line item ${index + 1} down`} disabled={index === feature.pathItems.length - 1} onClick={() => this.moveFeaturePathItem(feature.id, index, 1)}>Down</button>
+                                                                        {item.kind === 'arc' && <button type="button" aria-label={`Reverse internal line arc ${index + 1}`} onClick={() => this.reverseFeaturePathItem(feature.id, index)}>Reverse</button>}
+                                                                        <button type="button" aria-label={`Remove internal line item ${index + 1}`} onClick={() => this.removeFeaturePathItem(feature.id, index)}>Remove</button>
+                                                                    </div>
+                                                                </li>
+                                                            ))}
+                                                        </ol>
+                                                    ) : <p class="pattern-piece-empty">No items in this line.</p>}
+                                                </div>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>

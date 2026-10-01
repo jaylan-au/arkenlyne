@@ -725,7 +725,7 @@ body.pattern-print-page-active #app {
 }
 
 .pattern-boundary-list li,
-.pattern-feature-list li {
+.pattern-feature-list > li {
     display: grid;
     min-width: 0;
     grid-template-columns: 18px minmax(0, 1fr) auto;
@@ -788,8 +788,56 @@ body.pattern-print-page-active #app {
     }
 }
 
-.pattern-feature-list li {
+.pattern-feature-list > li {
     grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.pattern-piece-section-title {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pattern-feature-select {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.pattern-feature-editor {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 6px;
+    padding-top: 4px;
+}
+
+.pattern-feature-path-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: grid;
+        min-width: 0;
+        grid-template-columns: 18px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px;
+        padding: 5px;
+        border: 1px solid #343b39;
+        border-radius: 3px;
+        background: #222825;
+    }
 }
 
 .pattern-piece-message {
