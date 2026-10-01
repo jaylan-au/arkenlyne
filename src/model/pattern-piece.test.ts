@@ -152,6 +152,16 @@ describe('Pattern piece fold and stitch path validation', () => {
         expect(validatePatternPieceFeaturePath([arc, end]).valid).toBe(true);
     });
 
+    it('enforces point-to-arc adjacency unless large gaps are enabled', () => {
+        const start = pointItem('start', new Point2D(10, 0));
+        const arc = arcItem('arc', new Arc2D(new Point2D(0, 0), 5, 0, 90));
+        const end = pointItem('end', new Point2D(0, 10));
+        const path = [start, arc, end];
+
+        expect(validatePatternPieceFeaturePath(path).errors).toHaveLength(2);
+        expect(validatePatternPieceFeaturePath(path, 1, true).valid).toBe(true);
+    });
+
     it('requires at least two points when the path contains no arc', () => {
         const point = pointItem('only-point', new Point2D(1, 2));
         const result = validatePatternPieceFeaturePath([point]);
@@ -287,6 +297,7 @@ describe('Pattern piece SVG export', () => {
 
         expect(paths.boundary).toBe('M 10 20 L 30 20 Z');
         expect(paths.features).toMatchObject([{
+            featureId: 'preview-fold',
             role: 'fold',
             path: 'M 12 22 L 28 22',
             lineStyle: { lineColor: '#c04f26', lineWidth: 0.25, dashStyle: '4 2' }

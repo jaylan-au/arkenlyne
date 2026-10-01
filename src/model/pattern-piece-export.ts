@@ -23,6 +23,7 @@ const DEFAULT_TEXT_FORMAT: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'>
 };
 
 export type PatternPieceFeaturePreview = {
+    featureId: string;
     role?: PatternPieceFeatureRole;
     styleName?: string;
     lineStyle: LineStyleDescriptor;
@@ -122,6 +123,7 @@ export function getPatternPiecePreviewPaths(piece: PatternPieceElement, styles: 
                     (item.kind === 'text' && item.element.outputShape instanceof Text2D ||
                         item.kind === 'marker' && isPrintedMarkerPointShape(item.element.outputShape));
                 const properties = {
+                    featureId: feature.id,
                     role: feature.role,
                     styleName: feature.styleName,
                     lineStyle: getFeatureStyle(feature, styles)

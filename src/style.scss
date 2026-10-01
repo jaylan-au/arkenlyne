@@ -713,6 +713,11 @@ body.pattern-print-page-active #app {
     &.is-selected {
         border-color: #6ed0bb;
     }
+
+    &.is-hovered {
+        background: #303a35;
+        border-color: #f2a27e;
+    }
 }
 
 .pattern-boundary-index {

@@ -43,6 +43,7 @@ export class PatternPiecesPage extends Component<
     PatternPiecesPageState
 > {
     private nextFeatureId = 1;
+    private hoveredFeature?: { pieceId: string; featureId: string };
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
@@ -75,9 +76,26 @@ export class PatternPiecesPage extends Component<
         this.props.patternEngine.renderPatternPiecePreviews(
             this.getPieces(),
             this.state.selectedPieceId,
-            () => this.refresh()
+            () => this.refresh(),
+            this.handleFeatureHover
         );
+        this.updateHoveredFeatureRow();
     }
+
+    private handleFeatureHover = (pieceId?: string, featureId?: string) => {
+        this.hoveredFeature = pieceId && featureId ? { pieceId, featureId } : undefined;
+        this.updateHoveredFeatureRow();
+    };
+
+    private updateHoveredFeatureRow = () => {
+        if (!(this.base instanceof HTMLElement)) return;
+        for (const row of this.base.querySelectorAll<HTMLElement>('[data-pattern-piece-feature-id]')) {
+            row.classList.toggle('is-hovered',
+                row.getAttribute('data-pattern-piece-id') === this.hoveredFeature?.pieceId &&
+                row.getAttribute('data-pattern-piece-feature-id') === this.hoveredFeature?.featureId
+            );
+        }
+    };
 
     private handleWindowKeyDown = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return;
@@ -357,7 +375,8 @@ export class PatternPiecesPage extends Component<
         const piece = this.getSelectedPiece();
         const pending = this.state.featurePicking;
         if (!piece || !pending) return;
-        const validation = validatePatternPieceFeaturePath(pending.pathItems);
+        const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+        const validation = validatePatternPieceFeaturePath(pending.pathItems, 1, allowLargeGaps);
         if (!validation.valid) {
             this.refresh({ message: validation.errors.join(' ') });
             return;
@@ -553,7 +572,11 @@ export class PatternPiecesPage extends Component<
                             {piece.features.length ? (
                                 <ul class="pattern-feature-list">
                                     {piece.features.map(feature => (
-                                        <li key={feature.id}>
+                                        <li
+                                            key={feature.id}
+                                            data-pattern-piece-id={piece.id}
+                                            data-pattern-piece-feature-id={feature.id}
+                                        >
                                             <span>Internal line · {feature.styleName ?? 'Legacy style'} · {feature.pathItems.length} items</span>
                                             <button type="button" aria-label="Remove internal line" onClick={() => this.removeFeature(feature.id)}>Remove</button>
                                         </li>
