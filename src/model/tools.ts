@@ -846,8 +846,6 @@ export class ToolPointAtArcIntersection extends DrawingTool {
         if (!intersection) throw new Error("The arcs do not intersect.");
 
         const output = new ReferencePoint2D(intersection, designElement.id);
-        output.addConstructionShape(arcA);
-        output.addConstructionShape(arcB);
         designElement.setReferencePoint(intersection);
         designElement.setOutputShape(output);
         return output;

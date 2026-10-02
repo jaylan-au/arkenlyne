@@ -162,7 +162,10 @@ describe('Pattern piece print layout', () => {
                 pointItem('gap-close', 0, 15)
             ]
         });
-        const strictLayout = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions());
+        const strictLayout = buildPatternPiecePrintLayout(
+            [piece],
+            new PrintedOutputOptions({ allowLargePatternPieceGaps: false })
+        );
         expect(strictLayout.invalidPieces).toHaveLength(1);
 
         const options = new PrintedOutputOptions({ allowLargePatternPieceGaps: true });

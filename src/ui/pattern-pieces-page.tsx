@@ -402,7 +402,7 @@ export class PatternPiecesPage extends Component<
         const piece = this.getSelectedPiece();
         const pending = this.state.featurePicking;
         if (!piece || !pending) return;
-        const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+        const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? true;
         const validation = validatePatternPieceFeaturePath(pending.pathItems, 1, allowLargeGaps);
         if (!validation.valid) {
             this.refresh({ message: validation.errors.join(' ') });
@@ -492,7 +492,7 @@ export class PatternPiecesPage extends Component<
         if (!piece) return;
         try {
             const file = this.props.patternEngine.currentDesignFile;
-            const allowLargeGaps = file?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+            const allowLargeGaps = file?.printedOutputOptions.allowLargePatternPieceGaps ?? true;
             const svg = exportPatternPieceSvg(piece, allowLargeGaps, file?.getStyles() ?? [], file?.textElementFontFormat);
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
             const anchor = document.createElement('a');
@@ -513,7 +513,7 @@ export class PatternPiecesPage extends Component<
         const selectedFeatureStyleName = featureStyles.some(style => style.styleName === this.state.featureStyleName)
             ? this.state.featureStyleName
             : featureStyles[0].styleName;
-        const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+        const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? true;
         const validation = piece
             ? validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps)
             : undefined;

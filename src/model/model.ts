@@ -54,7 +54,7 @@ export class PrintedOutputOptions {
     layoutAlgorithm: PatternPrintLayoutAlgorithm = 'maxrects';
     packingGapMm = 5;
     printPieceCopies = true;
-    allowLargePatternPieceGaps = false;
+    allowLargePatternPieceGaps = true;
 
     constructor(init?: Partial<PrintedOutputOptions>) {
         Object.assign(this, init);

@@ -380,7 +380,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                         updates[key] = changes[key] as number;
                     }
                 }
-                const allowGaps = engine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? false;
+                const allowGaps = engine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? true;
                 if (changes.boundarySegments !== undefined) {
                     const items = normalizePathItems(engine, changes.boundarySegments as PathItemInput[]);
                     const validation = validatePatternPieceBoundary(items, 1, allowGaps);

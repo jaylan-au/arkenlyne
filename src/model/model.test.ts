@@ -91,7 +91,7 @@ describe('DrawnDesignElement input updates', () => {
 
         expect(output.point.x).toBeCloseTo(3);
         expect(output.point.y).toBeCloseTo(4);
-        expect(output.constructionShapes).toHaveLength(2);
+        expect(output.constructionShapes).toHaveLength(0);
         expect(element.getReferencePoint()).toEqual(output.point);
     });
 
@@ -962,7 +962,7 @@ describe('DesignFile JSON persistence', () => {
             layoutAlgorithm: 'maxrects',
             packingGapMm: 5,
             printPieceCopies: true,
-            allowLargePatternPieceGaps: false
+            allowLargePatternPieceGaps: true
         });
     });
 });

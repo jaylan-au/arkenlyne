@@ -104,7 +104,7 @@ export class DesignSetupPage extends Component<
             layoutAlgorithm: options.layoutAlgorithm,
             packingGapMm: String(options.packingGapMm),
             printPieceCopies: options.printPieceCopies ?? true,
-            allowLargePatternPieceGaps: options.allowLargePatternPieceGaps ?? false
+            allowLargePatternPieceGaps: options.allowLargePatternPieceGaps ?? true
         };
     }
 
