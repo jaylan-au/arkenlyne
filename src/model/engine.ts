@@ -631,6 +631,13 @@ export class PatternEngine {
         for (const element of elements) this.renderedElementGroups.get(element.id)?.addClass("design-element-selected");
     }
 
+    public selectDesignElement(element: DrawnDesignElement): boolean {
+        if (!this.designServices.designElements.includes(element) || !element.outputShape) return false;
+        this.setSelectedDesignElements([element]);
+        this.designServices.emitter.emit("User:ElementsSelected", { designElements: [element] });
+        return true;
+    }
+
     public applyDataChange(updatedDesignElement: DesignElement): void {
         const orderedUpdateList = this.designServices.getOrderedUpdateListForElement(updatedDesignElement);
 

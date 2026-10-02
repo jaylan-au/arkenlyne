@@ -443,6 +443,7 @@ export class ExpressionBuilderModal extends Component<
  */
 export class PropertyInspector extends Component<{
     selectedElement?: DrawnDesignElement;
+    focusExpressionParameterRequest?: number;
     designStyles?: DesignStyle[];
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
@@ -454,9 +455,16 @@ export class PropertyInspector extends Component<{
     isDependencyDialogOpen: boolean;
     expressionBuilder?: { parameterId: string; context: ExpressionBuilderContext; initialExpression: string };
 }> {
+    private inspectorRoot?: HTMLDivElement;
+
     constructor(props: PropertyInspector['props']) {
         super(props);
         this.state = { isDependencyDialogOpen: false };
+    }
+
+    componentDidUpdate(previousProps: PropertyInspector['props']): void {
+        if (this.props.focusExpressionParameterRequest === previousProps.focusExpressionParameterRequest) return;
+        this.inspectorRoot?.querySelector<HTMLInputElement>('[data-expression-input="true"]')?.focus();
     }
 
     handleParameterInput = (paramId: string, value: any) => {
@@ -562,6 +570,7 @@ export class PropertyInspector extends Component<{
                                 type="text"
                                 inputMode="decimal"
                                 value={inputValue}
+                                data-expression-input={param.acceptsExpression ? 'true' : undefined}
                                 class={error ? 'input-error' : ''}
                                 aria-invalid={!!error}
                                 onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
@@ -785,7 +794,7 @@ export class PropertyInspector extends Component<{
         const localStyle = selectedElement.localStyle;
 
         return (
-            <div class="property-inspector-root">
+            <div class="property-inspector-root" ref={element => { this.inspectorRoot = element ?? undefined; }}>
                 <div class="inspector-header">
                     <h3 class="element-id">{selectedElement.name || selectedElement.id}</h3>
                 </div>

@@ -44,6 +44,7 @@ type DesignWorkspaceProps = {
     path?: string;
     patternEngine: PatternEngine;
     selectedElement?: DrawnDesignElement;
+    focusExpressionParameterRequest: number;
     designStyles: DesignStyle[];
     toolPalettePosition: { x: number; y: number };
     isToolPaletteDragging: boolean;
@@ -85,6 +86,7 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                 <SidebarSection title="Property Inspector">
                     <PropertyInspector
                         selectedElement={selectedElement}
+                        focusExpressionParameterRequest={props.focusExpressionParameterRequest}
                         designStyles={props.designStyles}
                         onParameterChange={props.onParameterChange}
                         onParameterCommit={props.onParameterCommit}
@@ -250,6 +252,7 @@ class App extends Component<
     { patternEngine: PatternEngine },
     {
         selectedElement?: DrawnDesignElement;
+        focusExpressionParameterRequest: number;
         toast?: { message: string; type: ToastType };
         toolPalettePosition: { x: number; y: number };
         isToolPaletteDragging: boolean;
@@ -277,6 +280,7 @@ class App extends Component<
         this.browserAgentApi = createBrowserAgentApi(props.patternEngine);
         this.state = {
             selectedElement: undefined,
+            focusExpressionParameterRequest: 0,
             toolPalettePosition: { x: 16, y: 16 },
             isToolPaletteDragging: false,
             currentPath: window.location.pathname,
@@ -520,7 +524,7 @@ class App extends Component<
                     parameters,
                     controlElements
                 );
-                this.setState({ selectedElement: copies[0], creationSession: undefined });
+                this.selectCreatedElement(copies[0]);
                 return;
             }
 
@@ -538,7 +542,7 @@ class App extends Component<
                 designElement.setInputParameterValue(parameter.id, session.elementSelections[index] ?? [], false);
             });
             patternEngine.applyDataChange(designElement);
-            this.setState({ selectedElement: designElement, creationSession: undefined });
+            this.selectCreatedElement(designElement);
         } catch (error) {
             patternEngine.cancelDesignAreaSelection();
             this.setState({ creationSession: undefined });
@@ -546,6 +550,18 @@ class App extends Component<
             this.showToast(message, 'error');
         }
     };
+
+    private selectCreatedElement(element?: DrawnDesignElement): void {
+        if (!element || !this.props.patternEngine.selectDesignElement(element)) {
+            this.setState({ creationSession: undefined });
+            return;
+        }
+        this.setState(state => ({
+            selectedElement: element,
+            creationSession: undefined,
+            focusExpressionParameterRequest: state.focusExpressionParameterRequest + 1
+        }));
+    }
 
     handleCreationParameterChange = (paramId: string, value: any) => {
         const session = this.state.creationSession;
@@ -963,6 +979,7 @@ class App extends Component<
                             path="/"
                             patternEngine={patternEngine}
                             selectedElement={selectedElement}
+                            focusExpressionParameterRequest={this.state.focusExpressionParameterRequest}
                             designStyles={patternEngine.currentDesignFile?.styles ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
@@ -985,6 +1002,7 @@ class App extends Component<
                             path="/design"
                             patternEngine={patternEngine}
                             selectedElement={selectedElement}
+                            focusExpressionParameterRequest={this.state.focusExpressionParameterRequest}
                             designStyles={patternEngine.currentDesignFile?.styles ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}

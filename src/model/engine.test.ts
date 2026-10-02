@@ -182,6 +182,29 @@ describe('PatternEngine design element clicks', () => {
         expect(emittedPayload).toEqual({ e: event, designElement: element });
     });
 
+    it('programmatically selects a created design element', () => {
+        const element = new DrawnDesignElement({ id: 'created-point' });
+        element.outputShape = new ReferencePoint2D(new Point2D(12, 18), element.id);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [element] });
+        const classes = new Set<string>();
+        (engine as any).renderedElementGroups = new Map([[element.id, {
+            addClass: (className: string) => classes.add(className),
+            removeClass: (className: string) => classes.delete(className)
+        }]]);
+        let selected: DrawnDesignElement[] | undefined;
+        engine.designServices.emitter.on('User:ElementsSelected', payload => {
+            selected = payload.designElements;
+        });
+
+        expect(engine.selectDesignElement(element)).toBe(true);
+
+        expect(engine.selectedDesignElement).toBe(element);
+        expect(engine.selectedDesignElements).toEqual([element]);
+        expect(classes.has('design-element-selected')).toBe(true);
+        expect(selected).toEqual([element]);
+    });
+
     it('selects and emits clicks for drawn elements with non-reference-point shapes', () => {
         const element = new DrawnDesignElement({ id: 'arc-1' });
         element.outputShape = new Arc2D(new Point2D(0, 0), 10, 0, 90);
