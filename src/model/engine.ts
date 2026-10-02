@@ -571,13 +571,9 @@ export class PatternEngine {
 
             const node = this.renderedElementGroups.get(element.id)?.node;
             if (!node) return false;
-            try {
-                const bounds = node.getBBox();
-                return bounds.x <= box.maxX && bounds.x + bounds.width >= box.minX &&
-                    bounds.y <= box.maxY && bounds.y + bounds.height >= box.minY;
-            } catch {
-                return false;
-            }
+            const bounds = this.getDesignElementSelectionBounds(element, node);
+            return !!bounds && bounds.x <= box.maxX && bounds.x + bounds.width >= box.minX &&
+                bounds.y <= box.maxY && bounds.y + bounds.height >= box.minY;
         });
 
         if (selectionMode?.onSelectMultiple) {
@@ -594,6 +590,36 @@ export class PatternEngine {
         this.setSelectedDesignElements(selectedInBox);
         this.designServices.emitter.emit("User:ElementsSelected", { designElements: selectedInBox });
         return selectedInBox;
+    }
+
+    private getDesignElementSelectionBounds(
+        element: DrawnDesignElement,
+        node: SVGGElement
+    ): { x: number; y: number; width: number; height: number } | undefined {
+        if (!(element.outputShape instanceof ReferencePoint2D)) {
+            try {
+                return node.getBBox();
+            } catch {
+                return undefined;
+            }
+        }
+
+        const targetBounds = Array.from(
+            node.querySelectorAll<SVGGraphicsElement>('[data-design-element-selection-target="true"]')
+        ).flatMap(target => {
+            try {
+                return [target.getBBox()];
+            } catch {
+                return [];
+            }
+        });
+        if (!targetBounds.length) return undefined;
+
+        const minX = Math.min(...targetBounds.map(bounds => bounds.x));
+        const minY = Math.min(...targetBounds.map(bounds => bounds.y));
+        const maxX = Math.max(...targetBounds.map(bounds => bounds.x + bounds.width));
+        const maxY = Math.max(...targetBounds.map(bounds => bounds.y + bounds.height));
+        return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
     }
 
     private setSelectedDesignElements(elements: DrawnDesignElement[]): void {
@@ -1266,16 +1292,19 @@ export class PatternEngine {
             } else {
                 elementGroup.add(this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));
             }
-            if (element.outputShape instanceof Arc2D) {
-                elementGroup.path(element.outputShape.getSVGPathData())
-                    .fill('none')
-                    .stroke({ color: 'transparent', width: 6 })
-                    .attr('pointer-events', 'stroke');
-            }
         }
     }
 
     private createDesignShapeSvgOutput(shape: Shape2D, style: LineStyleDescriptor): G {
+        if (shape instanceof Arc2D) {
+            const output = shape.createSvgOutput(style);
+            output.path(shape.getSVGPathData())
+                .fill('none')
+                .stroke({ color: 'transparent', width: 6 })
+                .attr('pointer-events', 'stroke')
+                .attr('data-design-element-selection-target', 'true');
+            return output;
+        }
         if (shape instanceof Text2D) {
             const textFormat = this.currentDesignFile?.textElementFontFormat;
             return shape.createSvgOutput(textFormat

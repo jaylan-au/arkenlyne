@@ -355,6 +355,29 @@ describe('PatternEngine design element clicks', () => {
         expect(selectedIds.get(outside.id)?.has('design-element-selected')).toBe(false);
     });
 
+    it('uses only a reference point marker and label for drag-box selection', () => {
+        const point = new DrawnDesignElement({ id: 'point' });
+        point.outputShape = new ReferencePoint2D(new Point2D(1, 1), point.id);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [point] });
+        (engine as any).selectedDesignElements = [];
+        (engine as any).renderedElementGroups = new Map([[point.id, {
+            node: {
+                getBBox: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+                querySelectorAll: () => [
+                    { getBBox: () => ({ x: 0, y: 0, width: 2, height: 2 }) },
+                    { getBBox: () => ({ x: 5, y: 0, width: 10, height: 3 }) }
+                ]
+            },
+            addClass: () => {},
+            removeClass: () => {}
+        }]]);
+
+        expect(engine.selectDesignElementsInBox({ minX: 45, minY: 45, maxX: 55, maxY: 55 })).toEqual([]);
+        expect(engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 1, maxY: 1 })).toEqual([point]);
+        expect(engine.selectDesignElementsInBox({ minX: 8, minY: 1, maxX: 9, maxY: 2 })).toEqual([point]);
+    });
+
     it('restricts drag selection to an active multiple-select scope', () => {
         const inScope = new DrawnDesignElement({ id: 'in-scope' });
         const outOfScope = new DrawnDesignElement({ id: 'out-of-scope' });
@@ -365,7 +388,10 @@ describe('PatternEngine design element clicks', () => {
         (engine as any).canvas = { node: { style: { cursor: '' } } };
         (engine as any).selectionOverlayGroup = { clear: () => {} };
         (engine as any).renderedElementGroups = new Map([inScope, outOfScope].map(element => [element.id, {
-            node: { getBBox: () => ({ x: 0, y: 0, width: 5, height: 5 }) },
+            node: {
+                getBBox: () => ({ x: 0, y: 0, width: 5, height: 5 }),
+                querySelectorAll: () => [{ getBBox: () => ({ x: 0, y: 0, width: 5, height: 5 }) }]
+            },
             addClass: () => {},
             removeClass: () => {}
         }]));
@@ -386,11 +412,16 @@ describe('PatternEngine design element clicks', () => {
         (engine as any).canvas = { node: { style: { cursor: '' } } };
         (engine as any).selectionOverlayGroup = { clear: () => {} };
         (engine as any).renderedElementGroups = new Map([point, arc, outOfScope].map(element => [element.id, {
-            node: { getBBox: () => element === point
-                ? { x: 1, y: 1, width: 2, height: 2 }
-                : element === arc
-                    ? { x: 19, y: 19, width: 2, height: 2 }
-                    : { x: 2, y: 2, width: 2, height: 2 } },
+            node: {
+                getBBox: () => element === point
+                    ? { x: 1, y: 1, width: 2, height: 2 }
+                    : element === arc
+                        ? { x: 19, y: 19, width: 2, height: 2 }
+                        : { x: 2, y: 2, width: 2, height: 2 },
+                querySelectorAll: () => element === point
+                    ? [{ getBBox: () => ({ x: 1, y: 1, width: 2, height: 2 }) }]
+                    : []
+            },
             addClass: () => {},
             removeClass: () => {}
         }]));

@@ -386,9 +386,11 @@ export class ReferencePoint2D extends Shape2D {
         output.circle(this.pointRadius * 2)
             .center(this.point.x, this.point.y)
             .fill(standardStyle.fillColor)
-            .stroke({ color: lineColor, width: standardStyle.strokeWidth });
+            .stroke({ color: lineColor, width: standardStyle.strokeWidth })
+            .attr("data-design-element-selection-target", "true");
         const label = output.text(this.label ?? "")
             .addClass("reference-point-label")
+            .attr("data-design-element-selection-target", "true")
             .move(
                 this.point.x + this.pointRadius + 2 + offsetX,
                 this.point.y - this.pointRadius - 2 + offsetY
@@ -417,7 +419,9 @@ export class ReferencePoint2D extends Shape2D {
                 // SVG text bounds are unavailable in non-browser rendering environments.
             }
         }
-        for (const shape of this.constructionShapes) output.add(shape.createSvgOutput(style));
+        for (const shape of this.constructionShapes) {
+            output.add(shape.createSvgOutput(style).attr("pointer-events", "none"));
+        }
         return output;
     }
 
