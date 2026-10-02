@@ -520,10 +520,7 @@ export class PatternEngine {
         if (event.button !== 0 && !isModifiedSecondaryClick) return false;
 
         event.preventDefault();
-        const target = event.target as Element | null;
-        const elementGroup = target?.closest?.("[data-design-element-id]");
-        const elementId = elementGroup?.getAttribute("data-design-element-id");
-        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        const { designElement } = this.resolveDesignElementTarget(event.target);
         if (designElement && this.isDesignElementSelectable(designElement)) {
             if (selection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS) {
                 this.cancelDesignAreaSelection();
@@ -549,6 +546,21 @@ export class PatternEngine {
             this.suppressNextClick = true;
         }
         return true;
+    }
+
+    private resolveDesignElementTarget(
+        target: EventTarget | null,
+        usePendingClick = false
+    ): { elementGroup: Element | null; elementId?: string; designElement?: DesignElement } {
+        const elementGroup = (target as Element | null)?.closest?.("[data-design-element-id]") ?? null;
+        const elementId = elementGroup?.getAttribute("data-design-element-id") ??
+            (usePendingClick ? this.pendingClickElementId : undefined);
+        if (usePendingClick) this.pendingClickElementId = undefined;
+        return {
+            elementGroup,
+            elementId,
+            designElement: this.designServices.designElements.find(element => element.id === elementId)
+        };
     }
 
     private renderSelectionBox(startPoint: Point2D, endPoint: Point2D): void {
@@ -959,11 +971,7 @@ export class PatternEngine {
     private handleDesignAreaSelection(event: MouseEvent): boolean {
         const activeSelection = this.activeDesignAreaSelection;
         if (activeSelection?.onSelectMultiple) {
-            const target = event.target as Element | null;
-            const elementGroup = target?.closest?.("[data-design-element-id]");
-            const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
-            this.pendingClickElementId = undefined;
-            const designElement = this.designServices.designElements.find(element => element.id === elementId);
+            const { designElement } = this.resolveDesignElementTarget(event.target, true);
             if (designElement && this.isDesignElementSelectable(designElement)) {
                 const selectedElements = activeSelection.selectedElements ?? [];
                 const selectedIndex = selectedElements.findIndex(element => element.id === designElement.id);
@@ -976,11 +984,7 @@ export class PatternEngine {
         }
         if (!activeSelection || activeSelection.allowMultiple) return false;
 
-        const target = event.target as Element | null;
-        const elementGroup = target?.closest?.("[data-design-element-id]");
-        const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
-        this.pendingClickElementId = undefined;
-        const designElement = this.designServices.designElements.find(element => element.id === elementId);
+        const { elementGroup, designElement } = this.resolveDesignElementTarget(event.target, true);
         if (activeSelection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS) {
             if (designElement && this.isDesignElementSelectable(designElement)) {
                 this.cancelDesignAreaSelection();
@@ -1019,18 +1023,13 @@ export class PatternEngine {
         const target = e.target as Element | null;
         if (this.patternPiecePreviewMode &&
             target?.closest?.('[data-pattern-piece-preview-id]')?.getAttribute('data-pattern-piece-preview-id')) return;
-        const elementGroup = target?.closest?.("[data-design-element-id]");
-        const elementId = elementGroup?.getAttribute("data-design-element-id") ?? this.pendingClickElementId;
-        this.pendingClickElementId = undefined;
+        const { elementId, designElement } = this.resolveDesignElementTarget(target, true);
         if (!elementId) {
             this.setSelectedDesignElements([]);
             this.designServices.emitter.emit("User:ElementsSelected", { designElements: [] });
             return;
         }
 
-        const designElement = this.designServices.designElements.find(
-            element => element.id === elementId
-        );
         if (!(designElement instanceof DrawnDesignElement) || !designElement.outputShape) return;
         if (this.activeDesignAreaSelection?.allowMultiple && !this.isDesignElementSelectable(designElement)) return;
 

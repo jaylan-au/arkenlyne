@@ -934,6 +934,59 @@ export class DrawnDesignElement extends DesignElement {
         }
     }
 
+    private normalizeInputParameterValue(
+        input: DesignInputParameter,
+        toolParameter: DrawingToolParameter | undefined,
+        valueScope: Record<string, any>[]
+    ): void {
+        if (typeof input.value === "string" && ValueExpression.isExpressionString(input.value)) {
+            input.value = ValueExpression.fromInputString(input.value, { designServices: this.designServices });
+        } else if (
+            typeof input.value === "string" &&
+            toolParameter?.inputType === ToolInputParameterType.NUMBER &&
+            input.value.trim() !== ""
+        ) {
+            const numericValue = Number(input.value);
+            if (Number.isFinite(numericValue)) input.value = numericValue;
+        }
+
+        if (input.value instanceof ValueExpression) {
+            input.value.designServices = this.designServices;
+            input.value.evaluate(valueScope);
+        }
+    }
+
+    private getInputParameterDependencies(
+        input: DesignInputParameter,
+        toolParameter: DrawingToolParameter | undefined,
+        scopeElements: DesignElement[]
+    ): DesignElement[] {
+        if (input.value instanceof ValueExpression) {
+            return this.designServices?.getExpressionDependenciesForElementId(
+                this.id,
+                input.value.dependsOnElements()
+            ) ?? [];
+        }
+
+        if (
+            toolParameter?.inputType !== ToolInputParameterType.DESIGN_ELEMENT &&
+            toolParameter?.inputType !== ToolInputParameterType.REFERENCEPOINT &&
+            toolParameter?.inputType !== ToolInputParameterType.DESIGN_ELEMENTS
+        ) {
+            return [];
+        }
+
+        const values = Array.isArray(input.value) ? input.value : [input.value];
+        return values.flatMap(value => {
+            const ownerId = value instanceof ReferencePoint2D ? value.label : undefined;
+            const dependency = scopeElements.find(element =>
+                element.id === ownerId || element === value ||
+                (value instanceof ReferencePoint2D && element instanceof DrawnDesignElement && element.outputShape === value)
+            );
+            return dependency ? [dependency] : [];
+        });
+    }
+
     public updateInputParameters(inputParameters?: DesignInputParameter[]): void {
         if (inputParameters) {
             this.inputParameters = inputParameters;
@@ -948,40 +1001,9 @@ export class DrawnDesignElement extends DesignElement {
 
         for (const input of this.inputParameters) {
             const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id);
-            if (typeof input.value === "string" && ValueExpression.isExpressionString(input.value)) {
-                input.value = ValueExpression.fromInputString(input.value, { designServices: this.designServices });
-            } else if (
-                typeof input.value === "string" &&
-                toolParameter?.inputType === ToolInputParameterType.NUMBER &&
-                input.value.trim() !== ""
-            ) {
-                const numericValue = Number(input.value);
-                if (Number.isFinite(numericValue)) input.value = numericValue;
-            }
-
-            const value = input.value;
-
-            if (value instanceof ValueExpression) {
-                value.designServices = this.designServices;
-                value.evaluate(valueScope);
-                for (const dependency of this.designServices?.getExpressionDependenciesForElementId(
-                    this.id,
-                    value.dependsOnElements()
-                ) ?? []) dependencies.set(dependency.id, dependency);
-            } else if (
-                toolParameter?.inputType === ToolInputParameterType.DESIGN_ELEMENT ||
-                toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT ||
-                toolParameter?.inputType === ToolInputParameterType.DESIGN_ELEMENTS
-            ) {
-                const values = Array.isArray(value) ? value : [value];
-                for (const inputValue of values) {
-                    const ownerId = inputValue instanceof ReferencePoint2D ? inputValue.label : undefined;
-                    const dependency = scopeElements.find(element =>
-                        element.id === ownerId || element === inputValue ||
-                        (inputValue instanceof ReferencePoint2D && element instanceof DrawnDesignElement && element.outputShape === inputValue)
-                    );
-                    if (dependency) dependencies.set(dependency.id, dependency);
-                }
+            this.normalizeInputParameterValue(input, toolParameter, valueScope);
+            for (const dependency of this.getInputParameterDependencies(input, toolParameter, scopeElements)) {
+                dependencies.set(dependency.id, dependency);
             }
         }
 
