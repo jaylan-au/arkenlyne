@@ -60,6 +60,9 @@ an existing dependency.
 
 ![The Parameters workspace for managing named design values.]( /guide-images/parameters.png )
 
+For expression syntax, available variables, and dependency behavior, see the [Expressions guide](/expressions).
+To build and preview an expression interactively, see [Expression Builder](/expression-builder).
+
 ## Set Up Appearance and Printing
 
 **Setup** contains three groups of settings:
@@ -136,3 +139,6 @@ The save shortcut is **Cmd+S** on macOS and **Ctrl+S** on other platforms.
 Design and print measurements use millimeters. Follow validation messages before exporting,
 especially when closing a piece boundary or generating a print layout. For physical work, verify the
 scale of printed output before relying on it for cutting.
+
+For reusable numeric expressions and the function reference, continue to [Expressions](/expressions),
+[Expression Builder](/expression-builder), and [Custom Expression Functions](/expression-functions).

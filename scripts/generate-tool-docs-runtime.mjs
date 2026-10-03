@@ -298,7 +298,7 @@ for (const file of await readdir(referencePath)) {
     if (file.endsWith('.md')) await unlink(path.join(referencePath, file));
 }
 
-const navigation = [];
+const navigationByCategory = new Map();
 for (const tool of tools) {
     const fragmentFile = path.join(fragmentsPath, `${tool.className}.md`);
     try {
@@ -313,8 +313,14 @@ for (const tool of tools) {
         fragment
     );
     await writeFile(path.join(referencePath, `${tool.className}.md`), page);
-    navigation.push(`- [${escapeHtml(tool.name)}](/tools/reference/${tool.className}) · \`${tool.className}\` · \`${tool.id}\``);
+    const categoryTools = navigationByCategory.get(tool.category) ?? [];
+    categoryTools.push(`- <img src="/tool-icons/${tool.iconAsset}" alt="" width="32" height="32" style="vertical-align: middle"> [${escapeHtml(tool.name)}](/tools/reference/${tool.className}) · \`${tool.className}\` · \`${tool.id}\``);
+    navigationByCategory.set(tool.category, categoryTools);
 }
+
+const navigation = [...navigationByCategory]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([category, categoryTools]) => [`## ${escapeHtml(category)}`, '', ...categoryTools, '']);
 
 const index = [
     '# Drawing Tools',

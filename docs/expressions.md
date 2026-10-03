@@ -1,0 +1,85 @@
+# Expressions
+
+Expressions let a numeric value depend on design parameters, point coordinates, arithmetic, and
+functions. Use them in numeric inputs that support expressions, including design-parameter values
+and eligible drawing-tool inputs. An expression must evaluate to one finite number.
+
+## Entering an Expression
+
+In a regular numeric field, begin the expression with `=`. For example:
+
+```text
+=$waist / 4
+```
+
+A plain number such as `24` is a literal value. The leading `=` tells Pattern CAD to evaluate the
+rest as an expression. In the Expression Builder, enter only the expression body; saving adds the
+leading `=` to the field.
+
+Use standard arithmetic and parentheses to control order. Enter
+`=($waist - 2 * $ease) / 4` in a regular field, or `($waist - 2 * $ease) / 4` in the builder.
+
+## Referencing Values
+
+### Design Parameters
+
+Refer to a saved design parameter by its name with a `$` prefix:
+
+```text
+=$waist / 4
+```
+
+Parameter names should be valid expression identifiers, such as `waist`, `seamAllowance`, or
+`body_length`; do not include spaces. The parameter’s **name**, not its internal ID, is used after
+`$`.
+
+### Element Coordinates
+
+Reference the X or Y coordinate of an earlier design element with its quoted ID:
+
+```text
+=elements["A-4"].x + 12
+```
+
+As with the other examples, the leading `=` belongs only in a regular field, not in the Expression
+Builder. The `.x` and `.y` outputs are available for design elements that expose a reference point.
+Use the exact element ID inside the quotes. The Expression Builder can insert these references for
+you.
+
+### Functions
+
+Custom Pattern CAD functions use the `cad.` namespace, for example:
+
+```text
+=cad.bendAllowance(90, 3, 2)
+```
+
+This example uses the default K-factor. See the [custom expression function reference](/expression-functions)
+for app-specific functions and their parameters. Math.js built-in functions such as `sqrt(81)` and
+`sin(pi / 2)` can also be evaluated. Browse the [Math.js function reference](https://mathjs.org/docs/reference/functions.html)
+for the available library functions.
+
+## Scope and Dependencies
+
+Scope is the set of values available to a particular expression. For a design element, Pattern CAD
+exposes earlier elements in the design order that are on the same board or have no board assigned.
+Later elements are not available to earlier ones; this ordering keeps the dependency graph
+acyclic. A design parameter can use parameters and point outputs already in its scope. The builder
+shows the values available at the location where it was opened.
+
+Whenever an expression refers to a parameter or point output, Pattern CAD records that dependency.
+If the referenced value changes, dependent expressions and geometry are recalculated. The
+**Dependencies** view on the Parameters page shows what a parameter relies on and which elements
+rely on it. Dependencies also prevent deleting or reordering values in ways that would break the
+design.
+
+App-registered functions are available under `cad` in every expression scope. They are not design
+dependencies. Math.js built-ins are evaluated by the expression engine but do not appear in the
+builder’s scope list.
+
+## Build an Expression
+
+Choose **Build expression** next to a supported numeric input or parameter value to open the
+[Expression Builder](/expression-builder). It inserts scoped values and functions, previews the
+result, and helps find available app-specific functions. The builder does not enumerate Math.js
+built-ins; those remain available by name in the expression itself.

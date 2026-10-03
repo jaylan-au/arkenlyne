@@ -9,6 +9,16 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         displayName: 'Bend Allowance',
         description: 'Calculates bend allowance using a 0.5 leather K-factor by default.',
         signature: 'bendAllowance(angleDegrees, insideRadius, [kFactor,] materialThickness)',
+        parameters: [
+            { name: 'angleDegrees', type: 'number', description: 'Bend angle in degrees; greater than 0 and at most 180.' },
+            { name: 'insideRadius', type: 'number', description: 'Inside bend radius in millimeters; must be non-negative.' },
+            { name: 'kFactor', type: 'number', optional: true, defaultValue: DEFAULT_LEATHER_K_FACTOR, description: 'Material neutral-axis factor from 0 to 1. Omit it to use the default; when supplied, place it before materialThickness.' },
+            { name: 'materialThickness', type: 'number', description: 'Material thickness in millimeters; must be positive.' }
+        ],
+        examples: [
+            { expression: 'cad.bendAllowance(90, 3, 2)', description: 'Uses the default K-factor of 0.5.' },
+            { expression: 'cad.bendAllowance(90, 3, 0.4, 2)', description: 'Uses an explicit K-factor of 0.4.' }
+        ],
         implementation: (
             angleDegrees: number,
             insideRadius: number,

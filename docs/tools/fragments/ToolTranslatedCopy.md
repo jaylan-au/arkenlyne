@@ -1,1 +1,2 @@
 <!-- Add human-authored usage notes for Translated Copy; this file is merged into the generated reference. -->
+This tool is internal only and not available to users, it is used to centralize the transformation logic.

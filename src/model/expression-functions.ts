@@ -3,6 +3,17 @@ export type ExpressionFunctionDefinition = {
     displayName: string;
     description?: string;
     signature: string;
+    parameters?: Array<{
+        name: string;
+        type?: string;
+        description: string;
+        optional?: boolean;
+        defaultValue?: string | number | boolean;
+    }>;
+    examples?: Array<{
+        expression: string;
+        description?: string;
+    }>;
     implementation: (...args: number[]) => number;
 };
 

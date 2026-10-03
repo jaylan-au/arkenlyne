@@ -7,9 +7,10 @@
     "test": "vitest run",
     "dev": "vite",
     "build": "vite build && npm run docs:build",
+    "docs:generate": "node scripts/generate-docs.mjs",
     "docs:tools": "node scripts/generate-tool-docs-runtime.mjs",
-    "docs:dev": "npm run docs:tools && vitepress dev docs --port 5174",
-    "docs:build": "npm run docs:tools && vitepress build docs",
+    "docs:dev": "npm run docs:generate && vitepress dev docs --port 5174",
+    "docs:build": "npm run docs:generate && vitepress build docs",
     "docs:preview": "vitepress preview docs --port 4174",
     "preview": "vite preview"
   },
