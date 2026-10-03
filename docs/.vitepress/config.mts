@@ -9,7 +9,7 @@ export default defineConfig({
     themeConfig: {
         nav: [
             { text: 'User Guide', link: '/user-guide' },
-            { text: 'Open Pattern CAD', link: '../' }
+            { text: 'Open Pattern CAD', link: '/..' }
         ],
         sidebar: [
             {
