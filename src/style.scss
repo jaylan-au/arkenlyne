@@ -1314,10 +1314,25 @@ body.pattern-print-page-active #app {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin: 20px 0 10px;
+    margin: 0 0 10px;
 
     h2 {
         margin: 0;
+    }
+}
+
+.design-style-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    padding: 16px 20px 18px;
+}
+
+@media (max-width: 540px) {
+    .design-style-list {
+        padding-right: 14px;
+        padding-left: 14px;
     }
 }
 
