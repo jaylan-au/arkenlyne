@@ -8,6 +8,10 @@ from design geometry, arranged for output, and exported as tiled pages or vector
 The application is built with Preact, TypeScript, and Vite. SVG is used for interactive drawing
 and vector output, while `mathjs` evaluates expression-driven values.
 
+## AI Advice 
+
+This project heavily uses AI generated code.
+
 ## Product Areas
 
 - **Design** — construct and inspect geometry on the canvas, select elements, and edit their
