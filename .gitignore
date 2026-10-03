@@ -25,3 +25,6 @@ docs/tools/reference/*
 docs/tools/index.md
 # Tool icons are also copied from the projects assets directory
 docs/public/tool-icons/*
+
+# Don't store vscode local settings 
+.vscode
