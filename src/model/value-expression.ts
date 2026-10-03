@@ -9,7 +9,7 @@ export interface ValueExpressionJSON {
 
 export class ValueExpression {
     private static expressionIdentifier = "=";
-    private static parameterIdentifier = "$";
+    private static parameterNamespace = "params";
 
     expressionString: string = "";
     evaluatedSuccessfully: boolean = false;
@@ -33,25 +33,13 @@ export class ValueExpression {
         return this.expressionIdentifier;
     }
 
-    public static setParameterIdentifier(identifier: string): void {
-        if (identifier.length !== 1) {
-            throw new Error("The parameter identifier must be a single character.");
-        }
-        this.parameterIdentifier = identifier;
-    }
-
-    public static getParameterIdentifier(): string {
-        return this.parameterIdentifier;
-    }
-
     public static getParameterVariableName(name: string): string {
-        return `${this.parameterIdentifier}${name}`;
+        return `${this.parameterNamespace}.${name}`;
     }
 
     public static getParameterName(variableName: string): string | undefined {
-        return variableName.startsWith(this.parameterIdentifier)
-            ? variableName.slice(this.parameterIdentifier.length)
-            : undefined;
+        const match = /^params\.([A-Za-z_][A-Za-z0-9_]*)$/.exec(variableName);
+        return match?.[1];
     }
 
     public static getElementOutputDependency(reference: string): { elementId: string; output: 'x' | 'y' } | undefined {
@@ -122,11 +110,13 @@ export class ValueExpression {
         let changed = false;
         try {
             const renamedExpression = math.parse(this.expressionString).transform((node: any) => {
-                if (node.type !== 'SymbolNode' || node.name !== previousVariable) return node;
-                const replacement = node.clone();
-                replacement.name = nextVariable;
+                if (node.type !== 'AccessorNode' || node.object?.type !== 'SymbolNode' ||
+                    node.object.name !== ValueExpression.parameterNamespace ||
+                    node.index?.dimensions?.length !== 1 ||
+                    node.index.dimensions[0]?.type !== 'ConstantNode' ||
+                    ValueExpression.getParameterVariableName(node.index.dimensions[0].value) !== previousVariable) return node;
                 changed = true;
-                return replacement;
+                return math.parse(nextVariable);
             });
             if (changed) this.setExpressionString(renamedExpression.toString());
         } catch {
@@ -141,14 +131,22 @@ export class ValueExpression {
     }
 
     public evaluate(scope: Record<string, any>[]): number | undefined {
-        const combinedScope: Record<string, any> = {};
+        const combinedScope: Record<string, any> = { params: {} };
         for (const scopeObj of scope) {
-            Object.assign(combinedScope, scopeObj);
+            const { params, ...otherValues } = scopeObj;
+            Object.assign(combinedScope, otherValues);
+            if (scopeObj.params) {
+                combinedScope.params = { ...combinedScope.params, ...params };
+            }
         }
         this.dependsOn = this.extractVariablesFromExpression(this.expressionString, combinedScope);
         this.errorMessage = undefined;
 
         try {
+            const unresolvedParameter = this.getUnresolvedParameter(this.expressionString, combinedScope);
+            if (unresolvedParameter) {
+                throw new Error(`Undefined parameter ${unresolvedParameter}`);
+            }
             const result = math.evaluate(this.expressionString, combinedScope);
             if (typeof result !== 'number' || !Number.isFinite(result)) {
                 throw new Error('Expression must evaluate to a finite number.');
@@ -170,10 +168,14 @@ export class ValueExpression {
         try {
             const variables = new Set<string>();
             math.parse(expression).traverse((node: any) => {
-                if (node.type === 'SymbolNode' &&
-                    ValueExpression.getParameterName(node.name) !== undefined &&
-                    Object.prototype.hasOwnProperty.call(scope, node.name)) {
-                    variables.add(node.name);
+                if (node.type === 'AccessorNode' && node.object?.type === 'SymbolNode' &&
+                    node.object.name === ValueExpression.parameterNamespace &&
+                    node.index?.dimensions?.length === 1 && node.index.dimensions[0]?.type === 'ConstantNode' &&
+                    typeof node.index.dimensions[0].value === 'string') {
+                    const parameterName = node.index.dimensions[0].value;
+                    if (Object.prototype.hasOwnProperty.call(scope.params ?? {}, parameterName)) {
+                        variables.add(ValueExpression.getParameterVariableName(parameterName));
+                    }
                     return;
                 }
 
@@ -194,6 +196,25 @@ export class ValueExpression {
         } catch (error) {
             // If we can't extract variables, return empty array
             return [];
+        }
+    }
+
+    private getUnresolvedParameter(expression: string, scope: Record<string, any>): string | undefined {
+        try {
+            let unresolvedParameter: string | undefined;
+            math.parse(expression).traverse((node: any) => {
+                if (unresolvedParameter || node.type !== 'AccessorNode' || node.object?.type !== 'SymbolNode' ||
+                    node.object.name !== ValueExpression.parameterNamespace ||
+                    node.index?.dimensions?.length !== 1 || node.index.dimensions[0]?.type !== 'ConstantNode' ||
+                    typeof node.index.dimensions[0].value !== 'string') return;
+                const parameterName = node.index.dimensions[0].value;
+                if (!Object.prototype.hasOwnProperty.call(scope.params ?? {}, parameterName)) {
+                    unresolvedParameter = parameterName;
+                }
+            });
+            return unresolvedParameter;
+        } catch {
+            return undefined;
         }
     }
 

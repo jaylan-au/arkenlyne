@@ -43,7 +43,7 @@ const created = window.patternCad.tools.create("TPA", {
 The exact IDs and required values depend on `tools.list()`. Creation uses the current design board unless `options.boardId` is supplied. Update or remove drawn elements by ID:
 
 ```js
-window.patternCad.elements.update("A-2", { X: "=$waist / 4" });
+window.patternCad.elements.update("A-2", { X: "=params.waist / 4" });
 window.patternCad.elements.delete("A-2");
 ```
 

@@ -14,8 +14,8 @@ input.
 4. Choose **Save**. The **Current value** column shows the evaluated number; errors appear in the
    row if the expression is invalid or unresolved.
 
-Use `$` before the name to reference a parameter in another expression. For example, if the
-parameter `waist` has value `96`, `=$waist / 4` evaluates to `24`. In a regular value field,
+Use `params.` before the name to reference a parameter in another expression. For example, if the
+parameter `waist` has value `96`, `=params.waist / 4` evaluates to `24`. In a regular value field,
 expressions start with `=`. The [Expression Builder](/expression-builder) adds that prefix when you
 save from the modal.
 
@@ -42,8 +42,8 @@ Create a small set of source measurements first, then derive named values from t
 | Parameter name | Expression | Meaning |
 | --- | --- | --- |
 | `waist` | `96` | Source measurement in mm |
-| `quarterWaist` | `=$waist / 4` | One quarter of the source measurement |
-| `frontWidth` | `=$quarterWaist + 2` | Derived value with 2 mm added |
+| `quarterWaist` | `=params.waist / 4` | One quarter of the source measurement |
+| `frontWidth` | `=params.quarterWaist + 2` | Derived value with 2 mm added |
 
 Save rows in dependency order, from source values to derived values. Use these names in numeric
 inputs throughout the design so one edit can update the whole construction.

@@ -231,7 +231,7 @@ export class DesignParametersPage extends Component<
                                                     placeholder="waist"
                                                     onInput={event => this.updateRow(row.id, 'name', (event.currentTarget as HTMLInputElement).value)}
                                                 />
-                                                <span class="parameter-name-note">Use as ${row.name || 'name'} in expressions</span>
+                                                <span class="parameter-name-note">Use as params.{row.name || 'name'} in expressions</span>
                                             </td>
                                             <td>
                                                 <input
@@ -249,7 +249,7 @@ export class DesignParametersPage extends Component<
                                                         value={row.expression}
                                                         aria-label={`${row.id} value expression`}
                                                         aria-invalid={!!row.error}
-                                                        placeholder="=$waist / 4"
+                                                        placeholder="=params.waist / 4"
                                                         onInput={event => this.updateRow(row.id, 'expression', (event.currentTarget as HTMLInputElement).value)}
                                                     />
                                                     <button

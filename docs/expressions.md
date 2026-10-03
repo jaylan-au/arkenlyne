@@ -9,7 +9,7 @@ and eligible drawing-tool inputs. An expression must evaluate to one finite numb
 In a regular numeric field, begin the expression with `=`. For example:
 
 ```text
-=$waist / 4
+=params.waist / 4
 ```
 
 A plain number such as `24` is a literal value. The leading `=` tells Pattern CAD to evaluate the
@@ -17,21 +17,21 @@ rest as an expression. In the Expression Builder, enter only the expression body
 leading `=` to the field.
 
 Use standard arithmetic and parentheses to control order. Enter
-`=($waist - 2 * $ease) / 4` in a regular field, or `($waist - 2 * $ease) / 4` in the builder.
+`=(params.waist - 2 * params.ease) / 4` in a regular field, or `(params.waist - 2 * params.ease) / 4` in the builder.
 
 ## Referencing Values
 
 ### Design Parameters
 
-Refer to a saved design parameter by its name with a `$` prefix:
+Refer to a saved design parameter by its name in the `params` namespace:
 
 ```text
-=$waist / 4
+=params.waist / 4
 ```
 
 Parameter names should be valid expression identifiers, such as `waist`, `seamAllowance`, or
-`body_length`; do not include spaces. The parameter’s **name**, not its internal ID, is used after
-`$`.
+`body_length`; do not include spaces. The parameter’s **name**, not its internal ID, follows
+`params.`.
 
 ### Element Coordinates
 

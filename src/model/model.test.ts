@@ -467,9 +467,9 @@ describe('DrawnDesignElement input updates', () => {
             drawingTool: tool,
             inputParameters: [
                 { id: 'Center', value: center },
-                { id: 'Radius', value: new ValueExpression('$radius') },
-                { id: 'StartAngle', value: new ValueExpression('$startAngle') },
-                { id: 'EndAngle', value: new ValueExpression('$endAngle') }
+                { id: 'Radius', value: new ValueExpression('params.radius') },
+                { id: 'StartAngle', value: new ValueExpression('params.startAngle') },
+                { id: 'EndAngle', value: new ValueExpression('params.endAngle') }
             ]
         });
         designServices.designElements.push(arcElement);
@@ -517,7 +517,7 @@ describe('DrawnDesignElement input updates', () => {
             drawingTool: tool,
             designServices,
             inputParameters: [
-                { id: 'X', value: new ValueExpression('$waist / 4') },
+                { id: 'X', value: new ValueExpression('params.waist / 4') },
                 { id: 'Y', value: 0 }
             ]
         });
@@ -572,14 +572,14 @@ describe('DrawnDesignElement input updates', () => {
             id: 'point',
             drawingTool: new ToolPointAbsolute('TPA'),
             designServices,
-            inputParameters: [{ id: 'X', value: '=$waist / 4' }, { id: 'Y', value: '12' }]
+            inputParameters: [{ id: 'X', value: '=params.waist / 4' }, { id: 'Y', value: '12' }]
         });
         designServices.designElements.push(element);
         element.executeOrderedUpdate();
 
         expect(element.referencePoint.x).toBe(24);
         expect(element.inputParameters[0].value).toBeInstanceOf(ValueExpression);
-        expect(element.inputParameters[0].value.getExpressionString()).toBe('=$waist / 4');
+        expect(element.inputParameters[0].value.getExpressionString()).toBe('=params.waist / 4');
         expect(element.inputParameters[1].value).toBe(12);
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([parameter]);
     });
@@ -768,18 +768,18 @@ describe('DrawnDesignElement input updates', () => {
             id: 'point',
             drawingTool: tool,
             designServices,
-            inputParameters: [{ id: 'X', value: new ValueExpression('$first') }, { id: 'Y', value: 0 }]
+            inputParameters: [{ id: 'X', value: new ValueExpression('params.first') }, { id: 'Y', value: 0 }]
         });
         designServices.designElements.push(element);
 
         element.updateInputParameters();
-        element.setInputParameterValue('X', new ValueExpression('$second'));
+        element.setInputParameterValue('X', new ValueExpression('params.second'));
 
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([secondParameter]);
         expect(designServices.designElementGraph.getDependants(firstParameter.id)).toEqual([]);
 
         element.updateInputParameters([
-            { id: 'X', value: new ValueExpression('$first + missingValue') },
+            { id: 'X', value: new ValueExpression('params.first + missingValue') },
             { id: 'Y', value: 0 }
         ]);
 
@@ -839,7 +839,7 @@ describe('DesignFile JSON persistence', () => {
         const origin = file.addNewDrawnDesignElement(pointTool, board) as DrawnDesignElement;
         origin.name = 'Origin';
         origin.referencePointLabelOffset = new Point2D(14, -8);
-        origin.setInputParameterValue('X', new ValueExpression('$width / 4', { designServices }), false);
+        origin.setInputParameterValue('X', new ValueExpression('params.width / 4', { designServices }), false);
         origin.setInputParameterValue('Y', 12, false);
         origin.setInputParameterValue('visible', true, false);
         origin.executeOrderedUpdate();
@@ -856,7 +856,7 @@ describe('DesignFile JSON persistence', () => {
         expect(saved.designElements.map((element: any) => element.orderInDesign)).toEqual([0, 1, 2]);
         expect(saved.designElements[1].inputParameters[0].value).toMatchObject({
             type: 'value-expression',
-            expression: '$width / 4',
+            expression: 'params.width / 4',
             orderInDesign: 1
         });
         expect(saved.designElements[2].inputParameters[0].value).toEqual({

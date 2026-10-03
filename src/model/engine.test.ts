@@ -934,7 +934,7 @@ describe('PatternEngine design parameter operations', () => {
             engine.getNextDesignParameterId(),
             'doubleWaist',
             'Twice base',
-            '$waist * 2'
+            'params.waist * 2'
         );
 
         expect(base.name).toBe('waist');
@@ -944,7 +944,7 @@ describe('PatternEngine design parameter operations', () => {
         engine.saveDesignParameterElement(base.id, 'bodyWaist', 'Base value', '30');
 
         expect(dependent.getValue()).toBe(60);
-        expect(dependent.getExpressionString()).toBe('=$bodyWaist * 2');
+        expect(dependent.getExpressionString()).toBe('=params.bodyWaist * 2');
         expect(designServices.designElementGraph.getDependencies(dependent.id)).toEqual([base]);
         expect(renderedIds.slice(-2)).toEqual([base.id, dependent.id]);
     });
@@ -959,7 +959,7 @@ describe('PatternEngine design parameter operations', () => {
         engine.designServices = designServices;
         engine.currentDesignFile = designFile;
 
-        expect(() => engine.saveDesignParameterElement('1', 'badName', '', '$missingValue + 1')).toThrow();
+        expect(() => engine.saveDesignParameterElement('1', 'badName', '', 'params.missingValue + 1')).toThrow();
         expect(designFile.getDesignParameters()).toEqual([]);
     });
 
@@ -981,7 +981,7 @@ describe('PatternEngine design parameter operations', () => {
             engine.getNextDesignParameterId(),
             'dependent',
             '',
-            '$base * 2'
+            'params.base * 2'
         );
         const independent = engine.saveDesignParameterElement(engine.getNextDesignParameterId(), 'independent', '', '7');
 
@@ -1273,7 +1273,7 @@ describe('PatternEngine value expression context', () => {
         designServices.designElements.push(point);
 
         const target = new DesignParameterElement({ id: 'target', designServices });
-        target.setExpressionString('$waist / 4');
+        target.setExpressionString('params.waist / 4');
         designServices.designElements.push(target);
 
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
@@ -1289,7 +1289,7 @@ describe('PatternEngine value expression context', () => {
         expect(engine.getValueExpressionContextForElementId('target')).toEqual({
             valueExpression: target.valueExpression,
             scope: [
-                { $waist: 96 },
+                { params: { waist: 96 } },
                 { elements: { point: { x: 4, y: 7 } } },
                 { cad: { geometry: { double } } }
             ]
@@ -1298,7 +1298,7 @@ describe('PatternEngine value expression context', () => {
             engine.getExpressionBuilderContextForElementId('target')?.scope
         );
         expect(engine.getExpressionBuilderContextForElementId('target')?.items.map(item => item.expression)).toEqual([
-            '$waist',
+            'params.waist',
             'elements["point"].x',
             'elements["point"].y',
             'cad.geometry.double('
@@ -1322,11 +1322,11 @@ describe('PatternEngine value expression context', () => {
 
         const newParameterContext = draftEngine.getExpressionBuilderContextForNewDesignParameter();
         expect(newParameterContext.items.map(item => item.expression)).toEqual([
-            '$waist',
+            'params.waist',
             'cad.geometry.double('
         ]);
         expect(newParameterContext.scope).toEqual([
-            { $waist: 96 },
+            { params: { waist: 96 } },
             { elements: {} },
             { cad: { geometry: { double } } }
         ]);
@@ -1388,6 +1388,7 @@ describe('PatternEngine value expression context', () => {
         expect(engine.designServices.expressionFunctionRegistry.getItems().map(item => item.path))
             .toEqual(['bendAllowance']);
         expect(engine.getExpressionScopeForElementId('missing')).toEqual([
+            { params: {} },
             { elements: {} },
             { cad: { bendAllowance: expect.any(Function) } }
         ]);

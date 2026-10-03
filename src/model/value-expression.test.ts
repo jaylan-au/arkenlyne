@@ -14,64 +14,58 @@ describe('ValueExpression', () => {
         expect(valueExpression.dependsOnElements()).toEqual([]);
     });
 
-    it('evaluates dollar-prefixed parameter names from the provided scope', () => {
-        const valueExpression = new ValueExpression('$waist / 4 + $seamAllowance * 2');
-        const baseScope = [{ $waist: 96, $seamAllowance: 1.5 }];
+    it('evaluates namespaced parameter references from the provided scope', () => {
+        const valueExpression = new ValueExpression('params.waist / 4 + params.seamAllowance * 2');
+        const baseScope = [{ params: { waist: 96, seamAllowance: 1.5 } }];
 
         expect(valueExpression.evaluate(baseScope)).toBe(27);
         expect(valueExpression.isExpressionValid()).toBe(true);
-        expect(valueExpression.dependsOnElements()).toEqual(['$waist', '$seamAllowance']);
+        expect(valueExpression.dependsOnElements()).toEqual(['params.waist', 'params.seamAllowance']);
     });
 
     it('tracks unique variable dependencies after evaluation', () => {
-        const valueExpression = new ValueExpression('$waist + $seamAllowance + $waist');
-        const baseScope = [{ $waist: 96, $seamAllowance: 1.5 }];
+        const valueExpression = new ValueExpression('params.waist + params.seamAllowance + params.waist');
+        const baseScope = [{ params: { waist: 96, seamAllowance: 1.5 } }];
 
         expect(valueExpression.evaluate(baseScope)).toBe(193.5);
-        expect(valueExpression.dependsOnElements()).toEqual(['$waist', '$seamAllowance']);
+        expect(valueExpression.dependsOnElements()).toEqual(['params.waist', 'params.seamAllowance']);
     });
 
     it('combines multiple scope objects, with later values taking precedence', () => {
-        const valueExpression = new ValueExpression('$width + $offset');
-        const baseScope = [{ $width: 10, $offset: 2 }, { $width: 14 }];
+        const valueExpression = new ValueExpression('params.width + params.offset');
+        const baseScope = [{ params: { width: 10, offset: 2 } }, { params: { width: 14 } }];
 
         expect(valueExpression.evaluate(baseScope)).toBe(16);
     });
 
     it('marks an expression with an unresolved variable as invalid', () => {
-        const valueExpression = new ValueExpression('$missingValue + 1');
+        const valueExpression = new ValueExpression('params.missingValue + 1');
 
         expect(valueExpression.evaluate([])).toBeUndefined();
         expect(valueExpression.isExpressionValid()).toBe(false);
-        expect(valueExpression.errorMessage).toContain('$missingValue');
+        expect(valueExpression.errorMessage).toContain('missingValue');
     });
 
-    it('supports changing the parameter identifier and renaming references structurally', () => {
-        const valueExpression = new ValueExpression('$waist / 4 + $waist');
+    it('renames parameter references structurally', () => {
+        const valueExpression = new ValueExpression('params.waist / 4 + params.waist');
         expect(valueExpression.renameParameterReference('waist', 'bodyWaist')).toBe(true);
-        expect(valueExpression.getExpressionString()).toBe('=$bodyWaist / 4 + $bodyWaist');
-        expect(valueExpression.evaluate([{ $bodyWaist: 20 }])).toBe(25);
-
-        ValueExpression.setParameterIdentifier('@');
-        try {
-            expect(ValueExpression.getParameterVariableName('waist')).toBe('@waist');
-            expect(ValueExpression.getParameterName('@waist')).toBe('waist');
-        } finally {
-            ValueExpression.setParameterIdentifier('$');
-        }
+        expect(valueExpression.getExpressionString()).toBe('=params.bodyWaist / 4 + params.bodyWaist');
+        expect(valueExpression.evaluate([{ params: { bodyWaist: 20 } }])).toBe(25);
+        expect(ValueExpression.getParameterVariableName('waist')).toBe('params.waist');
+        expect(ValueExpression.getParameterName('params.waist')).toBe('waist');
     });
 
     it('round-trips the expression body and its design order', () => {
-        const original = new ValueExpression('$waist / 4');
+        const original = new ValueExpression('params.waist / 4');
         const saved = original.toJSONForSave(3);
         const restored = ValueExpression.fromJSONForLoad(saved);
 
         expect(saved).toEqual({
             type: 'value-expression',
-            expression: '$waist / 4',
+            expression: 'params.waist / 4',
             orderInDesign: 3
         });
-        expect(restored.getExpressionString()).toBe('=$waist / 4');
+        expect(restored.getExpressionString()).toBe('=params.waist / 4');
         expect(restored.orderInDesign).toBe(3);
     });
 

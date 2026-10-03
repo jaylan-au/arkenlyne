@@ -428,14 +428,13 @@ export class ScopeResolver {
     }
 
     public getValuesInScopeForElementId(elementId: string): any[] {
-        return this.getRawScopeForElementId(elementId)
+        const parameters = this.getRawScopeForElementId(elementId)
             .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement)
-            .map(element => {
-                const value = element.getValue();
-                const values: Record<string, any> = {};
-                if (element.name) values[ValueExpression.getParameterVariableName(element.name)] = value;
+            .reduce((values, element) => {
+                if (element.name) values[element.name] = element.getValue();
                 return values;
-            });
+            }, {} as Record<string, any>);
+        return Object.keys(parameters).length ? [{ params: parameters }] : [];
     }
 }
 
@@ -490,20 +489,19 @@ export class DesignServicesContainer {
     }
 
     public getExpressionScopeForElements(elements: DesignElement[]): Record<string, any>[] {
-        const parameterScope = elements
+        const parameters = elements
             .filter((element): element is DesignParameterElement => element instanceof DesignParameterElement)
-            .map(element => {
-                const values: Record<string, any> = {};
-                if (element.name) values[ValueExpression.getParameterVariableName(element.name)] = element.getValue();
+            .reduce((values, element) => {
+                if (element.name) values[element.name] = element.getValue();
                 return values;
-            });
+            }, {} as Record<string, any>);
         const elementOutputs: Record<string, Record<string, number>> = {};
         for (const element of elements) {
             if (!(element instanceof DrawnDesignElement)) continue;
             const outputs = element.getNumericExpressionOutputs();
             if (outputs.length) elementOutputs[element.id] = Object.fromEntries(outputs.map(output => [output.name, output.value]));
         }
-        return [...parameterScope, { elements: elementOutputs }, { cad: this.expressionFunctionRegistry.getScope() }];
+        return [{ params: parameters }, { elements: elementOutputs }, { cad: this.expressionFunctionRegistry.getScope() }];
     }
 
     public getExpressionItemsInScopeForElementId(elementId: string): ExpressionScopeItem[] {

@@ -50,7 +50,7 @@ Use **Parameters** for measurements that should be named, reused, or easy to adj
 
 1. Choose **Add parameter**.
 2. Enter a meaningful **Parameter name**, an optional description, and a direct value or value
-	expression. For example, an expression can refer to a parameter named `waist` as `$waist`.
+	expression. For example, an expression can refer to a parameter named `waist` as `params.waist`.
 	**Build expression** opens the expression builder.
 3. Choose **Save** in that row. The current value column shows the evaluated result.
 4. Use **Dependencies** to see what the parameter uses and which elements use it.

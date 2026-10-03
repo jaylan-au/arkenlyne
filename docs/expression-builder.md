@@ -20,7 +20,7 @@ supports expressions.
 ## What Appears in the List
 
 The entries are scoped to the design location where the builder was opened. Design parameters use
-the `$name` form. Reference-point outputs use paths such as `elements["A-4"].x` and
+the `params.name` form. Reference-point outputs use paths such as `elements["A-4"].x` and
 `elements["A-4"].y`. Registered Pattern CAD functions appear under `cad`, such as
 `cad.bendAllowance(...)`.
 
