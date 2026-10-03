@@ -1,17 +1,29 @@
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitepress';
 
-export default defineConfig({
-    title: 'Pattern CAD Documentation',
-    description: 'Guides and references for Pattern CAD.',
-    base: '/docs/',
-    outDir: '../dist/docs',
-    srcExclude: ['tools/fragments/**'],
-    themeConfig: {
-        nav: [
-            { text: 'User Guide', link: '/user-guide' },
-            { text: 'Open Pattern CAD', link: '/..' }
-        ],
-        sidebar: [
+export default defineConfig(({ mode }) => {
+    const appHostingUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_APP_HOSTING_URL || '/';
+
+    return {
+        title: 'Pattern CAD Documentation',
+        description: 'Guides and references for Pattern CAD.',
+        base: '/docs/',
+        outDir: '../dist/docs',
+        srcExclude: ['tools/fragments/**'],
+        vite: {
+            define: { __APP_HOSTING_URL__: JSON.stringify(appHostingUrl) }
+        },
+        transformPageData(pageData) {
+            if (pageData.relativePath !== 'index.md') return;
+            const actions = pageData.frontmatter.hero?.actions;
+            const appAction = actions?.find((action: { text?: string }) => action.text === 'Return to Pattern CAD');
+            if (appAction) appAction.link = appHostingUrl;
+        },
+        themeConfig: {
+            nav: [
+                { text: 'User Guide', link: '/user-guide' }
+            ],
+            sidebar: [
             {
                 text: 'Getting Started',
                 items: [
@@ -45,6 +57,7 @@ export default defineConfig({
                 ]
             },
             
-        ]
-    }
+            ]
+        }
+    };
 });

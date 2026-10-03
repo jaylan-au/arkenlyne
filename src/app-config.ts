@@ -5,8 +5,10 @@ const templateDesignFiles = import.meta.glob('./assets/*.json', {
 }) as Record<string, string>;
 
 const configuredTemplateFile = import.meta.env.VITE_SPLASH_TEMPLATE_FILE;
+const appHostingUrl = import.meta.env.VITE_APP_HOSTING_URL || '/';
 
 export const appConfig = {
+    appHostingUrl,
     features: {
         draggableReferencePointLabels: true
     },

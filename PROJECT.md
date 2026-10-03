@@ -64,6 +64,9 @@ variables control optional content:
 - `VITE_SPLASH_TEMPLATE_FILE` — filename of a design JSON placed directly in `src/assets/`;
   setting it adds a template-start option.
 - `VITE_SPLASH_GUIDE_URL` — external URL for the online guide link.
+- `VITE_APP_HOSTING_URL` — absolute URL where the app is hosted. The app exposes this in
+  `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
+  Pattern CAD. Set it when building the app and docs for hosting.
 
 See `AGENTS.md` for repository conventions. The application is actively evolving; treat the UI
 and the user guide as the source of truth for currently available workflows.

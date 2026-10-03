@@ -1,0 +1,38 @@
+.pattern-cad-root-link {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    color: var(--vp-c-text-1);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: var(--vp-nav-height);
+    transition: color 0.25s;
+}
+
+.pattern-cad-root-link:hover,
+.pattern-cad-root-link-mobile:hover {
+    color: var(--vp-c-brand-1);
+}
+
+.pattern-cad-root-link-mobile {
+    display: block;
+    border-bottom: 1px solid var(--vp-c-divider);
+    padding: 12px 0 11px;
+    color: var(--vp-c-text-1);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 24px;
+    transition: color 0.25s;
+}
+
+@media (max-width: 767px) {
+    .pattern-cad-root-link {
+        display: none;
+    }
+}
+
+@media (min-width: 768px) {
+    .pattern-cad-root-link-mobile {
+        display: none;
+    }
+}
