@@ -190,8 +190,12 @@ function SplashScreen(props: SplashScreenProps) {
                     <p class="splash-eyebrow"><span /> MEASURED DESIGN, MADE FLEXIBLE</p>
                     <h1 id="splash-title">Make it fit.<br /><em>Make it yours.</em></h1>
                     <p class="splash-description">
+                        A 2D Fully Parametric Pattern and CAD Workspace
+                    </p>
+                    <p class="splash-description">
                         Draft connected geometry, shape it into pattern pieces, and prepare accurate output.
                     </p>
+                    
                     <div class="splash-actions" aria-label="Start a design">
                         <button type="button" class="splash-action splash-action-primary" onClick={props.onStartNew}>
                             <span class="splash-action-index">01</span>
