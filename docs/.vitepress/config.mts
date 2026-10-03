@@ -27,6 +27,15 @@ export default defineConfig({
                     { text: 'Custom Functions', link: '/expression-functions' },
                 ]
             },
+            {
+                text: 'Design Workflows',
+                items: [
+                    { text: 'Pattern Pieces', link: '/pattern-pieces' },
+                    { text: 'Design Boards and Dependencies', link: '/design-boards' },
+                    { text: 'Design Parameters', link: '/design-parameters' },
+                    { text: 'Design Styles and Setup', link: '/design-setup' },
+                ]
+            },
             
             { text: 'Browser Agent API', link: '/browser-agent-api' },
         ]

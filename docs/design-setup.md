@@ -1,0 +1,46 @@
+# Design Styles and Setup
+
+**Setup** (titled **Design Setup** in the page) stores shared appearance and print defaults in the
+design file. Configure it early if you want consistent labels, line styles, or output across the
+design.
+
+## Design Styles
+
+The **Design styles** table defines reusable line appearance. Choose **Add design style**, then set:
+
+- **Style name**: a descriptive name used by selectors elsewhere in the app.
+- **Line color**: the stroke color.
+- **Line width**: the stroke width.
+- **Dash pattern**: a dash sequence, or leave it blank for a solid line.
+
+Choose **Save** to apply a new or edited style. Use the style selector in the **Property Inspector**
+to apply it to a design element, or select it in the **Internal lines** section of a pattern piece
+before creating a feature. Existing internal lines can be assigned another style in their editor.
+
+## Typography
+
+**Typography** contains separate settings for **Element labels** and **Text elements**. Each has a
+typeface, text size in millimeters, and text color. Element-label settings affect labels shown with
+the design geometry. Text-element settings affect text created by a drawing tool and used in piece
+details or output.
+
+## Printed Output
+
+These settings control page layout and export rather than source geometry:
+
+- **Page size**: A4 or A3.
+- **Margins**: non-printing top, bottom, left, and right margins in millimeters.
+- **Sheet overlap**: the overlap between adjacent tiles, in millimeters.
+- **Tile expansion order**: expand the layout width-first or height-first.
+- **Layout algorithm**: choose MaxRects, Multi-start MaxRects, or Skyline for packing pieces.
+- **Space between shapes**: the packing gap in millimeters.
+- **Print requested piece copies**: when enabled, uses each piece's quantity; when disabled, prints
+  each included piece once.
+- **Allow large gaps between piece elements**: controls validation for widely separated elements
+  within a pattern piece. When allowed, gaps at arc junctions are joined with straight cut lines.
+
+After changing these settings, return to **Print** and generate layouts again to review the result.
+The tiled PDF should be printed at actual size or 100%, not scaled to fit. See [Pattern Pieces](/pattern-pieces)
+and the [user guide](/user-guide) for the full output workflow.
+
+Related: [Pattern Pieces](/pattern-pieces) · [Design Parameters](/design-parameters)

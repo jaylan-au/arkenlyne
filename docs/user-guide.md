@@ -63,6 +63,9 @@ an existing dependency.
 For expression syntax, available variables, and dependency behavior, see the [Expressions guide](/expressions).
 To build and preview an expression interactively, see [Expression Builder](/expression-builder).
 
+For step-by-step workflows, see [Pattern Pieces](/pattern-pieces), [Design Boards and Dependencies](/design-boards),
+[Design Parameters](/design-parameters), and [Design Styles and Setup](/design-setup).
+
 ## Set Up Appearance and Printing
 
 **Setup** contains three groups of settings:
