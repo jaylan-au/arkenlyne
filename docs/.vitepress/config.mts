@@ -17,6 +17,7 @@ export default defineConfig({
                 items: [
                     { text: 'User Guide', link: '/user-guide' },
                     { text: 'Drawing Tools', link: '/tools/' },
+                    { text: 'Design Files', link: '/design-files' },
                 ]
             },
             {
@@ -36,8 +37,14 @@ export default defineConfig({
                     { text: 'Design Styles and Setup', link: '/design-setup' },
                 ]
             },
+            {
+                text: 'Technical',
+                items: [
+                    { text: 'Design File Format', link: '/design-file-technical' },
+                    { text: 'Browser Agent API', link: '/browser-agent-api' }
+                ]
+            },
             
-            { text: 'Browser Agent API', link: '/browser-agent-api' },
         ]
     }
 });

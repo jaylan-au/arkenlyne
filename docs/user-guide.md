@@ -136,6 +136,8 @@ are for output; they do not replace the JSON design file. Keep the JSON somewher
 and download another copy after important changes.
 
 The save shortcut is **Cmd+S** on macOS and **Ctrl+S** on other platforms.
+For the JSON file structure, loading behavior, and what happens when a drawing tool is unavailable,
+see [Design Files](/design-files).
 
 ## Units and Validation
 

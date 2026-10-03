@@ -972,6 +972,14 @@ class App extends Component<
                         </button>
                         {isFileMenuOpen && (
                             <div class="file-menu-popup" role="menu">
+                                <a
+                                    href={appConfig.splash.guideUrl}
+                                    role="menuitem"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    User Guide
+                                </a>
                                 <button type="button" role="menuitem" onClick={this.handleFileDownload}>
                                     Download JSON
                                 </button>
