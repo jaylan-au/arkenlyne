@@ -14,6 +14,6 @@ export const appConfig = {
         templateDesignJson: configuredTemplateFile
             ? templateDesignFiles[`./assets/${configuredTemplateFile}`]
             : undefined,
-        guideUrl: import.meta.env.VITE_SPLASH_GUIDE_URL || undefined
+        guideUrl: import.meta.env.VITE_SPLASH_GUIDE_URL || '/docs/'
     }
 } as const;

@@ -116,7 +116,7 @@ const toolIcons: Record<string, string> = {
     'icon-point-fraction-of-line': pointFractionOfLineIcon,
     'icon-point-bisector': pointBisectorIcon,
     'icon-point-angle-distance-line': pointAngleDistanceFromLineIcon,
-    'icon-point-intersection': pointIntersectionXYIcon,
+    'icon-point-intersection-xy': pointIntersectionXYIcon,
     'icon-point-intersection-lines': pointIntersectionOfLinesIcon,
     'icon-point-arc-intersection': pointArcIntersectionIcon,
     'icon-point-line-arc-intersection': pointLineArcIntersectionIcon,

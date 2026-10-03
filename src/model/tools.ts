@@ -735,7 +735,7 @@ export class ToolPointIntersectionXY extends DrawingTool {
 
         this.name = "Point Intersection XY";
         this.description = "Creates a point at the intersection of the X and Y coordinates of two reference points.";
-        this.icon = "icon-point-intersection";
+        this.icon = "icon-point-intersection-xy";
         this.category = "Point";
 
         this.initializeParameters();

@@ -16,3 +16,12 @@ secrets/
 .DS_Store
 
 AGENTS.md
+.vitepress
+docs/.vitepress/cache
+docs/.vitepress/dist
+# Tool base docs are auto generated so we don't need to code manage them manually
+docs/tools/reference/*
+# Index for tools is also auto generated
+docs/tools/index.md
+# Tool icons are also copied from the projects assets directory
+docs/public/tool-icons/*
