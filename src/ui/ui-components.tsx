@@ -779,6 +779,7 @@ export class PropertyInspector extends Component<{
         const toolParams = (tool?.getToolParameters() || []).filter(
             parameter => !transformOperation || parameter.id !== 'Sources'
         );
+        const isMissingTool = !!tool?.isMissingTool;
         const designElements = designServices?.designElements ?? [];
         const resolveGraphElements = (elements: DesignElement[]) => elements.map(element =>
             designElements.find(candidate => candidate.id === element.id) ?? element
@@ -812,6 +813,12 @@ export class PropertyInspector extends Component<{
                                 <span class="description">{tool.description}</span>
                             </div>
                         )}
+                        {isMissingTool && (
+                            <div class="info-row">
+                                <label>Status</label>
+                                <span>Unavailable; saved output is preserved</span>
+                            </div>
+                        )}
                         {transformOperation && (
                             <>
                                 <div class="info-row">
@@ -827,7 +834,7 @@ export class PropertyInspector extends Component<{
                     </div>
                 </div>
 
-                {toolParams.length > 0 && (
+                {!isMissingTool && toolParams.length > 0 && (
                     <div class="inspector-section">
                         <div class="section-header">Parameters</div>
                         <div class="section-content">
@@ -862,7 +869,7 @@ export class PropertyInspector extends Component<{
                     </div>
                 )}
 
-                <div class="inspector-section">
+                {!isMissingTool && <div class="inspector-section">
                     <div class="section-header">Style</div>
                     <div class="section-content element-style-controls">
                         <label class="param-label" for="design-element-style">Design style</label>
@@ -923,12 +930,14 @@ export class PropertyInspector extends Component<{
                             </>
                         )}
                     </div>
-                </div>
+                </div>}
 
                 <div class="inspector-actions">
-                    <button type="button" class="apply-parameters" onClick={this.handleParameterCommit}>
-                        Apply
-                    </button>
+                    {!isMissingTool && (
+                        <button type="button" class="apply-parameters" onClick={this.handleParameterCommit}>
+                            Apply
+                        </button>
+                    )}
                     <button
                         type="button"
                         class="dependency-dialog-button"

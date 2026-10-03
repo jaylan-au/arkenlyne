@@ -578,6 +578,7 @@ export abstract class DrawingTool {
     toolParameters!: DrawingToolParameter[];
     designServices!: DesignServicesContainer;
     isPaletteVisible = true;
+    isMissingTool = false;
     styleSourceParameterId?: string;
 
 
@@ -717,6 +718,60 @@ export abstract class DrawingTool {
 
 }
 
+export class DummyFallbackDrawingTool extends DrawingTool {
+    constructor(id: string, parameters: DrawingToolParameter[], designServices: DesignServicesContainer) {
+        super(id, { designServices });
+        this.name = `Missing Tool (${id})`;
+        this.description = 'The original drawing tool is unavailable. Saved geometry is being preserved.';
+        this.icon = '';
+        this.category = 'Unavailable';
+        this.isPaletteVisible = false;
+        this.isMissingTool = true;
+        this.toolParameters = parameters;
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const centerInput = inputParameters.Center;
+        const center = centerInput instanceof DrawnDesignElement
+            ? centerInput.getReferencePointShape()
+            : centerInput instanceof ReferencePoint2D ? centerInput : undefined;
+        const radius = Number(inputParameters.Radius);
+        const startAngle = Number(inputParameters.StartAngle);
+        const endAngle = Number(inputParameters.EndAngle);
+        if (!designElement.outputShape && center && Number.isFinite(radius) && radius > 0) {
+            if (Number.isFinite(startAngle) && Number.isFinite(endAngle)) {
+                designElement.setReferencePoint(Point2D.fromPoint2D(center.point));
+                designElement.setOutputShape(new Arc2D(center.point, radius, startAngle, endAngle));
+            } else {
+                designElement.setReferencePoint(Point2D.fromPoint2D(center.point));
+                designElement.setOutputShape(new Circle2D(center.point, radius));
+            }
+        }
+        if (designElement.outputShape) {
+            if (!designElement.hasReferencePoint()) {
+                const shape = designElement.outputShape;
+                const referencePoint = shape instanceof Arc2D || shape instanceof Circle2D
+                    ? shape.center
+                    : shape instanceof ReferencePoint2D
+                        ? shape.point
+                        : shape instanceof Line2D
+                            ? new Point2D((shape.start.x + shape.end.x) / 2, (shape.start.y + shape.end.y) / 2)
+                            : shape instanceof ShapeGroup2D
+                                ? [...shape.shapes.values()].find(child => child instanceof Arc2D)?.center
+                                : undefined;
+                designElement.setReferencePoint(referencePoint ?? new Point2D());
+            }
+            return designElement.outputShape;
+        }
+
+        const point = designElement.hasReferencePoint() ? designElement.getReferencePoint() : new Point2D();
+        designElement.setReferencePoint(point);
+        const output = new ReferencePoint2D(Point2D.fromPoint2D(point), designElement.id);
+        designElement.setOutputShape(output);
+        return output;
+    }
+}
+
 export abstract class DesignElement {
     id!: string;
     name!: string;
@@ -804,6 +859,94 @@ function restoreDesignValue(value: any, elementsById: Map<string, DesignElement>
         key,
         restoreDesignValue(item, elementsById, designServices)
     ]));
+}
+
+function serializeOutputShape(shape: Shape2D | undefined): Record<string, any> | undefined {
+    if (shape instanceof Arc2D) {
+        return {
+            type: 'Arc',
+            center: { x: shape.center.x, y: shape.center.y },
+            radius: shape.radius,
+            startAngleD: shape.startAngleD,
+            endAngleD: shape.endAngleD,
+            sweepDirection: shape.sweepDirection,
+            isFullCircle: shape.isFullCircle
+        };
+    }
+    if (shape instanceof Circle2D) {
+        return { type: 'Circle', center: { x: shape.center.x, y: shape.center.y }, radius: shape.radius };
+    }
+    if (shape instanceof Line2D) {
+        return {
+            type: 'Line',
+            start: { x: shape.start.x, y: shape.start.y },
+            end: { x: shape.end.x, y: shape.end.y }
+        };
+    }
+    if (shape instanceof ReferencePoint2D) {
+        return { type: 'Point', point: { x: shape.point.x, y: shape.point.y }, pointRadius: shape.pointRadius };
+    }
+    if (shape instanceof Text2D) {
+        return {
+            type: 'Text',
+            position: { x: shape.position.x, y: shape.position.y },
+            text: shape.text,
+            rotationD: shape.rotationD,
+            mirrored: shape.mirrored,
+            rotationPivot: shape.rotationPivot && { x: shape.rotationPivot.x, y: shape.rotationPivot.y }
+        };
+    }
+    if (shape instanceof ShapeGroup2D) {
+        const arcs = [...shape.shapes.entries()].filter(([, child]) => child instanceof Arc2D);
+        return arcs.length
+            ? { type: 'Group', shapes: Object.fromEntries(arcs.map(([key, child]) => [key, serializeOutputShape(child)])) }
+            : undefined;
+    }
+    return undefined;
+}
+
+function restoreOutputShape(data: any): Shape2D | undefined {
+    const point = (value: any) => Number.isFinite(value?.x) && Number.isFinite(value?.y)
+        ? new Point2D(value.x, value.y)
+        : undefined;
+    const center = point(data?.center);
+    if (data?.type === 'Arc' && center && Number.isFinite(data.radius) &&
+        Number.isFinite(data.startAngleD) && Number.isFinite(data.endAngleD)) {
+        return new Arc2D(center, data.radius, data.startAngleD, data.endAngleD,
+            data.sweepDirection === -1 ? -1 : 1, data.isFullCircle === true);
+    }
+    if (data?.type === 'Circle' && center && Number.isFinite(data.radius)) {
+        return new Circle2D(center, data.radius);
+    }
+    if (data?.type === 'Line') {
+        const start = point(data.start);
+        const end = point(data.end);
+        if (start && end) return new Line2D(start, end);
+    }
+    if (data?.type === 'Point') {
+        const position = point(data.point);
+        if (position) {
+            const output = new ReferencePoint2D(position);
+            if (Number.isFinite(data.pointRadius)) output.pointRadius = data.pointRadius;
+            return output;
+        }
+    }
+    if (data?.type === 'Text') {
+        const position = point(data.position);
+        if (position && typeof data.text === 'string') {
+            return new Text2D(position, data.text, Number.isFinite(data.rotationD) ? data.rotationD : 0,
+                data.mirrored === true, point(data.rotationPivot));
+        }
+    }
+    if (data?.type === 'Group' && data.shapes && typeof data.shapes === 'object') {
+        const shapes = new Map<string, Shape2D>();
+        for (const [key, childData] of Object.entries(data.shapes)) {
+            const child = restoreOutputShape(childData);
+            if (child instanceof Arc2D) shapes.set(key, child);
+        }
+        if (shapes.size) return new ShapeGroup2D(shapes);
+    }
+    return undefined;
 }
 
 export class DrawnDesignElement extends DesignElement {
@@ -1000,7 +1143,8 @@ export class DrawnDesignElement extends DesignElement {
         const valueScope = this.designServices?.getExpressionScopeForElementId(this.id) ?? [];
 
         for (const input of this.inputParameters) {
-            const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id);
+            const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id) ??
+                (input.inputType ? new DrawingToolParameter({ id: input.id, inputType: input.inputType }) : undefined);
             this.normalizeInputParameterValue(input, toolParameter, valueScope);
             for (const dependency of this.getInputParameterDependencies(input, toolParameter, scopeElements)) {
                 dependencies.set(dependency.id, dependency);
@@ -1056,6 +1200,10 @@ export class DrawnDesignElement extends DesignElement {
                 x: this.referencePointLabelOffset.x,
                 y: this.referencePointLabelOffset.y
             },
+            referencePoint: this.hasReferencePoint()
+                ? { x: this.getReferencePoint().x, y: this.getReferencePoint().y }
+                : undefined,
+            outputShape: serializeOutputShape(this.outputShape),
             localStyle: serializeDesignValue(this.localStyle, orderInDesign),
             inputParameters: this.inputParameters.map(input => Object.fromEntries(
                 Object.entries(input).map(([key, value]) => [key, serializeDesignValue(value, orderInDesign)])
@@ -1353,6 +1501,7 @@ export class DesignFile {
     designBoards!: DesignBoard[];
     designElements!: DesignElement[];
     designServices!: DesignServicesContainer;
+    missingDrawingToolIds: string[] = [];
     elementLabelFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 3 });
     textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
@@ -1603,6 +1752,7 @@ export class DesignFile {
             .sort((left: any, right: any) =>
                 (left.element.orderInDesign ?? left.originalOrder) - (right.element.orderInDesign ?? right.originalOrder)
             );
+            const missingDrawingToolIds = new Set<string>();
 
         const elements: DesignElement[] = orderedRecords.map(({ element, originalOrder }) => {
             const orderInDesign = element.orderInDesign ?? originalOrder;
@@ -1669,8 +1819,31 @@ export class DesignFile {
                 throw new Error(`Unknown design element type "${element.type}".`);
             }
 
-            const drawingTool = designServices.toolLibrary.find(tool => tool.id === element.drawingToolId);
-            if (!drawingTool) throw new Error(`Drawing tool "${element.drawingToolId}" is not available.`);
+            let drawingTool = designServices.toolLibrary.find(tool =>
+                tool.id === element.drawingToolId && !tool.isMissingTool
+            );
+            if (!drawingTool) {
+                missingDrawingToolIds.add(element.drawingToolId);
+                drawingTool = designServices.toolLibrary.find(tool =>
+                    tool.id === element.drawingToolId && tool.isMissingTool
+                );
+                const parameters = (element.inputParameters ?? []).map((input: any) => new DrawingToolParameter({
+                    id: input.id,
+                    name: input.name ?? input.id,
+                    inputType: input.inputType ?? ToolInputParameterType.STRING,
+                    required: false
+                }));
+                if (!drawingTool) {
+                    drawingTool = new DummyFallbackDrawingTool(element.drawingToolId, parameters, designServices);
+                    designServices.toolLibrary.push(drawingTool);
+                } else {
+                    drawingTool.toolParameters = parameters;
+                }
+            }
+            const savedReferencePoint = Number.isFinite(element.referencePoint?.x) && Number.isFinite(element.referencePoint?.y)
+                ? new Point2D(element.referencePoint.x, element.referencePoint.y)
+                : undefined;
+            const outputShape = restoreOutputShape(element.outputShape);
             return new DrawnDesignElement({
                 id: element.id,
                 name: element.name,
@@ -1680,6 +1853,9 @@ export class DesignFile {
                 designServices,
                 drawingToolId: element.drawingToolId,
                 drawingTool,
+                referencePoint: savedReferencePoint,
+                outputShape,
+                outputShapeType: element.outputShape?.type,
                 designStyle: element.designStyleName ? stylesByName.get(element.designStyleName) : undefined,
                 designLayers: (element.designLayerNames ?? []).map((name: string) => layersByName.get(name)).filter(Boolean),
                 referencePointLabelOffset: new Point2D(
@@ -1700,9 +1876,15 @@ export class DesignFile {
             printedOutputOptions: data.printedOutputOptions,
             designBoards,
             designElements: elements,
-            designServices
+            designServices,
+            missingDrawingToolIds: [...missingDrawingToolIds]
         }, false);
         const elementsById = new Map<string, DesignElement>(elements.map(element => [element.id, element]));
+        const unavailableElementIds = new Set(elements
+            .filter((element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && !!element.drawingTool?.isMissingTool
+            )
+            .map(element => element.id));
 
         orderedRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
             const restoredElement = elementsById.get(element.id);
@@ -1715,7 +1897,7 @@ export class DesignFile {
                     const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
                             : undefined;
-                    if (!kind || kind !== item.kind) {
+                    if ((!kind || kind !== item.kind) && !unavailableElementIds.has(sourceElement.id)) {
                         throw new Error(`Unsupported pattern piece geometry element "${item.elementId}".`);
                     }
                     return { ...item, element: sourceElement };
@@ -1737,7 +1919,8 @@ export class DesignFile {
                 restoredElement.setSourceElements(sourceElements);
                 const referenceElements = restoredElement.referenceElementIds.map(referenceId => {
                     const reference = elementsById.get(referenceId);
-                    if (!(reference instanceof DrawnDesignElement) || !reference.hasReferencePoint()) {
+                    if (!(reference instanceof DrawnDesignElement) ||
+                        (!reference.hasReferencePoint() && !unavailableElementIds.has(reference.id))) {
                         throw new Error(`Missing transform reference element "${referenceId}".`);
                     }
                     return reference;
@@ -1752,7 +1935,34 @@ export class DesignFile {
                     ]))
                 );
             }
+            if (restoredElement instanceof DrawnDesignElement) {
+                restoredElement.updateInputParameters();
+                const hasUnavailableDependency = designServices.designElementGraph
+                    .getDependencies(restoredElement.id)
+                    .some(dependency => unavailableElementIds.has(dependency.id));
+                if (hasUnavailableDependency && !restoredElement.drawingTool?.isMissingTool) {
+                    unavailableElementIds.add(restoredElement.id);
+                    return;
+                }
+                restoredElement.executeOrderedUpdate(false);
+                if (restoredElement.drawingTool?.isMissingTool) unavailableElementIds.add(restoredElement.id);
+                return;
+            }
             restoredElement?.executeOrderedUpdate(false);
+            if (restoredElement instanceof PatternPieceElement) {
+                const sourceIds = [
+                    ...restoredElement.boundarySegments,
+                    ...restoredElement.features.flatMap(feature => feature.pathItems ?? [])
+                ].map(item => item.elementId);
+                if (sourceIds.some(sourceId => unavailableElementIds.has(sourceId))) {
+                    unavailableElementIds.add(restoredElement.id);
+                }
+            } else if (restoredElement instanceof TransformOperationElement) {
+                if ([...restoredElement.sourceElementIds, ...restoredElement.referenceElementIds]
+                    .some(sourceId => unavailableElementIds.has(sourceId))) {
+                    unavailableElementIds.add(restoredElement.id);
+                }
+            }
         });
 
         for (const board of designBoards) {

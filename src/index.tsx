@@ -814,14 +814,17 @@ class App extends Component<
         const templateJson = appConfig.splash.templateDesignJson;
         if (!templateJson) return;
         try {
-            this.activateDesignFromJSON(templateJson);
+            const missingTools = this.activateDesignFromJSON(templateJson);
+            if (missingTools.length) {
+                this.showToast(`Loaded template with unavailable tools preserved: ${missingTools.join(', ')}`, 'error');
+            }
         } catch (error) {
             this.setState({ splashError: error instanceof Error ? error.message : 'Could not load the template design.' });
         }
     };
 
-    activateDesignFromJSON = (json: string) => {
-        this.props.patternEngine.loadDesignFileFromJSON(json);
+    activateDesignFromJSON = (json: string): string[] => {
+        const designFile = this.props.patternEngine.loadDesignFileFromJSON(json);
         syncElementLabelCss(this.props.patternEngine);
         this.pendingParameterIds.clear();
         this.setState({
@@ -833,14 +836,20 @@ class App extends Component<
             isFileMenuOpen: false,
             isFileDropActive: false
         }, () => route('/design', true));
+        return designFile.missingDrawingToolIds;
     };
 
     handleJSONFileLoad = async (file?: File) => {
         if (!file) return;
         try {
             const json = await file.text();
-            this.activateDesignFromJSON(json);
-            this.showToast(`Loaded ${file.name}`, 'success');
+            const missingTools = this.activateDesignFromJSON(json);
+            this.showToast(
+                missingTools.length
+                    ? `Loaded ${file.name}; unavailable tools preserved: ${missingTools.join(', ')}`
+                    : `Loaded ${file.name}`,
+                missingTools.length ? 'error' : 'success'
+            );
         } catch (error) {
             this.setState({ isFileDropActive: false });
             this.showToast(error instanceof Error ? error.message : 'Could not load the design file.', 'error');

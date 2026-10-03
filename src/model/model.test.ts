@@ -906,6 +906,116 @@ describe('DesignFile JSON persistence', () => {
         expect((legacyFile.designElements[1] as DrawnDesignElement).referencePointLabelOffset).toEqual(new Point2D(0, 0));
     });
 
+    it('preserves missing tools, reference points, and arc output across repeated saves', () => {
+        const originalServices = new DesignServicesContainer();
+        const pointTool = new ToolPointAbsolute('TPA', { designServices: originalServices });
+        const arcTool = new ToolArcFromCenterRadiusAngles('TACRA', { designServices: originalServices });
+        const tangentTool = new ToolPointTangentToArcEnd('TPTAE', { designServices: originalServices });
+        originalServices.toolLibrary.push(pointTool, arcTool, tangentTool);
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: originalServices, designBoards: [board] });
+
+        const center = file.addNewDrawnDesignElement(pointTool, board) as DrawnDesignElement;
+        center.setInputParameterValue('X', 3, false);
+        center.setInputParameterValue('Y', 4, false);
+        center.executeOrderedUpdate();
+        const arc = file.addNewDrawnDesignElement(arcTool, board) as DrawnDesignElement;
+        arc.setInputParameterValue('Center', center, false);
+        arc.setInputParameterValue('Radius', 12, false);
+        arc.setInputParameterValue('StartAngle', 15, false);
+        arc.setInputParameterValue('EndAngle', 105, false);
+        arc.executeOrderedUpdate();
+        const tangent = file.addNewDrawnDesignElement(tangentTool, board) as DrawnDesignElement;
+        tangent.setInputParameterValue('Arc', arc, false);
+        tangent.setInputParameterValue('Angle', 0, false);
+        tangent.setInputParameterValue('Distance', 5, false);
+        tangent.executeOrderedUpdate();
+
+        const saved = JSON.parse(file.toJSONForSave());
+        expect(saved.designElements[1]).toMatchObject({
+            referencePoint: { x: 3, y: 4 },
+            outputShape: {
+                type: 'Arc',
+                center: { x: 3, y: 4 },
+                radius: 12,
+                startAngleD: 15,
+                endAngleD: 105
+            }
+        });
+
+        const restoredServices = new DesignServicesContainer({
+            toolLibrary: [
+                new ToolPointAbsolute('TPA'),
+                new ToolPointTangentToArcEnd('TPTAE')
+            ]
+        });
+        const restoredFile = DesignFile.fromJSONForLoad(saved, restoredServices);
+        const [restoredCenter, restoredArc, restoredTangent] = restoredFile.designElements as [
+            DrawnDesignElement,
+            DrawnDesignElement,
+            DrawnDesignElement
+        ];
+        expect(restoredFile.missingDrawingToolIds).toEqual(['TACRA']);
+        expect(restoredArc.drawingTool?.isMissingTool).toBe(true);
+        expect(restoredArc.outputShape).toBeInstanceOf(Arc2D);
+        expect(restoredArc.outputShape).toMatchObject({
+            center: new Point2D(3, 4),
+            radius: 12,
+            startAngleD: 15,
+            endAngleD: 105
+        });
+        expect(restoredArc.getReferencePoint()).toEqual(new Point2D(3, 4));
+        expect(restoredTangent.hasReferencePoint()).toBe(true);
+        expect(restoredTangent.inputParameters.find(input => input.id === 'Arc')?.value).toBe(restoredArc);
+        expect(restoredServices.designElementGraph.getDependencies(restoredTangent.id)).toContain(restoredArc);
+        expect(restoredServices.designElementGraph.getDependencies(restoredArc.id)).toContain(restoredCenter);
+
+        const missingSnapshot = JSON.parse(file.toJSONForSave());
+        delete missingSnapshot.designElements[1].outputShape;
+        delete missingSnapshot.designElements[1].referencePoint;
+        const reconstructedFile = DesignFile.fromJSONForLoad(
+            missingSnapshot,
+            new DesignServicesContainer({
+                toolLibrary: [new ToolPointAbsolute('TPA'), new ToolPointTangentToArcEnd('TPTAE')]
+            })
+        );
+        const reconstructedArc = reconstructedFile.designElements[1] as DrawnDesignElement;
+        expect(reconstructedArc.outputShape).toBeInstanceOf(Arc2D);
+        expect(reconstructedArc.outputShape).toMatchObject({
+            center: new Point2D(3, 4),
+            radius: 12,
+            startAngleD: 15,
+            endAngleD: 105
+        });
+        expect((reconstructedFile.designElements[2] as DrawnDesignElement).hasReferencePoint()).toBe(true);
+
+        const unusableSnapshot = JSON.parse(file.toJSONForSave());
+        delete unusableSnapshot.designElements[1].outputShape;
+        delete unusableSnapshot.designElements[1].referencePoint;
+        unusableSnapshot.designElements[1].inputParameters.find((input: any) => input.id === 'Radius').value = 'invalid';
+        const preservedFile = DesignFile.fromJSONForLoad(
+            unusableSnapshot,
+            new DesignServicesContainer({
+                toolLibrary: [new ToolPointAbsolute('TPA'), new ToolPointTangentToArcEnd('TPTAE')]
+            })
+        );
+        const preservedArc = preservedFile.designElements[1] as DrawnDesignElement;
+        const preservedTangent = preservedFile.designElements[2] as DrawnDesignElement;
+        expect(preservedArc.outputShape).toBeInstanceOf(ReferencePoint2D);
+        expect(preservedTangent.outputShape).toBeInstanceOf(ReferencePoint2D);
+        expect(preservedTangent.getReferencePoint()).toEqual(tangent.getReferencePoint());
+        expect(preservedFile.designServices.designElementGraph.getDependencies(preservedTangent.id)).toContain(preservedArc);
+
+        const secondLoad = DesignFile.fromJSONForLoad(
+            restoredFile.toJSONForSave(),
+            new DesignServicesContainer({
+                toolLibrary: [new ToolPointAbsolute('TPA'), new ToolPointTangentToArcEnd('TPTAE')]
+            })
+        );
+        expect(secondLoad.missingDrawingToolIds).toEqual(['TACRA']);
+        expect((secondLoad.designElements[1] as DrawnDesignElement).outputShape).toBeInstanceOf(Arc2D);
+    });
+
     it('saves and restores design font formats with defaults for older files', () => {
         const designServices = new DesignServicesContainer();
         const file = new DesignFile({ designServices }, false);
