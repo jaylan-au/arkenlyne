@@ -1,0 +1,23 @@
+export const uiThemes = ['light', 'dark', 'solarized', 'solarized-dark'] as const;
+export type UiTheme = typeof uiThemes[number];
+
+const storageKey = 'pattern-cad-ui-theme';
+
+export function loadUiTheme(): UiTheme {
+    try {
+        const savedTheme = window.localStorage.getItem(storageKey);
+        if (uiThemes.includes(savedTheme as UiTheme)) return savedTheme as UiTheme;
+    } catch {
+        return 'dark';
+    }
+    return 'dark';
+}
+
+export function applyUiTheme(theme: UiTheme): void {
+    document.documentElement.dataset.theme = theme;
+    try {
+        window.localStorage.setItem(storageKey, theme);
+    } catch {
+        // The theme still applies for this session when storage is unavailable.
+    }
+}

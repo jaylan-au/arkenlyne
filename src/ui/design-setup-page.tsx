@@ -10,6 +10,7 @@ import {
     TilingOrder
 } from '../model/model';
 import { PatternEngine } from '../model/engine';
+import type { UiTheme } from './theme';
 
 type StyleDraft = {
     key: string;
@@ -61,6 +62,8 @@ export class DesignSetupPage extends Component<
         patternEngine: PatternEngine;
         agentApiEnabled: boolean;
         onAgentApiEnabledChange: (enabled: boolean) => void;
+        uiTheme: UiTheme;
+        onUiThemeChange: (theme: UiTheme) => void;
     },
     {
         rows: StyleDraft[];
@@ -71,7 +74,7 @@ export class DesignSetupPage extends Component<
 > {
     private nextDraftId = 1;
 
-    constructor(props: { patternEngine: PatternEngine }) {
+    constructor(props: DesignSetupPage['props']) {
         super(props);
         const designFile = props.patternEngine.currentDesignFile;
         this.state = {
@@ -417,6 +420,22 @@ export class DesignSetupPage extends Component<
                         <h1>Design Setup</h1>
                     </div>
                 </header>
+                <section class="ui-theme-settings" aria-labelledby="ui-theme-settings-title">
+                    <h2 id="ui-theme-settings-title">Interface theme</h2>
+                    <label class="ui-theme-field">
+                        <span>Theme</span>
+                        <select
+                            value={this.props.uiTheme}
+                            aria-label="Interface theme"
+                            onChange={event => this.props.onUiThemeChange((event.currentTarget as HTMLSelectElement).value as UiTheme)}
+                        >
+                            <option value="light">Modern light</option>
+                            <option value="dark">Modern dark</option>
+                            <option value="solarized">Solarized Light</option>
+                            <option value="solarized-dark">Solarized Dark</option>
+                        </select>
+                    </label>
+                </section>
                 <section class="browser-agent-opt-in" aria-labelledby="browser-agent-opt-in-title">
                     <h2 id="browser-agent-opt-in-title">Browser agent API</h2>
                     <label>

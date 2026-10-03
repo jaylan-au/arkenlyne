@@ -7,6 +7,7 @@ import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '.
 import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton, ToastNotification, ModalDialog, type ToastType } from './ui/ui-components';
 import { DesignParametersPage } from './ui/design-parameters-page';
 import { DesignSetupPage, syncElementLabelCss } from './ui/design-setup-page';
+import { applyUiTheme, loadUiTheme, type UiTheme } from './ui/theme';
 import { PatternPiecesPage } from './ui/pattern-pieces-page';
 import { PatternPrintPage } from './ui/pattern-print-page';
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignStyle, LineStyleDescriptor, TransformOperationElement } from './model/model';
@@ -267,6 +268,7 @@ class App extends Component<
         isFileDropActive: boolean;
         showSplash: boolean;
         agentApiEnabled: boolean;
+        uiTheme: UiTheme;
         designRevision: number;
         splashError?: string;
     }
@@ -282,6 +284,8 @@ class App extends Component<
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
         this.browserAgentApi = createBrowserAgentApi(props.patternEngine);
+        const uiTheme = loadUiTheme();
+        applyUiTheme(uiTheme);
         this.state = {
             selectedElement: undefined,
             focusExpressionParameterRequest: 0,
@@ -292,6 +296,7 @@ class App extends Component<
             isLoadModalOpen: false,
             isFileDropActive: false,
             agentApiEnabled: shouldEnableBrowserAgentApi(window.location.search),
+            uiTheme,
             designRevision: 0,
             showSplash: (window.location.pathname === '/' || window.location.pathname === '/design') &&
                 new URLSearchParams(window.location.search).get('nosplash') !== '1',
@@ -897,6 +902,11 @@ class App extends Component<
         this.setState({ agentApiEnabled });
     }
 
+    private setUiTheme = (uiTheme: UiTheme) => {
+        applyUiTheme(uiTheme);
+        this.setState({ uiTheme });
+    }
+
     setRouteClass = (path: string) => {
         document.body.classList.toggle('parameters-page-active', path === '/parameters');
         document.body.classList.toggle('design-setup-page-active', path === '/setup');
@@ -1048,6 +1058,8 @@ class App extends Component<
                             patternEngine={patternEngine}
                             agentApiEnabled={this.state.agentApiEnabled}
                             onAgentApiEnabledChange={this.setBrowserAgentApiEnabled}
+                            uiTheme={this.state.uiTheme}
+                            onUiThemeChange={this.setUiTheme}
                         />
                         <PatternPiecesPage path="/pieces" patternEngine={patternEngine} />
                         <PatternPrintPage path="/print" patternEngine={patternEngine} />
