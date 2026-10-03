@@ -28,7 +28,9 @@ details or output.
 
 These settings control page layout and export rather than source geometry:
 
-- **Page size**: A4 or A3.
+- **Page size**: A4, A3, or **Custom**. For a custom sheet, enter its width and height in
+  millimeters. These dimensions determine the printable area used for packing and tiling, and are
+  carried through to each exported PDF and tiled SVG sheet.
 - **Margins**: non-printing top, bottom, left, and right margins in millimeters.
 - **Sheet overlap**: the overlap between adjacent tiles, in millimeters.
 - **Tile expansion order**: expand the layout width-first or height-first.

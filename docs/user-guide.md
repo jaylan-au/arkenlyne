@@ -71,7 +71,7 @@ For step-by-step workflows, see [Pattern Pieces](/pattern-pieces), [Design Board
 **Setup** contains three groups of settings:
 
 - **Typography** controls the typeface, text size, and color for element labels and text elements.
-- **Printed Output** sets A4 or A3 page size, non-printing margins, overlap between tiled sheets,
+- **Printed Output** sets A4, A3, or a custom page size, non-printing margins, overlap between tiled sheets,
   tiling order, layout algorithm, and spacing between packed pieces. Choose whether to print each
   piece's requested quantity and whether large gaps between piece elements are allowed.
 - **Design styles** defines reusable line colors, widths, and dash patterns. Choose **Add design

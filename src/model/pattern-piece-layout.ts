@@ -390,8 +390,14 @@ export function buildPatternPiecePrintLayout(
     options: PrintedOutputOptions,
     textFontSizeMm = 4
 ): PatternPrintLayout {
-    const page = PRINTED_PAGE_SIZES[options.pageSize];
-    if (!page) throw new Error('Choose A4 or A3 as the printed page size.');
+    const page = options.pageSize === 'custom'
+        ? { widthMm: options.customPageWidthMm, heightMm: options.customPageHeightMm }
+        : PRINTED_PAGE_SIZES[options.pageSize];
+    if (!page) throw new Error('Choose a valid printed page size.');
+    if (!Number.isFinite(page.widthMm) || page.widthMm <= 0 ||
+        !Number.isFinite(page.heightMm) || page.heightMm <= 0) {
+        throw new Error('Page width and height must be finite, positive measurements.');
+    }
     const margins = Object.values(options.margins);
     if (margins.some(margin => !Number.isFinite(margin) || margin < 0)) {
         throw new Error('Print margins must be finite, nonnegative measurements.');

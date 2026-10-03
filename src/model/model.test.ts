@@ -1074,5 +1074,21 @@ describe('DesignFile JSON persistence', () => {
             printPieceCopies: true,
             allowLargePatternPieceGaps: true
         });
+
+        const customFile = new DesignFile({}, false);
+        customFile.printedOutputOptions = new PrintedOutputOptions({
+            pageSize: 'custom',
+            customPageWidthMm: 420,
+            customPageHeightMm: 594
+        });
+        const restoredCustomFile = DesignFile.fromJSONForLoad(
+            JSON.parse(customFile.toJSONForSave()),
+            new DesignServicesContainer()
+        );
+        expect(restoredCustomFile.printedOutputOptions).toMatchObject({
+            pageSize: 'custom',
+            customPageWidthMm: 420,
+            customPageHeightMm: 594
+        });
     });
 });

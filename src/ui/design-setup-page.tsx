@@ -34,6 +34,8 @@ type FontFormatDraft = {
 
 type PrintedOutputDraft = {
     pageSize: PrintedPageSize;
+    customPageWidthMm: string;
+    customPageHeightMm: string;
     margins: { top: string; bottom: string; left: string; right: string };
     tileOverlapMm: string;
     tilingOrder: TilingOrder;
@@ -93,6 +95,8 @@ export class DesignSetupPage extends Component<
     private toPrintedOutputDraft(options: PrintedOutputOptions): PrintedOutputDraft {
         return {
             pageSize: options.pageSize,
+            customPageWidthMm: String(options.customPageWidthMm),
+            customPageHeightMm: String(options.customPageHeightMm),
             margins: {
                 top: String(options.margins.top),
                 bottom: String(options.margins.bottom),
@@ -113,6 +117,27 @@ export class DesignSetupPage extends Component<
         if (designFile) designFile.printedOutputOptions.pageSize = pageSize;
         this.setState(state => ({
             printedOutputOptions: { ...state.printedOutputOptions, pageSize }
+        }));
+    };
+
+    private updateCustomPageDimension = (
+        field: 'customPageWidthMm' | 'customPageHeightMm',
+        value: string
+    ) => {
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, [field]: value }
+        }));
+        const numericValue = Number(value);
+        if (!value.trim() || !Number.isFinite(numericValue) || numericValue <= 0) return;
+        const options = this.props.patternEngine.currentDesignFile?.printedOutputOptions;
+        if (options) options[field] = numericValue;
+    };
+
+    private restoreCustomPageDimension = (field: 'customPageWidthMm' | 'customPageHeightMm') => {
+        const value = this.props.patternEngine.currentDesignFile?.printedOutputOptions[field];
+        if (value === undefined) return;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, [field]: String(value) }
         }));
     };
 
@@ -424,8 +449,33 @@ export class DesignSetupPage extends Component<
                                 >
                                     <option value="A4">A4 · 210 × 297 mm</option>
                                     <option value="A3">A3 · 297 × 420 mm</option>
+                                    <option value="custom">Custom</option>
                                 </select>
                             </label>
+                            {printedOutputOptions.pageSize === 'custom' && (
+                                <div class="printed-custom-size-grid" aria-label="Custom page dimensions in millimeters">
+                                    {([
+                                        ['customPageWidthMm', 'Page width (mm)'],
+                                        ['customPageHeightMm', 'Page height (mm)']
+                                    ] as const).map(([field, label]) => (
+                                        <label class="printed-output-field" key={field}>
+                                            <span>{label}</span>
+                                            <input
+                                                type="number"
+                                                min="0.1"
+                                                step="0.1"
+                                                value={printedOutputOptions[field]}
+                                                aria-label={label}
+                                                onInput={event => this.updateCustomPageDimension(
+                                                    field,
+                                                    (event.currentTarget as HTMLInputElement).value
+                                                )}
+                                                onBlur={() => this.restoreCustomPageDimension(field)}
+                                            />
+                                        </label>
+                                    ))}
+                                </div>
+                            )}
                             <div class="printed-margin-grid" aria-label="Non-printing margins in millimeters">
                                 {(['top', 'bottom', 'left', 'right'] as const).map(side => (
                                     <label class="printed-output-field" key={side}>

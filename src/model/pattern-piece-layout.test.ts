@@ -192,6 +192,31 @@ describe('Pattern piece print layout', () => {
         expect(layout.tileStepYmm).toBe(365);
     });
 
+    it('uses custom page dimensions for printable area and tiling', () => {
+        const options = new PrintedOutputOptions({
+            pageSize: 'custom',
+            customPageWidthMm: 420,
+            customPageHeightMm: 594,
+            margins: { top: 12, bottom: 14, left: 8, right: 9 },
+            tileOverlapMm: 15
+        });
+        const layout = buildPatternPiecePrintLayout([rectanglePiece('panel', 100, 80)], options);
+
+        expect(layout.pageWidthMm).toBe(420);
+        expect(layout.pageHeightMm).toBe(594);
+        expect(layout.printableWidthMm).toBe(395);
+        expect(layout.printableHeightMm).toBe(554);
+        expect(layout.tileStepXmm).toBe(380);
+        expect(layout.tileStepYmm).toBe(539);
+    });
+
+    it('rejects invalid custom page dimensions', () => {
+        expect(() => buildPatternPiecePrintLayout([], new PrintedOutputOptions({
+            pageSize: 'custom',
+            customPageWidthMm: 0
+        }))).toThrow('Page width and height must be finite, positive measurements.');
+    });
+
     it('expands quantities or emits one copy according to printPieceCopies', () => {
         const piece = rectanglePiece('panel', 40, 20, 3);
         const withCopies = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions({ printPieceCopies: true }));

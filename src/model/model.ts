@@ -35,7 +35,7 @@ export class FontFaceProperties {
     }
 }
 
-export type PrintedPageSize = 'A4' | 'A3';
+export type PrintedPageSize = 'A4' | 'A3' | 'custom';
 export type TilingOrder = 'width-first' | 'height-first';
 export type PatternPrintLayoutAlgorithm = 'maxrects' | 'multi-start-maxrects' | 'skyline';
 
@@ -48,6 +48,8 @@ export type PrintMargins = {
 
 export class PrintedOutputOptions {
     pageSize: PrintedPageSize = 'A4';
+    customPageWidthMm = 210;
+    customPageHeightMm = 297;
     margins: PrintMargins = { top: 10, bottom: 10, left: 10, right: 10 };
     tileOverlapMm = 10;
     tilingOrder: TilingOrder = 'width-first';

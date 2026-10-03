@@ -204,7 +204,12 @@ export class PatternPrintPage extends Component<
                     <span>{includedCount} included {includedCount === 1 ? 'piece' : 'pieces'}</span>
                     <span>{copyCount} placed {copyCount === 1 ? 'copy' : 'copies'}</span>
                     <span>{sheetCount} {sheetCount === 1 ? 'sheet' : 'sheets'}</span>
-                    {options && <span>{options.pageSize} · {PRINT_LAYOUT_ALGORITHMS.find(item => item.id === options.layoutAlgorithm)?.label ?? options.layoutAlgorithm}</span>}
+                    {options && <span>
+                        {options.pageSize === 'custom'
+                            ? `Custom · ${options.customPageWidthMm} × ${options.customPageHeightMm} mm`
+                            : options.pageSize}
+                        {' · '}{PRINT_LAYOUT_ALGORITHMS.find(item => item.id === options.layoutAlgorithm)?.label ?? options.layoutAlgorithm}
+                    </span>}
                 </div>
                 {this.state.message && <p class="pattern-print-error" role="alert">{this.state.message}</p>}
                 {algorithmResults.length > 0 && (
