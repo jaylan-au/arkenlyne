@@ -3,7 +3,7 @@ import {
     PatternPieceBoundaryDirection,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, isPrintedMarkerPointShape, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 
 export type PatternPieceBoundaryEndpoints = {
     start: Point2D;
@@ -22,6 +22,11 @@ export function getPatternPieceBoundaryEndpoints(
     if (item.kind === 'point' && shape instanceof ReferencePoint2D) {
         const point = item.element!.getReferencePoint();
         return { start: point, end: point };
+    }
+    if (item.kind === 'polyline' && shape instanceof Polyline2D) {
+        return item.direction === 'forward'
+            ? { start: shape.start, end: shape.end }
+            : { start: shape.end, end: shape.start };
     }
     if (item.kind !== 'arc' || !(shape instanceof Arc2D)) return undefined;
 
@@ -65,9 +70,10 @@ export function inferPatternPieceBoundaryDirection(
     element: PatternPiecePathItem['element'],
     tolerance = 1
 ): PatternPieceBoundaryDirection | undefined {
-    if (!element || !(element.outputShape instanceof Arc2D)) return 'forward';
-    const forward = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind: 'arc', direction: 'forward', element });
-    const reverse = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind: 'arc', direction: 'reverse', element });
+    if (!element || !(element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D)) return 'forward';
+    const kind = element.outputShape instanceof Polyline2D ? 'polyline' : 'arc';
+    const forward = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'forward', element });
+    const reverse = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'reverse', element });
     if (!forward || !reverse) return undefined;
 
     const forwardDistance = distanceBetweenPoints(previousEnd, forward.start);
@@ -94,6 +100,7 @@ export function validatePatternPieceBoundary(
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
         if (item.kind === 'arc') arcCount++;
+        if (item.kind === 'polyline') arcCount++;
         if (!getPatternPieceBoundaryEndpoints(item)) {
             errors.push(`Boundary item ${index + 1} must reference a point or arc design element.`);
         }
@@ -109,24 +116,24 @@ export function validatePatternPieceBoundary(
     for (let index = 1; index < items.length; index++) {
         const item = items[index];
         const endpoints = getPatternPieceBoundaryEndpoints(item)!;
-        if (item.kind === 'arc') {
+        if (item.kind === 'arc' || item.kind === 'polyline') {
             const gap = distanceBetweenPoints(current, endpoints.start);
             if (gap > tolerance && !allowGaps) {
-                errors.push(`Arc ${item.element?.name ?? item.elementId} does not meet the previous point or arc (${gap.toFixed(2)} mm gap).`);
+                errors.push(`Path ${item.element?.name ?? item.elementId} does not meet the previous boundary item (${gap.toFixed(2)} mm gap).`);
             }
             current = endpoints.end;
         } else {
-            if (items[index - 1].kind === 'arc') {
+            if (items[index - 1].kind === 'arc' || items[index - 1].kind === 'polyline') {
                 const gap = distanceBetweenPoints(current, endpoints.start);
                 if (gap > tolerance && !allowGaps) {
-                    errors.push(`Arc ${items[index - 1].element?.name ?? items[index - 1].elementId} does not meet point ${item.element?.name ?? item.elementId} (${gap.toFixed(2)} mm gap).`);
+                    errors.push(`Path ${items[index - 1].element?.name ?? items[index - 1].elementId} does not meet point ${item.element?.name ?? item.elementId} (${gap.toFixed(2)} mm gap).`);
                 }
             }
             current = endpoints.end;
         }
     }
 
-    if (items[items.length - 1].kind === 'arc') {
+    if (items[items.length - 1].kind === 'arc' || items[items.length - 1].kind === 'polyline') {
         const closingGap = distanceBetweenPoints(current, getPatternPieceBoundaryEndpoints(items[0])!.start);
         if (closingGap > tolerance && !allowGaps) {
             errors.push(`The closing arc does not meet the first point (${closingGap.toFixed(2)} mm gap).`);
@@ -152,6 +159,7 @@ export function validatePatternPieceFeaturePath(
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
         if (item.kind === 'arc') arcCount++;
+        if (item.kind === 'polyline') arcCount++;
         const shape = item.element?.outputShape;
         const isStandalone = item.kind === 'text' && shape instanceof Text2D ||
             item.kind === 'marker' && isPrintedMarkerPointShape(shape);
@@ -165,7 +173,7 @@ export function validatePatternPieceFeaturePath(
             ? { valid: true, errors: [] }
             : { valid: false, errors: ['A text label or printed marker must be the only item in its feature.'] };
     }
-    if (items.length === 1 && items[0].kind === 'arc') return { valid: true, errors: [] };
+    if (items.length === 1 && (items[0].kind === 'arc' || items[0].kind === 'polyline')) return { valid: true, errors: [] };
     if (!arcCount && pointCount < 2) {
         return { valid: false, errors: ['Select at least two reference points, or one arc, for this feature.'] };
     }
@@ -176,12 +184,13 @@ export function validatePatternPieceFeaturePath(
     for (let index = 1; index < items.length; index++) {
         const previous = items[index - 1];
         const current = items[index];
-        if (previous.kind !== 'arc' && current.kind !== 'arc') continue;
+        if ((previous.kind !== 'arc' && previous.kind !== 'polyline') &&
+            (current.kind !== 'arc' && current.kind !== 'polyline')) continue;
         const previousEnd = getPatternPieceBoundaryEndpoints(previous)!.end;
         const currentStart = getPatternPieceBoundaryEndpoints(current)!.start;
         const gap = distanceBetweenPoints(previousEnd, currentStart);
         if (gap > tolerance && !allowGaps) {
-            errors.push(`Feature arc ${previous.kind === 'arc' ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
+            errors.push(`Feature path ${previous.kind === 'arc' || previous.kind === 'polyline' ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
         }
     }
     return { valid: errors.length === 0, errors };

@@ -1,6 +1,6 @@
 import mitt from "mitt";
 import { Point2D, BoundingBox2D } from "./geometry";
-import { Arc2D, Circle2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";       
 import { PatternEngine } from "./engine";
 import { ExpressionFunctionRegistry, type ExpressionScopeItem } from "./expression-functions";
@@ -211,12 +211,13 @@ export class IdPrefixGenerator {
 
 export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeof ToolInputParameterType];
 
-export type DrawnDesignElementOutputShapeType = 'Arc' | 'Circle' | 'Group' | 'Line' | 'Point' | 'Text';
+export type DrawnDesignElementOutputShapeType = 'Arc' | 'Circle' | 'Group' | 'Line' | 'Point' | 'Polyline' | 'Text';
 
 export function getDrawnDesignElementOutputShapeType(shape: Shape2D | undefined): DrawnDesignElementOutputShapeType | undefined {
     if (shape instanceof Arc2D) return 'Arc';
     if (shape instanceof Circle2D) return 'Circle';
     if (shape instanceof Line2D) return 'Line';
+    if (shape instanceof Polyline2D) return 'Polyline';
     if (shape instanceof ReferencePoint2D) return 'Point';
     if (shape instanceof ShapeGroup2D) return 'Group';
     if (shape instanceof Text2D) return 'Text';
@@ -756,6 +757,8 @@ export class DummyFallbackDrawingTool extends DrawingTool {
                         ? shape.point
                         : shape instanceof Line2D
                             ? new Point2D((shape.start.x + shape.end.x) / 2, (shape.start.y + shape.end.y) / 2)
+                            : shape instanceof Polyline2D
+                                ? shape.start
                             : shape instanceof ShapeGroup2D
                                 ? [...shape.shapes.values()].find(child => child instanceof Arc2D)?.center
                                 : undefined;
@@ -862,6 +865,14 @@ function restoreDesignValue(value: any, elementsById: Map<string, DesignElement>
 }
 
 function serializeOutputShape(shape: Shape2D | undefined): Record<string, any> | undefined {
+    if (shape instanceof Polyline2D) {
+        return {
+            type: 'Polyline',
+            start: { x: shape.start.x, y: shape.start.y },
+            end: { x: shape.end.x, y: shape.end.y },
+            segments: shape.segments.map(segment => serializeOutputShape(segment))
+        };
+    }
     if (shape instanceof Arc2D) {
         return {
             type: 'Arc',
@@ -922,6 +933,16 @@ function restoreOutputShape(data: any): Shape2D | undefined {
         const start = point(data.start);
         const end = point(data.end);
         if (start && end) return new Line2D(start, end);
+    }
+    if (data?.type === 'Polyline' && Array.isArray(data.segments)) {
+        const start = point(data.start);
+        const end = point(data.end);
+        const segments = data.segments.map((segment: any) => restoreOutputShape(segment));
+        if (start && end && segments.length > 0 && segments.every(
+            (segment: Shape2D | undefined): segment is Line2D | Arc2D => segment instanceof Line2D || segment instanceof Arc2D
+        )) {
+            return new Polyline2D(start, end, segments);
+        }
     }
     if (data?.type === 'Point') {
         const position = point(data.point);
@@ -1294,7 +1315,7 @@ export class TransformOperationElement extends DesignElement {
 export type PatternPieceBoundaryDirection = 'forward' | 'reverse';
 export type PatternPiecePathItem = {
     elementId: string;
-    kind: 'point' | 'arc' | 'text' | 'marker';
+    kind: 'point' | 'arc' | 'polyline' | 'text' | 'marker';
     direction: PatternPieceBoundaryDirection;
     element?: DrawnDesignElement;
 };
@@ -1357,6 +1378,12 @@ export class PatternPieceElement extends DesignElement {
                     return undefined;
                 }
                 bounds.push(arcBounds);
+            } else if (item.kind === 'polyline' && shape instanceof Polyline2D) {
+                const polylineBounds = shape.getBoundingBox();
+                if (![polylineBounds.min.x, polylineBounds.min.y, polylineBounds.max.x, polylineBounds.max.y].every(Number.isFinite)) {
+                    return undefined;
+                }
+                bounds.push(polylineBounds);
             } else if (item.kind === 'text' && shape instanceof Text2D) {
                 bounds.push(getShapeBoundingBox(shape, textFontSizeMm));
             } else if (item.kind === 'marker' && isPrintedMarkerPointShape(shape)) {
@@ -1896,6 +1923,7 @@ export class DesignFile {
                     }
                     const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
+                            : sourceElement.outputShape instanceof Polyline2D ? 'polyline'
                             : undefined;
                     if ((!kind || kind !== item.kind) && !unavailableElementIds.has(sourceElement.id)) {
                         throw new Error(`Unsupported pattern piece geometry element "${item.elementId}".`);

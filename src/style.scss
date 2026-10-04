@@ -634,6 +634,7 @@ body.pattern-print-page-active #app {
 .pattern-piece-feature-controls button,
 .pattern-boundary-actions button,
 .pattern-feature-list button,
+.design-elements-parameter-actions button,
 .pattern-piece-delete,
 .pattern-layout-button,
 .pattern-export-button {
@@ -1566,13 +1567,35 @@ body.pattern-print-page-active #app {
 .design-elements-parameter-list {
     width: 100%;
     margin: 0;
-    padding: 0 0 0 18px;
+    padding: 0;
     color: var(--ui-text-primary);
     font-size: 11px;
     line-height: 1.5;
 
     li {
-        overflow-wrap: anywhere;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        list-style: none;
+
+        > span {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+}
+
+.design-elements-parameter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+
+    button {
+        min-height: 24px;
+        padding: 3px 5px;
+        font-size: 9px;
     }
 }
 

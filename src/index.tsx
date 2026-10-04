@@ -54,7 +54,7 @@ type DesignWorkspaceProps = {
     onToolSelect: (tool: DrawingTool) => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
-    onDesignElementsSelect: (paramId: string, value: any) => void;
+    onDesignElementsSelect: (paramId: string, value: any, append?: boolean) => void;
     onCreationParameterChange: (paramId: string, value: any) => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
@@ -737,7 +737,7 @@ class App extends Component<
         this.setState({ selectedElement });
     };
 
-    handleDesignElementsParameterSelect = (paramId: string, currentValue: any) => {
+    handleDesignElementsParameterSelect = (paramId: string, currentValue: any, append = false) => {
         const selectedElement = this.state.selectedElement;
         if (!selectedElement) return;
         this.handleParameterCommit();
@@ -760,10 +760,15 @@ class App extends Component<
                 this.showToast('Select at least one design element.', 'error');
                 return;
             }
-            selectedElement.setInputParameterValue(paramId, elements, false);
+            const updatedElements = append
+                ? [...compatibleInitialElements, ...elements.filter(element =>
+                    !compatibleInitialElements.some(existing => existing.id === element.id)
+                )]
+                : elements;
+            selectedElement.setInputParameterValue(paramId, updatedElements, false);
             this.pendingParameterIds.add(paramId);
             this.setState({ selectedElement }, this.handleParameterCommit);
-        }, compatibleInitialElements, selectionScope);
+        }, append ? [] : compatibleInitialElements, selectionScope);
     };
 
     handleElementStyleChange = (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => {

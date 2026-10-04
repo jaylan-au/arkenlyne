@@ -106,7 +106,9 @@ function createExampleInputs(tool, fixtures) {
                         : fixtures.points[0];
                 break;
             case 'DESIGN_ELEMENTS':
-                values[parameter.id] = parameter.acceptedOutputShapeType === 'Arc'
+                values[parameter.id] = tool.id === 'TOPL'
+                    ? [fixtures.points[0], fixtures.points[1], fixtures.points[5]]
+                    : parameter.acceptedOutputShapeType === 'Arc'
                     ? [fixtures.arcs[0]]
                     : parameter.acceptedOutputShapeType === 'Line'
                         ? [fixtures.lines[0]]

@@ -19,6 +19,7 @@ import pointLineArcIntersectionIcon from '../assets/icon-point-line-arc-intersec
 import pointTangentToArcEndIcon from '../assets/icon-point-tangent-arc-end.svg';
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
 import arcFrom3PointsIcon from '../assets/icon-arc-from-3-points.svg';
+import offsetPolylineIcon from '../assets/icon-offset-polyline.svg';
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
 import arcWaveBetweenPointsIcon from '../assets/icon-arc-wave-between-points.svg';
 import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
@@ -124,6 +125,7 @@ const toolIcons: Record<string, string> = {
     'icon-point-tangent-arc-end': pointTangentToArcEndIcon,
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
     'icon-arc-from-3-points': arcFrom3PointsIcon,
+    'icon-offset-polyline': offsetPolylineIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
     'icon-arc-wave-between-points': arcWaveBetweenPointsIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
@@ -449,7 +451,7 @@ export class PropertyInspector extends Component<{
     designStyles?: DesignStyle[];
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
-    onDesignElementsSelect?: (paramId: string, value: any) => void;
+    onDesignElementsSelect?: (paramId: string, value: any, append?: boolean) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
     getExpressionBuilderContext?: (elementId: string) => ExpressionBuilderContext | undefined;
@@ -475,6 +477,23 @@ export class PropertyInspector extends Component<{
 
     handleParameterCommit = () => {
         this.props.onParameterCommit?.();
+    };
+
+    private updateDesignElementsValue = (paramId: string, elements: DrawnDesignElement[]) => {
+        this.handleParameterInput(paramId, elements);
+        this.handleParameterCommit();
+    };
+
+    private moveDesignElement = (paramId: string, elements: DrawnDesignElement[], index: number, offset: number) => {
+        const destination = index + offset;
+        if (destination < 0 || destination >= elements.length) return;
+        const updated = [...elements];
+        [updated[index], updated[destination]] = [updated[destination], updated[index]];
+        this.updateDesignElementsValue(paramId, updated);
+    };
+
+    private removeDesignElement = (paramId: string, elements: DrawnDesignElement[], index: number) => {
+        this.updateDesignElementsValue(paramId, elements.filter((_, itemIndex) => itemIndex !== index));
     };
 
     private openExpressionBuilder = (paramId: string, currentValue: any) => {
@@ -735,8 +754,32 @@ export class PropertyInspector extends Component<{
                     <div class="design-elements-parameter-control">
                         {selectedDesignElements.length ? (
                             <ul class="design-elements-parameter-list">
-                                {selectedDesignElements.map(element => (
-                                    <li key={element.id}>{element.name || element.id}</li>
+                                {selectedDesignElements.map((element, index) => (
+                                    <li key={element.id}>
+                                        <span>{element.name || element.id}</span>
+                                        <div class="design-elements-parameter-actions">
+                                            <button
+                                                type="button"
+                                                aria-label={`Move ${element.name || element.id} up`}
+                                                title="Move up"
+                                                disabled={index === 0}
+                                                onClick={() => this.moveDesignElement(param.id, selectedDesignElements, index, -1)}
+                                            >Up</button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Move ${element.name || element.id} down`}
+                                                title="Move down"
+                                                disabled={index === selectedDesignElements.length - 1}
+                                                onClick={() => this.moveDesignElement(param.id, selectedDesignElements, index, 1)}
+                                            >Down</button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Remove ${element.name || element.id}`}
+                                                title="Remove"
+                                                onClick={() => this.removeDesignElement(param.id, selectedDesignElements, index)}
+                                            >Remove</button>
+                                        </div>
+                                    </li>
                                 ))}
                             </ul>
                         ) : (
@@ -745,9 +788,9 @@ export class PropertyInspector extends Component<{
                         <button
                             type="button"
                             class="design-elements-select-button"
-                            onClick={() => this.props.onDesignElementsSelect?.(param.id, selectedDesignElements)}
+                            onClick={() => this.props.onDesignElementsSelect?.(param.id, selectedDesignElements, true)}
                         >
-                            Select more
+                            Add to end
                         </button>
                         {error && this.renderErrorIcon(error)}
                     </div>

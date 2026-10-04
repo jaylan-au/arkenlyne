@@ -3,8 +3,8 @@ import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, Desi
 import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
-import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
-import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolFilletBetweenLines } from './tools';
+import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
+import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
 
 describe('DrawnDesignElement input updates', () => {
     it('uses a configurable standard style for reference points', () => {
@@ -807,6 +807,146 @@ describe('ToolArcFrom3Points', () => {
 
         expect(() => tool.execute(element, inputs(0))).toThrow(/co-linear/);
         expect(() => tool.execute(element, inputs(1e-8))).toThrow(/nearly co-linear/);
+    });
+});
+
+describe('ToolOffsetPolyLine', () => {
+    it('offsets line segments toward the centroid and trims by path distance', () => {
+        const sourcePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const tool = new ToolOffsetPolyLine('TOPL');
+        const outputElement = new DrawnDesignElement({ id: 'offset-polyline' });
+        const result = tool.execute(outputElement, {
+            Sources: [sourcePoint('start', 0, 0), sourcePoint('corner', 10, 0), sourcePoint('end', 10, 10)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 5)),
+            Offset: 1,
+            StartOffset: 2,
+            EndOffset: 3,
+            CornerRadius: 0
+        }) as Polyline2D;
+
+        expect(result.start.x).toBeCloseTo(2);
+        expect(result.start.y).toBeCloseTo(1);
+        expect(result.end.x).toBeCloseTo(9);
+        expect(result.end.y).toBeCloseTo(7);
+        expect(result.segments).toHaveLength(2);
+        expect(result.segments[0].end).toEqual(new Point2D(9, 1));
+        expect(result.segments[1].start).toEqual(new Point2D(9, 1));
+        expect(outputElement.outputShape).toBe(result);
+    });
+
+    it('offsets arc radius toward its centroid and rejects collapsed geometry', () => {
+        const pointElement = new DrawnDesignElement({ id: 'arc-start' });
+        pointElement.outputShape = new ReferencePoint2D(new Point2D(-5, 0), pointElement.id);
+        pointElement.setReferencePoint(new Point2D(-5, 0));
+        const precedingPoint = new DrawnDesignElement({ id: 'preceding-point' });
+        precedingPoint.outputShape = new ReferencePoint2D(new Point2D(-10, 0), precedingPoint.id);
+        precedingPoint.setReferencePoint(new Point2D(-10, 0));
+        const followingPoint = new DrawnDesignElement({ id: 'following-point' });
+        followingPoint.outputShape = new ReferencePoint2D(new Point2D(10, 0), followingPoint.id);
+        followingPoint.setReferencePoint(new Point2D(10, 0));
+        const sourceArc = new DrawnDesignElement({ id: 'arc-source' });
+        sourceArc.outputShape = new Arc2D(new Point2D(0, 0), 5, 180, 0);
+        const tool = new ToolOffsetPolyLine('TOPL');
+        const execute = (offset: number) => tool.execute(new DrawnDesignElement({ id: 'offset-arc' }), {
+            Sources: [precedingPoint, pointElement, sourceArc, followingPoint],
+            Centroid: new ReferencePoint2D(new Point2D(0, 0)),
+            Offset: offset,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 5
+        }) as Polyline2D;
+
+        const result = execute(1);
+        const outputArcs = result.segments.filter((segment): segment is Arc2D => segment instanceof Arc2D);
+        expect(outputArcs).toHaveLength(1);
+        expect(outputArcs[0].radius).toBeCloseTo(4);
+        expect(() => execute(5)).toThrow(/collapses an arc/);
+    });
+
+    it('adds circular fillets to line corners when CornerRadius is positive', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'fillet' }), {
+            Sources: [makePoint('a', 0, 0), makePoint('b', 10, 0), makePoint('c', 10, 10)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 5)),
+            Offset: 1,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 2
+        }) as Polyline2D;
+
+        expect(output.segments).toHaveLength(3);
+        expect(output.segments[0].end).toEqual(new Point2D(7, 1));
+        expect(output.segments[1]).toBeInstanceOf(Arc2D);
+        expect((output.segments[1] as Arc2D).center).toEqual(new Point2D(7, 3));
+        expect((output.segments[1] as Arc2D).radius).toBe(2);
+        expect(output.segments[2].start).toEqual(new Point2D(9, 3));
+    });
+
+    it('shrinks adjacent corner fillets so their tangent cutbacks do not overlap', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'overlap' }), {
+            Sources: [
+                makePoint('a', 0, 0), makePoint('b', 10, 0),
+                makePoint('c', 10, 2), makePoint('d', 20, 2)
+            ],
+            Centroid: new ReferencePoint2D(new Point2D(0, 0)),
+            Offset: 0,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 5
+        }) as Polyline2D;
+
+        const fillets = output.segments.filter((segment): segment is Arc2D => segment instanceof Arc2D);
+        expect(fillets).toHaveLength(2);
+        expect(fillets[0].radius).toBeCloseTo(1);
+        expect(fillets[1].radius).toBeCloseTo(1);
+    });
+});
+
+describe('Polyline output persistence', () => {
+    it('saves and restores polyline endpoints and line/arc segments', () => {
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const element = new DrawnDesignElement({ id: 'polyline-output', drawingToolId: 'missing-polyline-tool' });
+        const polyline = new Polyline2D(
+            new Point2D(0, 0),
+            new Point2D(0, 5),
+            [
+                new Line2D(new Point2D(0, 0), new Point2D(5, 0)),
+                new Arc2D(new Point2D(0, 5), 5, 0, 180, -1)
+            ]
+        );
+        element.setReferencePoint(polyline.start);
+        element.setOutputShape(polyline);
+        const file = new DesignFile({
+            designName: 'Polyline persistence',
+            designBoards: [board],
+            designElements: [element],
+            designServices: new DesignServicesContainer()
+        });
+        const saved = JSON.parse(file.toJSONForSave());
+        const restored = DesignFile.fromJSONForLoad(saved, new DesignServicesContainer());
+        const restoredElement = restored.designElements[0] as DrawnDesignElement;
+
+        expect(restoredElement.outputShapeType).toBe('Polyline');
+        expect(restoredElement.outputShape).toBeInstanceOf(Polyline2D);
+        expect(restoredElement.outputShape).toMatchObject({ start: polyline.start, end: polyline.end });
+        expect((restoredElement.outputShape as Polyline2D).segments.map(segment => segment.constructor.name))
+            .toEqual(['Line2D', 'Arc2D']);
     });
 });
 

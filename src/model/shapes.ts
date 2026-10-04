@@ -72,6 +72,95 @@ export class Line2D extends Shape2D {
     }
 }
 
+export class Polyline2D extends Shape2D {
+    start: Point2D;
+    end: Point2D;
+    segments: (Line2D | Arc2D)[];
+    pathString: string;
+
+    constructor(start: Point2D, end: Point2D, segments: (Line2D | Arc2D)[]) {
+        super();
+        this.start = Point2D.fromPoint2D(start);
+        this.end = Point2D.fromPoint2D(end);
+        this.segments = segments;
+        this.pathString = this.createPathString();
+    }
+
+    private createPathString(): string {
+        const format = (value: number) => Number(value.toFixed(6)).toString();
+        let path = `M ${format(this.start.x)} ${format(this.start.y)}`;
+        for (const segment of this.segments) {
+            if (segment instanceof Line2D) {
+                path += ` L ${format(segment.end.x)} ${format(segment.end.y)}`;
+                continue;
+            }
+
+            const startAngle = segment.startAngleD * Math.PI / 180;
+            const endAngle = segment.endAngleD * Math.PI / 180;
+            const segmentStart = new Point2D(
+                segment.center.x + segment.radius * Math.cos(startAngle),
+                segment.center.y + segment.radius * Math.sin(startAngle)
+            );
+            const segmentEnd = new Point2D(
+                segment.center.x + segment.radius * Math.cos(endAngle),
+                segment.center.y + segment.radius * Math.sin(endAngle)
+            );
+            if (Math.hypot(segmentStart.x - segmentEnd.x, segmentStart.y - segmentEnd.y) > 1e-8) {
+                const sweep = GeometryUtils.normalizeDegrees(
+                    (segment.endAngleD - segment.startAngleD) * segment.sweepDirection
+                );
+                path += ` A ${format(segment.radius)} ${format(segment.radius)} 0 ${sweep > 180 ? 1 : 0} ${segment.sweepDirection === 1 ? 1 : 0} ${format(segmentEnd.x)} ${format(segmentEnd.y)}`;
+            } else if (segment.isFullCircle) {
+                const middleAngle = startAngle + segment.sweepDirection * Math.PI;
+                const middle = new Point2D(
+                    segment.center.x + segment.radius * Math.cos(middleAngle),
+                    segment.center.y + segment.radius * Math.sin(middleAngle)
+                );
+                const sweepFlag = segment.sweepDirection === 1 ? 1 : 0;
+                path += ` A ${format(segment.radius)} ${format(segment.radius)} 0 0 ${sweepFlag} ${format(middle.x)} ${format(middle.y)}`;
+                path += ` A ${format(segment.radius)} ${format(segment.radius)} 0 0 ${sweepFlag} ${format(segmentStart.x)} ${format(segmentStart.y)}`;
+            }
+        }
+        return path;
+    }
+
+    public getBoundingBox(): BoundingBox2D {
+        const boxes = this.segments.map(segment => segment.getBoundingBox());
+        boxes.push(new BoundingBox2D(this.start, this.start), new BoundingBox2D(this.end, this.end));
+        return new BoundingBox2D(
+            new Point2D(Math.min(...boxes.map(box => box.min.x)), Math.min(...boxes.map(box => box.min.y))),
+            new Point2D(Math.max(...boxes.map(box => box.max.x)), Math.max(...boxes.map(box => box.max.y)))
+        );
+    }
+
+    public createSvgOutput(style?: ShapeOutputStyle): G {
+        const output = SVG().group();
+        const path = output.path(this.pathString)
+            .fill("none")
+            .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
+        if (style?.dashStyle) path.attr("stroke-dasharray", style.dashStyle);
+        return output;
+    }
+
+    public reversed(): Polyline2D {
+        const reversedSegments = [...this.segments].reverse().map(segment => {
+            if (segment instanceof Line2D) return new Line2D(segment.end, segment.start);
+            return new Arc2D(segment.center, segment.radius, segment.endAngleD, segment.startAngleD,
+                segment.sweepDirection === 1 ? -1 : 1, segment.isFullCircle);
+        });
+        return new Polyline2D(this.end, this.start, reversedSegments);
+    }
+
+    public transformed(transform: Transform2D): Polyline2D {
+        assertRigidTransform(transform);
+        return new Polyline2D(
+            transform.applyToPoint(this.start),
+            transform.applyToPoint(this.end),
+            this.segments.map(segment => segment.transformed(transform))
+        );
+    }
+}
+
 
 /**
  * Represents a group of 2D shapes that can be treated as a single shape.

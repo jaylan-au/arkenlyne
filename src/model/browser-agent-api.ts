@@ -14,7 +14,7 @@ import {
     TransformOperationElement
 } from './model';
 import { validatePatternPieceBoundary, validatePatternPieceFeaturePath } from './pattern-piece-geometry';
-import { Arc2D, isPrintedMarkerPointShape, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 import { ValueExpression } from './value-expression';
 
 export const BROWSER_AGENT_API_VERSION = '1.0.0';
@@ -194,7 +194,7 @@ function normalizePathItems(engine: PatternEngine, items: PathItemInput[]): Patt
     if (!Array.isArray(items)) throw new Error('Path items must be an array.');
     return items.map((item, index) => {
         if (!item || typeof item.elementId !== 'string') throw new Error(`Path item ${index + 1} requires an elementId.`);
-        if (item.direction !== undefined && item.kind !== 'arc') throw new Error(`Path item ${index + 1} can only set a direction for arcs.`);
+        if (item.direction !== undefined && item.kind !== 'arc' && item.kind !== 'polyline') throw new Error(`Path item ${index + 1} can only set a direction for arcs or polylines.`);
         if (item.direction !== undefined && item.direction !== 'forward' && item.direction !== 'reverse') {
             throw new Error(`Path item ${index + 1} has an invalid arc direction.`);
         }
@@ -204,6 +204,8 @@ function normalizePathItems(engine: PatternEngine, items: PathItemInput[]): Patt
             ? shape instanceof ReferencePoint2D
             : item.kind === 'arc'
                 ? shape instanceof Arc2D
+                : item.kind === 'polyline'
+                    ? shape instanceof Polyline2D
                 : item.kind === 'text'
                     ? shape instanceof Text2D
                     : item.kind === 'marker' && isPrintedMarkerPointShape(shape);
@@ -211,7 +213,7 @@ function normalizePathItems(engine: PatternEngine, items: PathItemInput[]): Patt
         return {
             elementId: element.id,
             kind: item.kind,
-            direction: item.kind === 'arc' ? item.direction ?? 'forward' : undefined,
+            direction: item.kind === 'arc' || item.kind === 'polyline' ? item.direction ?? 'forward' : undefined,
             element
         } as PatternPiecePathItem;
     });

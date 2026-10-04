@@ -19,7 +19,7 @@ import {
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
 import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
-import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
@@ -37,6 +37,16 @@ function arcItem(
     const element = new DrawnDesignElement({ id, outputShape: arc });
     element.setReferencePoint(arc.center);
     return { elementId: id, kind: 'arc', direction, element };
+}
+
+function polylineItem(
+    id: string,
+    polyline: Polyline2D,
+    direction: 'forward' | 'reverse' = 'forward'
+): PatternPiecePathItem {
+    const element = new DrawnDesignElement({ id, outputShape: polyline });
+    element.setReferencePoint(polyline.start);
+    return { elementId: id, kind: 'polyline', direction, element };
 }
 
 function textItem(id: string, text: string, position: Point2D): PatternPiecePathItem {
@@ -57,6 +67,32 @@ function markerItem(id: string, text: string, position: Point2D): PatternPiecePa
 }
 
 describe('Pattern piece boundary geometry', () => {
+    it('treats a polyline as a directed, reversible path unit', () => {
+        const polyline = new Polyline2D(
+            new Point2D(1, 0),
+            new Point2D(1, 10),
+            [new Line2D(new Point2D(1, 0), new Point2D(1, 10))]
+        );
+        const item = polylineItem('path', polyline);
+        const reverse = reversePatternPieceBoundarySegment(item);
+        const element = item.element!;
+        const boundary = [
+            pointItem('start', new Point2D(0, 0)),
+            pointItem('path-start', new Point2D(1, 10)),
+            reverse,
+            pointItem('path-end', new Point2D(1, 0))
+        ];
+
+        expect(getPatternPieceBoundaryEndpoints(reverse)).toEqual({
+            start: new Point2D(1, 10),
+            end: new Point2D(1, 0)
+        });
+        expect(inferPatternPieceBoundaryDirection(new Point2D(1, 10), element)).toBe('reverse');
+        expect(validatePatternPieceBoundary(boundary).valid).toBe(true);
+        expect(getPatternPiecePreviewPaths(new PatternPieceElement({ id: 'path-piece', boundarySegments: boundary })).boundary)
+            .toContain('L 1 10 L 1 0');
+    });
+
     it('returns point vertices and directed arc endpoints', () => {
         const point = pointItem('point', new Point2D(10, 0));
         const arc = arcItem('arc', new Arc2D(new Point2D(0, 0), 10, 0, 90), 'reverse');

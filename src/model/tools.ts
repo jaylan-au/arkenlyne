@@ -1,5 +1,5 @@
 import { DesignElement, DrawingTool, DrawingToolParameter, ToolInputParameterType, DesignInputParameter, DesignServicesContainer, DrawnDesignElement, LineStyleDescriptor, TransformOperationElement } from "./model";
-import { Shape2D, ReferencePoint2D, Arc2D, Line2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Shape2D, ReferencePoint2D, Arc2D, Line2D, Polyline2D, ShapeGroup2D, Text2D } from "./shapes";
 import { Point2D, GeometryUtils, Transform2D } from "./geometry";
 import { SVG, type G } from "@svgdotjs/svg.js";
 
@@ -1019,6 +1019,326 @@ export class ToolArcFrom3Points extends DrawingTool {
         designElement.setReferencePoint(center);
         designElement.setOutputShape(arc);
         return arc;
+    }
+}
+
+export class ToolOffsetPolyLine extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Offset Polyline";
+        this.description = "Creates an offset path from ordered reference points and arcs.";
+        this.icon = "icon-offset-polyline";
+        this.category = "Line";
+        this.addDesignElementsParameter("Sources", "Base Points and Arcs");
+        this.addReferencePointParameter("Centroid", "Offset Direction Point");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Offset",
+            name: "Offset",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 5,
+            description: "Signed distance; positive offsets toward the direction point"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "StartOffset",
+            name: "Start Offset",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Distance to trim from the start along the path"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "EndOffset",
+            name: "End Offset",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Distance to trim from the end along the path"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "CornerRadius",
+            name: "Corner Radius",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 0,
+            description: "Radius for line corners; zero creates sharp intersections"
+        }));
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const sources = this.resolveInputParameterValue(inputParameters.Sources, "Sources", designElement.id);
+        const centroid = this.resolveInputParameterValue(inputParameters.Centroid, "Centroid", designElement.id);
+        const offset = this.resolveInputParameterValue(inputParameters.Offset, "Offset", designElement.id);
+        const startOffset = this.resolveInputParameterValue(inputParameters.StartOffset, "StartOffset", designElement.id);
+        const endOffset = this.resolveInputParameterValue(inputParameters.EndOffset, "EndOffset", designElement.id);
+        const cornerRadius = this.resolveInputParameterValue(inputParameters.CornerRadius, "CornerRadius", designElement.id);
+        if (!Array.isArray(sources) || sources.length < 1 || !(centroid instanceof ReferencePoint2D) ||
+            !Number.isFinite(offset) || !Number.isFinite(startOffset) || !Number.isFinite(endOffset) ||
+            !Number.isFinite(cornerRadius) || startOffset < 0 || endOffset < 0 || cornerRadius < 0) {
+            throw new Error("Ordered base points or arcs, a centroid reference point, and finite offsets are required.");
+        }
+
+        const baseSegments: (Line2D | Arc2D)[] = [];
+        const baseSegmentKinds: ('point-line' | 'connector' | 'arc')[] = [];
+        let currentPoint: Point2D | undefined;
+        let currentPointFromReferencePoint = false;
+        const arcEndpoints = (arc: Arc2D) => {
+            const startRadians = arc.startAngleD * Math.PI / 180;
+            const endRadians = arc.endAngleD * Math.PI / 180;
+            return {
+                start: new Point2D(arc.center.x + arc.radius * Math.cos(startRadians), arc.center.y + arc.radius * Math.sin(startRadians)),
+                end: new Point2D(arc.center.x + arc.radius * Math.cos(endRadians), arc.center.y + arc.radius * Math.sin(endRadians))
+            };
+        };
+
+        for (const source of sources) {
+            const shape = source instanceof DrawnDesignElement ? source.outputShape : source;
+            if (shape instanceof ReferencePoint2D) {
+                const point = shape.point;
+                if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+                    throw new Error("Base reference point coordinates must be finite.");
+                }
+                if (!currentPoint) {
+                    currentPoint = Point2D.fromPoint2D(point);
+                } else if (Math.hypot(point.x - currentPoint.x, point.y - currentPoint.y) > 1e-8) {
+                    baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), Point2D.fromPoint2D(point)));
+                    baseSegmentKinds.push(currentPointFromReferencePoint ? 'point-line' : 'connector');
+                    currentPoint = Point2D.fromPoint2D(point);
+                }
+                currentPointFromReferencePoint = true;
+                continue;
+            }
+            if (!(shape instanceof Arc2D) || shape.isFullCircle) {
+                throw new Error("Base elements must be reference points or non-full-circle arcs.");
+            }
+            const endpoints = arcEndpoints(shape);
+            const reverse = currentPoint !== undefined &&
+                Math.hypot(currentPoint.x - endpoints.end.x, currentPoint.y - endpoints.end.y) <
+                Math.hypot(currentPoint.x - endpoints.start.x, currentPoint.y - endpoints.start.y);
+            const orientedArc = reverse
+                ? new Arc2D(shape.center, shape.radius, shape.endAngleD, shape.startAngleD, shape.sweepDirection === 1 ? -1 : 1)
+                : new Arc2D(shape.center, shape.radius, shape.startAngleD, shape.endAngleD, shape.sweepDirection);
+            const orientedEndpoints = reverse
+                ? { start: endpoints.end, end: endpoints.start }
+                : endpoints;
+            if (currentPoint && Math.hypot(currentPoint.x - orientedEndpoints.start.x, currentPoint.y - orientedEndpoints.start.y) > 1e-8) {
+                baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), orientedEndpoints.start));
+                baseSegmentKinds.push('connector');
+            }
+            baseSegments.push(orientedArc);
+            baseSegmentKinds.push('arc');
+            currentPoint = orientedEndpoints.end;
+            currentPointFromReferencePoint = false;
+        }
+
+        if (baseSegments.length === 0) throw new Error("At least two distinct base points or one arc are required.");
+
+        const segmentMidpointAndTangent = (segment: Line2D | Arc2D) => {
+            if (segment instanceof Line2D) {
+                const dx = segment.end.x - segment.start.x;
+                const dy = segment.end.y - segment.start.y;
+                const length = Math.hypot(dx, dy);
+                if (length === 0) throw new Error("Base points must be distinct.");
+                return {
+                    midpoint: new Point2D((segment.start.x + segment.end.x) / 2, (segment.start.y + segment.end.y) / 2),
+                    tangent: new Point2D(dx / length, dy / length)
+                };
+            }
+            const rawSweep = (segment.endAngleD - segment.startAngleD) * segment.sweepDirection;
+            const sweep = ((rawSweep % 360) + 360) % 360;
+            const middleAngle = (segment.startAngleD + segment.sweepDirection * sweep / 2) * Math.PI / 180;
+            return {
+                midpoint: new Point2D(
+                    segment.center.x + segment.radius * Math.cos(middleAngle),
+                    segment.center.y + segment.radius * Math.sin(middleAngle)
+                ),
+                tangent: new Point2D(-segment.sweepDirection * Math.sin(middleAngle), segment.sweepDirection * Math.cos(middleAngle))
+            };
+        };
+
+        const sideSigns = baseSegments.map(segment => {
+            const { midpoint, tangent } = segmentMidpointAndTangent(segment);
+            const cross = tangent.x * (centroid.point.y - midpoint.y) - tangent.y * (centroid.point.x - midpoint.x);
+            return cross > 1e-10 ? 1 : cross < -1e-10 ? -1 : 0;
+        });
+        const fallbackSide = sideSigns.find(side => side !== 0) ?? 1;
+        const offsetSegments = baseSegments.map((segment, index): Line2D | Arc2D => {
+            const signedOffset = offset * (sideSigns[index] || fallbackSide);
+            if (segment instanceof Line2D) {
+                const dx = segment.end.x - segment.start.x;
+                const dy = segment.end.y - segment.start.y;
+                const length = Math.hypot(dx, dy);
+                const normalX = -dy / length;
+                const normalY = dx / length;
+                return new Line2D(
+                    new Point2D(segment.start.x + normalX * signedOffset, segment.start.y + normalY * signedOffset),
+                    new Point2D(segment.end.x + normalX * signedOffset, segment.end.y + normalY * signedOffset)
+                );
+            }
+            const radius = segment.radius - signedOffset * segment.sweepDirection;
+            if (!Number.isFinite(radius) || radius <= 1e-8) {
+                throw new Error("The requested offset collapses an arc.");
+            }
+            return new Arc2D(segment.center, radius, segment.startAngleD, segment.endAngleD, segment.sweepDirection);
+        });
+
+        const trimSegmentStart = (segment: Line2D | Arc2D, distance: number): Line2D | Arc2D => {
+            if (!distance) return segment;
+            if (segment instanceof Line2D) {
+                const dx = segment.end.x - segment.start.x;
+                const dy = segment.end.y - segment.start.y;
+                const length = Math.hypot(dx, dy);
+                if (distance >= length) throw new Error("Start offset must be shorter than the first path segment.");
+                return new Line2D(new Point2D(segment.start.x + dx / length * distance, segment.start.y + dy / length * distance), segment.end);
+            }
+            const sweepDegrees = ((segment.endAngleD - segment.startAngleD) * segment.sweepDirection % 360 + 360) % 360;
+            if (distance >= segment.radius * sweepDegrees * Math.PI / 180) throw new Error("Start offset must be shorter than the first path segment.");
+            return new Arc2D(segment.center, segment.radius,
+                segment.startAngleD + segment.sweepDirection * distance / segment.radius * 180 / Math.PI,
+                segment.endAngleD, segment.sweepDirection);
+        };
+        const trimSegmentEnd = (segment: Line2D | Arc2D, distance: number): Line2D | Arc2D => {
+            if (!distance) return segment;
+            if (segment instanceof Line2D) {
+                const dx = segment.end.x - segment.start.x;
+                const dy = segment.end.y - segment.start.y;
+                const length = Math.hypot(dx, dy);
+                if (distance >= length) throw new Error("End offset must be shorter than the last path segment.");
+                return new Line2D(segment.start, new Point2D(segment.end.x - dx / length * distance, segment.end.y - dy / length * distance));
+            }
+            const sweepDegrees = ((segment.endAngleD - segment.startAngleD) * segment.sweepDirection % 360 + 360) % 360;
+            if (distance >= segment.radius * sweepDegrees * Math.PI / 180) throw new Error("End offset must be shorter than the last path segment.");
+            return new Arc2D(segment.center, segment.radius, segment.startAngleD,
+                segment.endAngleD - segment.sweepDirection * distance / segment.radius * 180 / Math.PI,
+                segment.sweepDirection);
+        };
+
+        offsetSegments[0] = trimSegmentStart(offsetSegments[0], startOffset);
+        const lastIndex = offsetSegments.length - 1;
+        offsetSegments[lastIndex] = trimSegmentEnd(offsetSegments[lastIndex], endOffset);
+        const segmentStart = (segment: Line2D | Arc2D): Point2D => segment instanceof Line2D
+            ? segment.start
+            : new Point2D(segment.center.x + segment.radius * Math.cos(segment.startAngleD * Math.PI / 180), segment.center.y + segment.radius * Math.sin(segment.startAngleD * Math.PI / 180));
+        const segmentEnd = (segment: Line2D | Arc2D): Point2D => segment instanceof Line2D
+            ? segment.end
+            : new Point2D(segment.center.x + segment.radius * Math.cos(segment.endAngleD * Math.PI / 180), segment.center.y + segment.radius * Math.sin(segment.endAngleD * Math.PI / 180));
+
+        const lineDirection = (line: Line2D) => {
+            const dx = line.end.x - line.start.x;
+            const dy = line.end.y - line.start.y;
+            const length = Math.hypot(dx, dy);
+            if (length <= 1e-10) throw new Error("Offset line segments must have non-zero length.");
+            return new Point2D(dx / length, dy / length);
+        };
+        const intersectionOfLines = (first: Line2D, second: Line2D): Point2D | undefined => {
+            const firstDirection = lineDirection(first);
+            const secondDirection = lineDirection(second);
+            const cross = firstDirection.x * secondDirection.y - firstDirection.y * secondDirection.x;
+            if (Math.abs(cross) <= 1e-10) return undefined;
+            const deltaX = second.start.x - first.start.x;
+            const deltaY = second.start.y - first.start.y;
+            const distance = (deltaX * secondDirection.y - deltaY * secondDirection.x) / cross;
+            return new Point2D(
+                first.start.x + firstDirection.x * distance,
+                first.start.y + firstDirection.y * distance
+            );
+        };
+
+        const lineCorners = offsetSegments.slice(0, -1).map((segment, index) => {
+            const next = offsetSegments[index + 1];
+            if (baseSegmentKinds[index] !== 'point-line' || baseSegmentKinds[index + 1] !== 'point-line' ||
+                !(baseSegments[index] instanceof Line2D) || !(baseSegments[index + 1] instanceof Line2D) ||
+                !(segment instanceof Line2D) || !(next instanceof Line2D) ||
+                Math.hypot(baseSegments[index].end.x - baseSegments[index + 1].start.x,
+                    baseSegments[index].end.y - baseSegments[index + 1].start.y) > 1e-8) {
+                return undefined;
+            }
+            const incoming = lineDirection(segment);
+            const outgoing = lineDirection(next);
+            const turn = Math.atan2(
+                incoming.x * outgoing.y - incoming.y * outgoing.x,
+                incoming.x * outgoing.x + incoming.y * outgoing.y
+            );
+            const vertex = intersectionOfLines(segment, next);
+            if (!vertex || Math.abs(turn) <= 1e-10 || Math.abs(Math.abs(turn) - Math.PI) <= 1e-10) {
+                return undefined;
+            }
+            return {
+                vertex,
+                incoming,
+                outgoing,
+                turn,
+                tangentPerRadius: Math.tan(Math.abs(turn) / 2),
+                radius: cornerRadius
+            };
+        });
+
+        if (cornerRadius > 0) {
+            for (let index = 0; index < offsetSegments.length; index++) {
+                const line = offsetSegments[index];
+                if (!(line instanceof Line2D)) continue;
+                const previousCorner = lineCorners[index - 1];
+                const nextCorner = lineCorners[index];
+                const previousCut = previousCorner ? previousCorner.radius * previousCorner.tangentPerRadius : 0;
+                const nextCut = nextCorner ? nextCorner.radius * nextCorner.tangentPerRadius : 0;
+                const lineLength = Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y);
+                if (previousCut + nextCut > lineLength && previousCut + nextCut > 0) {
+                    const scale = lineLength / (previousCut + nextCut);
+                    if (previousCorner) previousCorner.radius *= scale;
+                    if (nextCorner) nextCorner.radius *= scale;
+                }
+            }
+        }
+
+        const outputSegments: (Line2D | Arc2D)[] = [];
+        for (let index = 0; index < offsetSegments.length; index++) {
+            const segment = offsetSegments[index];
+            const corner = lineCorners[index];
+            const next = offsetSegments[index + 1];
+            if (segment instanceof Line2D && next instanceof Line2D && corner) {
+                if (corner.radius > 1e-10) {
+                    const tangentDistance = corner.radius * corner.tangentPerRadius;
+                    const incomingPoint = new Point2D(
+                        corner.vertex.x - corner.incoming.x * tangentDistance,
+                        corner.vertex.y - corner.incoming.y * tangentDistance
+                    );
+                    const outgoingPoint = new Point2D(
+                        corner.vertex.x + corner.outgoing.x * tangentDistance,
+                        corner.vertex.y + corner.outgoing.y * tangentDistance
+                    );
+                    const normalX = -corner.incoming.y * Math.sign(corner.turn);
+                    const normalY = corner.incoming.x * Math.sign(corner.turn);
+                    const center = new Point2D(
+                        incomingPoint.x + normalX * corner.radius,
+                        incomingPoint.y + normalY * corner.radius
+                    );
+                    const startAngle = Math.atan2(incomingPoint.y - center.y, incomingPoint.x - center.x) * 180 / Math.PI;
+                    const endAngle = Math.atan2(outgoingPoint.y - center.y, outgoingPoint.x - center.x) * 180 / Math.PI;
+                    outputSegments.push(new Line2D(segment.start, incomingPoint));
+                    outputSegments.push(new Arc2D(center, corner.radius, startAngle, endAngle, Math.sign(corner.turn) as 1 | -1));
+                    offsetSegments[index + 1] = new Line2D(outgoingPoint, next.end);
+                } else {
+                    outputSegments.push(new Line2D(segment.start, corner.vertex));
+                    offsetSegments[index + 1] = new Line2D(corner.vertex, next.end);
+                }
+            } else {
+                outputSegments.push(segment);
+                if (next) {
+                    const end = segmentEnd(segment);
+                    const start = segmentStart(next);
+                    if (Math.hypot(end.x - start.x, end.y - start.y) > 1e-8) {
+                        outputSegments.push(new Line2D(end, start));
+                    }
+                }
+            }
+        }
+
+        const start = segmentStart(outputSegments[0]);
+        const end = segmentEnd(outputSegments[outputSegments.length - 1]);
+        const polyline = new Polyline2D(start, end, outputSegments);
+        designElement.setReferencePoint(start);
+        designElement.setOutputShape(polyline);
+        return polyline;
     }
 }
 

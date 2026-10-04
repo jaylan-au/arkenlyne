@@ -15,7 +15,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from '../model/pattern-piece-geometry';
-import { Arc2D, isPrintedMarkerPointShape, ReferencePoint2D, Text2D } from '../model/shapes';
+import { Arc2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
 
 type FeaturePickingState = {
@@ -218,7 +218,7 @@ export class PatternPiecesPage extends Component<
                 element instanceof DrawnDesignElement &&
                 (!element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard) &&
                 element.hasReferencePoint() &&
-                (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D)
+                (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D)
         );
     }
 
@@ -230,6 +230,7 @@ export class PatternPiecesPage extends Component<
                 element.hasReferencePoint() &&
                 (element.outputShape instanceof ReferencePoint2D ||
                     element.outputShape instanceof Arc2D ||
+                    element.outputShape instanceof Polyline2D ||
                     element.outputShape instanceof Text2D ||
                     isPrintedMarkerPointShape(element.outputShape))
         );
@@ -238,12 +239,13 @@ export class PatternPiecesPage extends Component<
     private createPathItem(element: DrawnDesignElement, pathItems: PatternPiecePathItem[]): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
+                : element.outputShape instanceof Polyline2D ? 'polyline'
                 : undefined;
         if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
-        const direction = kind === 'arc' && previous
+        const direction = (kind === 'arc' || kind === 'polyline') && previous
             ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
             : 'forward';
         return { elementId: element.id, kind, direction, element };
@@ -255,6 +257,7 @@ export class PatternPiecesPage extends Component<
     ): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
+                : element.outputShape instanceof Polyline2D ? 'polyline'
                 : element.outputShape instanceof Text2D ? 'text'
                     : isPrintedMarkerPointShape(element.outputShape) ? 'marker'
                         : undefined;
@@ -264,7 +267,7 @@ export class PatternPiecesPage extends Component<
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
-        const direction = kind === 'arc' && previous
+        const direction = (kind === 'arc' || kind === 'polyline') && previous
             ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
             : 'forward';
         return { elementId: element.id, kind, direction, element };
@@ -465,7 +468,7 @@ export class PatternPiecesPage extends Component<
 
     private reverseFeaturePathItem = (featureId: string, index: number) => {
         const feature = this.getSelectedPiece()?.features.find(item => item.id === featureId);
-        if (!feature || feature.pathItems[index]?.kind !== 'arc') return;
+        if (!feature || (feature.pathItems[index]?.kind !== 'arc' && feature.pathItems[index]?.kind !== 'polyline')) return;
         const pathItems = [...feature.pathItems];
         pathItems[index] = reversePatternPieceBoundarySegment(pathItems[index]);
         this.updateFeaturePathItems(featureId, pathItems);
@@ -629,7 +632,7 @@ export class PatternPiecesPage extends Component<
                                             <div class="pattern-boundary-actions">
                                                 <button type="button" aria-label={`Move item ${index + 1} up`} title="Move up" disabled={index === 0} onClick={() => this.moveBoundarySegment(index, -1)}>Up</button>
                                                 <button type="button" aria-label={`Move item ${index + 1} down`} title="Move down" disabled={index === piece.boundarySegments.length - 1} onClick={() => this.moveBoundarySegment(index, 1)}>Down</button>
-                                                {segment.kind === 'arc' && <button type="button" aria-label={`Reverse arc ${index + 1}`} title="Reverse arc" onClick={() => this.reverseBoundarySegment(index)}>Reverse</button>}
+                                                {(segment.kind === 'arc' || segment.kind === 'polyline') && <button type="button" aria-label={`Reverse path ${index + 1}`} title="Reverse path" onClick={() => this.reverseBoundarySegment(index)}>Reverse</button>}
                                                 <button type="button" aria-label={`Remove item ${index + 1}`} title="Remove item" onClick={() => this.removeBoundarySegment(index)}>Remove</button>
                                             </div>
                                         </li>
@@ -690,7 +693,7 @@ export class PatternPiecesPage extends Component<
                                                                     <div class="pattern-boundary-actions">
                                                                         <button type="button" aria-label={`Move internal line item ${index + 1} up`} disabled={index === 0} onClick={() => this.moveFeaturePathItem(feature.id, index, -1)}>Up</button>
                                                                         <button type="button" aria-label={`Move internal line item ${index + 1} down`} disabled={index === feature.pathItems.length - 1} onClick={() => this.moveFeaturePathItem(feature.id, index, 1)}>Down</button>
-                                                                        {item.kind === 'arc' && <button type="button" aria-label={`Reverse internal line arc ${index + 1}`} onClick={() => this.reverseFeaturePathItem(feature.id, index)}>Reverse</button>}
+                                                                        {(item.kind === 'arc' || item.kind === 'polyline') && <button type="button" aria-label={`Reverse internal line path ${index + 1}`} onClick={() => this.reverseFeaturePathItem(feature.id, index)}>Reverse</button>}
                                                                         <button type="button" aria-label={`Remove internal line item ${index + 1}`} onClick={() => this.removeFeaturePathItem(feature.id, index)}>Remove</button>
                                                                     </div>
                                                                 </li>

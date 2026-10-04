@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { GeometryUtils, Point2D, Transform2D } from './geometry';
 
 describe('Arc endpoint geometry', () => {
@@ -133,6 +133,24 @@ describe('Arc2D SVG output', () => {
         expect(reflected.mirrored).toBe(true);
         expect(reflected.rotationPivot?.x).toBeCloseTo(-1);
         expect(reflected.rotationPivot?.y).toBeCloseTo(1);
+    });
+});
+
+describe('Polyline2D SVG output', () => {
+    it('keeps endpoints, emits one path, reverses, and transforms its segments', () => {
+        const polyline = new Polyline2D(
+            new Point2D(0, 0),
+            new Point2D(0, 1),
+            [
+                new Line2D(new Point2D(0, 0), new Point2D(1, 0)),
+                new Arc2D(new Point2D(0, 0), 1, 0, 90)
+            ]
+        );
+
+        expect(polyline.pathString).toContain('M 0 0 L 1 0 A 1 1 0 0 1 0 1');
+        expect(polyline.reversed().start).toEqual(new Point2D(0, 1));
+        expect(polyline.reversed().end).toEqual(new Point2D(0, 0));
+        expect(polyline.transformed(Transform2D.translation(3, 4)).start).toEqual(new Point2D(3, 4));
     });
 });
 

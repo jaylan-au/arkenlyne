@@ -6,7 +6,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { Arc2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from './shapes';
 
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
@@ -84,6 +84,15 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
     for (let index = 0; index < items.length; index++) {
         const item = items[index];
         const shape = item.element?.outputShape;
+        if (shape instanceof Polyline2D) {
+            const polyline = item.direction === 'reverse' ? shape.reversed() : shape;
+            if (distanceBetweenPoints(currentPoint, polyline.start) > 1e-8) {
+                path += ` L ${format(polyline.start.x)} ${format(polyline.start.y)}`;
+            }
+            path += ` ${polyline.pathString.replace(/^M\s+[-+0-9.eE]+\s+[-+0-9.eE]+/, '').trim()}`;
+            currentPoint = polyline.end;
+            continue;
+        }
         if (shape instanceof Arc2D) {
             const endpoints = getPatternPieceBoundaryEndpoints(item);
             if (!endpoints) throw new Error(`Could not resolve arc "${item.elementId}".`);
@@ -95,7 +104,9 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
         } else if (index > 0) {
             const endpoints = getPatternPieceBoundaryEndpoints(item);
             if (!endpoints) throw new Error(`Unsupported geometry element "${item.elementId}".`);
-            path += ` L ${format(endpoints.end.x)} ${format(endpoints.end.y)}`;
+            if (distanceBetweenPoints(currentPoint, endpoints.end) > 1e-8) {
+                path += ` L ${format(endpoints.end.x)} ${format(endpoints.end.y)}`;
+            }
             currentPoint = endpoints.end;
         }
     }
@@ -199,6 +210,11 @@ function collectPiecePoints(piece: PatternPieceElement, textFontSizeMm: number):
         if (!endpoints) continue;
         points.push(endpoints.start, endpoints.end);
         const arc = item.element?.outputShape;
+        if (arc instanceof Polyline2D) {
+            const bounds = arc.getBoundingBox();
+            points.push(bounds.min, bounds.max);
+            continue;
+        }
         if (!(arc instanceof Arc2D)) continue;
         const [start, end, direction] = segmentArcAngles(item, arc);
         const sweep = arcSweep(start, end, direction, arc.isFullCircle);
