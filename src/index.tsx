@@ -1,4 +1,5 @@
 import { Component, render } from 'preact';
+import { createPortal } from 'preact/compat';
 import Router, { Link, route } from 'preact-router';
 
 import './style.scss';
@@ -49,9 +50,16 @@ type DesignWorkspaceProps = {
     designStyles: DesignStyle[];
     toolPalettePosition: { x: number; y: number };
     isToolPaletteDragging: boolean;
+    controlToolbarPosition: { x: number; y: number };
+    isControlToolbarDragging: boolean;
+    isControlToolbarCollapsed: boolean;
+    defaultDesignStyleName: string;
     creationSession?: ToolCreationSession;
     toolPaletteRef: (element: HTMLDivElement | null) => void;
+    controlToolbarRef: (element: HTMLDivElement | null) => void;
     onToolSelect: (tool: DrawingTool) => void;
+    onDefaultDesignStyleChange: (styleName: string) => void;
+    onControlToolbarToggle: () => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
     onDesignElementsSelect: (paramId: string, value: any, append?: boolean) => void;
@@ -63,6 +71,10 @@ type DesignWorkspaceProps = {
     onToolPalettePointerMove: (event: PointerEvent) => void;
     onToolPalettePointerUp: (event: PointerEvent) => void;
     onToolPaletteKeyDown: (event: KeyboardEvent) => void;
+    onControlToolbarPointerDown: (event: PointerEvent) => void;
+    onControlToolbarPointerMove: (event: PointerEvent) => void;
+    onControlToolbarPointerUp: (event: PointerEvent) => void;
+    onControlToolbarKeyDown: (event: KeyboardEvent) => void;
 };
 
 function DesignWorkspace(props: DesignWorkspaceProps) {
@@ -71,8 +83,12 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
         selectedElement,
         toolPalettePosition,
         isToolPaletteDragging,
+        controlToolbarPosition,
+        isControlToolbarDragging,
+        isControlToolbarCollapsed,
         creationSession
     } = props;
+    const designAreaBounds = patternEngine.displayElement.getBoundingClientRect();
     const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
     const nextSingleElementParameter = creationSession && !nextReferenceParameter
         ? creationSession.singleElementParameters[creationSession.singleElementSelectionIndex]
@@ -110,6 +126,85 @@ function DesignWorkspace(props: DesignWorkspaceProps) {
                     </div>
                 </SidebarSection>
             </div>
+            {createPortal(
+                <div
+                ref={props.controlToolbarRef}
+                class={`design-control-toolbar${isControlToolbarDragging ? ' is-dragging' : ''}${isControlToolbarCollapsed ? ' is-collapsed' : ''}`}
+                role="toolbar"
+                aria-label="Design toolbar"
+                style={{
+                    left: `${controlToolbarPosition.x}px`,
+                    top: `${controlToolbarPosition.y}px`,
+                    maxWidth: `${Math.max(0, designAreaBounds.width - 24)}px`
+                }}
+            >
+                {isControlToolbarCollapsed ? (
+                    <button
+                        type="button"
+                        class="design-control-toolbar-icon"
+                        aria-label="Expand design toolbar"
+                        title="Expand design toolbar"
+                        aria-expanded="false"
+                        onClick={props.onControlToolbarToggle}
+                        onPointerDown={props.onControlToolbarPointerDown}
+                        onPointerMove={props.onControlToolbarPointerMove}
+                        onPointerUp={props.onControlToolbarPointerUp}
+                        onPointerCancel={props.onControlToolbarPointerUp}
+                        onKeyDown={props.onControlToolbarKeyDown}
+                    >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M3 5h14M3 10h14M3 15h14" />
+                        </svg>
+                    </button>
+                ) : (
+                    <>
+                        <button
+                            type="button"
+                            class="design-control-toolbar-icon design-control-toolbar-handle"
+                            aria-label="Move design toolbar"
+                            title="Move design toolbar"
+                            onPointerDown={props.onControlToolbarPointerDown}
+                            onPointerMove={props.onControlToolbarPointerMove}
+                            onPointerUp={props.onControlToolbarPointerUp}
+                            onPointerCancel={props.onControlToolbarPointerUp}
+                            onKeyDown={props.onControlToolbarKeyDown}
+                        >
+                            <svg viewBox="0 0 20 20" aria-hidden="true">
+                                <circle cx="7" cy="5" r="1" /><circle cx="13" cy="5" r="1" />
+                                <circle cx="7" cy="10" r="1" /><circle cx="13" cy="10" r="1" />
+                                <circle cx="7" cy="15" r="1" /><circle cx="13" cy="15" r="1" />
+                            </svg>
+                        </button>
+                        <label class="design-control-toolbar-style">
+                            <span>New element style</span>
+                            <select
+                                aria-label="Default style for new design elements"
+                                value={props.defaultDesignStyleName}
+                                onChange={event => props.onDefaultDesignStyleChange((event.currentTarget as HTMLSelectElement).value)}
+                            >
+                                <option value="">Local style</option>
+                                {props.designStyles.map(style => (
+                                    <option key={style.styleName} value={style.styleName}>{style.styleName}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <button
+                            type="button"
+                            class="design-control-toolbar-icon"
+                            aria-label="Collapse design toolbar"
+                            title="Collapse design toolbar"
+                            aria-expanded="true"
+                            onClick={props.onControlToolbarToggle}
+                        >
+                            <svg viewBox="0 0 20 20" aria-hidden="true">
+                                <path d="m5 12 5-5 5 5" />
+                            </svg>
+                        </button>
+                    </>
+                )}
+                </div>,
+                document.body
+            )}
             <div
                 ref={props.toolPaletteRef}
                 class={`floating-tool-palette${isToolPaletteDragging ? ' is-dragging' : ''}`}
@@ -261,6 +356,11 @@ class App extends Component<
         toast?: { message: string; type: ToastType };
         toolPalettePosition: { x: number; y: number };
         isToolPaletteDragging: boolean;
+        controlToolbarPosition: { x: number; y: number };
+        isControlToolbarDragging: boolean;
+        isControlToolbarCollapsed: boolean;
+        defaultDesignStyleName: string;
+        controlToolbarCorner?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
         creationSession?: ToolCreationSession;
         currentPath: string;
         isFileMenuOpen: boolean;
@@ -278,6 +378,16 @@ class App extends Component<
     private toastTimeout?: ReturnType<typeof setTimeout>;
     private toolPaletteElement?: HTMLDivElement;
     private toolPaletteDrag?: { pointerId: number; offsetX: number; offsetY: number };
+    private controlToolbarElement?: HTMLDivElement;
+    private controlToolbarDrag?: {
+        pointerId: number;
+        offsetX: number;
+        offsetY: number;
+        startClientX: number;
+        startClientY: number;
+        moved: boolean;
+    };
+    private suppressControlToolbarClick = false;
     private jsonFileInput?: HTMLInputElement;
     private browserAgentApi: ReturnType<typeof createBrowserAgentApi>;
 
@@ -291,6 +401,11 @@ class App extends Component<
             focusExpressionParameterRequest: 0,
             toolPalettePosition: { x: 16, y: 16 },
             isToolPaletteDragging: false,
+            controlToolbarPosition: { x: 0, y: 0 },
+            isControlToolbarDragging: false,
+            isControlToolbarCollapsed: true,
+            controlToolbarCorner: 'bottom-left',
+            defaultDesignStyleName: '',
             currentPath: window.location.pathname,
             isFileMenuOpen: false,
             isLoadModalOpen: false,
@@ -489,6 +604,13 @@ class App extends Component<
         }
     };
 
+    private applyDefaultDesignStyle(element: DrawnDesignElement): void {
+        const style = this.props.patternEngine.currentDesignFile?.styles.find(
+            item => item.styleName === this.state.defaultDesignStyleName
+        );
+        if (style) element.designStyle = style;
+    }
+
     createToolElement = (session: ToolCreationSession) => {
         const { patternEngine } = this.props;
         try {
@@ -508,6 +630,7 @@ class App extends Component<
                 if (!pointTool) throw new Error('The absolute point tool is unavailable.');
 
                 const pointElement = patternEngine.startNewDesignElement(pointTool, patternEngine.currentDesignBoard) as DrawnDesignElement;
+                this.applyDefaultDesignStyle(pointElement);
                 pointElement.setInputParameterValue('X', selection.x, false);
                 pointElement.setInputParameterValue('Y', selection.y, false);
                 patternEngine.applyDataChange(pointElement);
@@ -541,6 +664,7 @@ class App extends Component<
                 session.tool,
                 patternEngine.currentDesignBoard
             ) as DrawnDesignElement;
+            this.applyDefaultDesignStyle(designElement);
             session.referenceParameters.forEach((parameter, index) => {
                 designElement.setInputParameterValue(parameter.id, referenceValues[index], false);
             });
@@ -613,7 +737,7 @@ class App extends Component<
         this.toolPaletteDrag = {
             pointerId: event.pointerId,
             offsetX: event.clientX - this.state.toolPalettePosition.x,
-            offsetY: event.clientY - this.state.toolPalettePosition.y,
+            offsetY: event.clientY - this.state.toolPalettePosition.y
         };
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
         this.setState({ isToolPaletteDragging: true });
@@ -622,7 +746,6 @@ class App extends Component<
     handleToolPalettePointerMove = (event: PointerEvent) => {
         const drag = this.toolPaletteDrag;
         if (!drag || drag.pointerId !== event.pointerId) return;
-
         const maxX = Math.max(0, window.innerWidth - (this.toolPaletteElement?.offsetWidth ?? 0));
         const maxY = Math.max(0, window.innerHeight - (this.toolPaletteElement?.offsetHeight ?? 0));
         const x = Math.min(maxX, Math.max(0, event.clientX - drag.offsetX));
@@ -655,6 +778,128 @@ class App extends Component<
                 x: Math.min(maxX, Math.max(0, x + offset.x)),
                 y: Math.min(maxY, Math.max(0, y + offset.y)),
             },
+        });
+    };
+
+    handleControlToolbarPointerDown = (event: PointerEvent) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        this.controlToolbarDrag = {
+            pointerId: event.pointerId,
+            offsetX: event.clientX - this.state.controlToolbarPosition.x,
+            offsetY: event.clientY - this.state.controlToolbarPosition.y,
+            startClientX: event.clientX,
+            startClientY: event.clientY,
+            moved: false,
+        };
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        this.setState({ isControlToolbarDragging: true });
+    };
+
+    handleControlToolbarPointerMove = (event: PointerEvent) => {
+        const drag = this.controlToolbarDrag;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        if (Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY) > 4) {
+            drag.moved = true;
+        }
+        this.setState({
+            controlToolbarPosition: this.clampControlToolbarPosition({
+                x: event.clientX - drag.offsetX,
+                y: event.clientY - drag.offsetY
+            })
+        });
+    };
+
+    handleControlToolbarPointerUp = (event: PointerEvent) => {
+        if (this.controlToolbarDrag?.pointerId !== event.pointerId) return;
+        const { moved } = this.controlToolbarDrag;
+        this.controlToolbarDrag = undefined;
+        if (moved) {
+            const { corner, position } = this.getNearestControlToolbarCorner(this.state.controlToolbarPosition);
+            this.suppressControlToolbarClick = true;
+            window.setTimeout(() => { this.suppressControlToolbarClick = false; }, 0);
+            this.setState({ isControlToolbarDragging: false, controlToolbarCorner: corner, controlToolbarPosition: position });
+        } else {
+            this.setState({ isControlToolbarDragging: false });
+        }
+    };
+
+    private clampControlToolbarPosition(position: { x: number; y: number }): { x: number; y: number } {
+        const bounds = this.props.patternEngine.displayElement.getBoundingClientRect();
+        const width = this.controlToolbarElement?.offsetWidth ?? 0;
+        const height = this.controlToolbarElement?.offsetHeight ?? 0;
+        const inset = 12;
+        const minX = bounds.left + inset;
+        const minY = bounds.top + inset;
+        const maxX = Math.max(minX, bounds.right - width - inset);
+        const maxY = Math.max(minY, bounds.bottom - height - inset);
+        return {
+            x: Math.min(maxX, Math.max(minX, position.x)),
+            y: Math.min(maxY, Math.max(minY, position.y))
+        };
+    }
+
+    private getControlToolbarCornerPosition(corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right') {
+        const bounds = this.props.patternEngine.displayElement.getBoundingClientRect();
+        const width = this.controlToolbarElement?.offsetWidth ?? 0;
+        const height = this.controlToolbarElement?.offsetHeight ?? 0;
+        const inset = 12;
+        return this.clampControlToolbarPosition({
+            x: corner.endsWith('right') ? bounds.right - width - inset : bounds.left + inset,
+            y: corner.startsWith('bottom') ? bounds.bottom - height - inset : bounds.top + inset
+        });
+    }
+
+    private getNearestControlToolbarCorner(position: { x: number; y: number }) {
+        const corners = (['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const)
+            .map(corner => ({ corner, position: this.getControlToolbarCornerPosition(corner) }))
+            .sort((left, right) =>
+                Math.hypot(left.position.x - position.x, left.position.y - position.y) -
+                Math.hypot(right.position.x - position.x, right.position.y - position.y)
+            );
+        return corners[0];
+    }
+
+    handleControlToolbarToggle = () => {
+        if (this.suppressControlToolbarClick) return;
+        this.setState(state => ({ isControlToolbarCollapsed: !state.isControlToolbarCollapsed }), () => {
+            const corner = this.state.controlToolbarCorner;
+            this.setState({
+                controlToolbarPosition: corner
+                    ? this.getControlToolbarCornerPosition(corner)
+                    : this.clampControlToolbarPosition(this.state.controlToolbarPosition)
+            });
+        });
+    };
+
+    handleDefaultDesignStyleChange = (styleName: string) => {
+        this.setState({ defaultDesignStyleName: styleName });
+    };
+
+    handleControlToolbarResize = () => {
+        const corner = this.state.controlToolbarCorner;
+        this.setState({
+            controlToolbarPosition: corner
+                ? this.getControlToolbarCornerPosition(corner)
+                : this.clampControlToolbarPosition(this.state.controlToolbarPosition)
+        });
+    };
+
+    handleControlToolbarKeyDown = (event: KeyboardEvent) => {
+        const offsets: Record<string, { x: number; y: number }> = {
+            ArrowUp: { x: 0, y: -10 },
+            ArrowDown: { x: 0, y: 10 },
+            ArrowLeft: { x: -10, y: 0 },
+            ArrowRight: { x: 10, y: 0 },
+        };
+        const offset = offsets[event.key];
+        if (!offset) return;
+
+        event.preventDefault();
+        const { x, y } = this.state.controlToolbarPosition;
+        this.setState({
+            controlToolbarCorner: undefined,
+            controlToolbarPosition: this.clampControlToolbarPosition({ x: x + offset.x, y: y + offset.y }),
         });
     };
 
@@ -879,19 +1124,23 @@ class App extends Component<
     componentWillUnmount() {
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
         window.removeEventListener('keydown', this.handleWindowKeyDown);
+        window.removeEventListener('resize', this.handleControlToolbarResize);
         window.removeEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         if (window.patternCad === this.browserAgentApi) delete window.patternCad;
     }
 
     componentDidMount() {
         window.addEventListener('keydown', this.handleWindowKeyDown);
+        window.addEventListener('resize', this.handleControlToolbarResize);
         window.addEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         this.setRouteClass(window.location.pathname);
         this.syncBrowserAgentApi();
+        this.handleControlToolbarResize();
     }
 
     componentDidUpdate(_previousProps: { patternEngine: PatternEngine }, previousState: typeof this.state) {
         if (previousState.agentApiEnabled !== this.state.agentApiEnabled) this.syncBrowserAgentApi();
+        if (previousState.showSplash && !this.state.showSplash) this.handleControlToolbarResize();
     }
 
     private syncBrowserAgentApi = () => {
@@ -935,6 +1184,9 @@ class App extends Component<
             toast,
             toolPalettePosition,
             isToolPaletteDragging,
+            controlToolbarPosition,
+            isControlToolbarDragging,
+            isControlToolbarCollapsed,
             creationSession,
             currentPath,
             isFileMenuOpen,
@@ -1019,9 +1271,16 @@ class App extends Component<
                             designStyles={patternEngine.currentDesignFile?.styles ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
+                            controlToolbarPosition={controlToolbarPosition}
+                            isControlToolbarDragging={isControlToolbarDragging}
+                            isControlToolbarCollapsed={isControlToolbarCollapsed}
+                            defaultDesignStyleName={this.state.defaultDesignStyleName}
                             creationSession={creationSession}
                             toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
+                            controlToolbarRef={element => { this.controlToolbarElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
+                            onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
+                            onControlToolbarToggle={this.handleControlToolbarToggle}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
@@ -1033,6 +1292,10 @@ class App extends Component<
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
                             onToolPalettePointerUp={this.handleToolPalettePointerUp}
                             onToolPaletteKeyDown={this.handleToolPaletteKeyDown}
+                            onControlToolbarPointerDown={this.handleControlToolbarPointerDown}
+                            onControlToolbarPointerMove={this.handleControlToolbarPointerMove}
+                            onControlToolbarPointerUp={this.handleControlToolbarPointerUp}
+                            onControlToolbarKeyDown={this.handleControlToolbarKeyDown}
                         />
                         <DesignWorkspace
                             path="/design"
@@ -1042,9 +1305,16 @@ class App extends Component<
                             designStyles={patternEngine.currentDesignFile?.styles ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
+                            controlToolbarPosition={controlToolbarPosition}
+                            isControlToolbarDragging={isControlToolbarDragging}
+                            isControlToolbarCollapsed={isControlToolbarCollapsed}
+                            defaultDesignStyleName={this.state.defaultDesignStyleName}
                             creationSession={creationSession}
                             toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
+                            controlToolbarRef={element => { this.controlToolbarElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
+                            onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
+                            onControlToolbarToggle={this.handleControlToolbarToggle}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
@@ -1056,6 +1326,10 @@ class App extends Component<
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
                             onToolPalettePointerUp={this.handleToolPalettePointerUp}
                             onToolPaletteKeyDown={this.handleToolPaletteKeyDown}
+                            onControlToolbarPointerDown={this.handleControlToolbarPointerDown}
+                            onControlToolbarPointerMove={this.handleControlToolbarPointerMove}
+                            onControlToolbarPointerUp={this.handleControlToolbarPointerUp}
+                            onControlToolbarKeyDown={this.handleControlToolbarKeyDown}
                         />
                         <DesignParametersPage path="/parameters" patternEngine={patternEngine} />
                         <DesignSetupPage

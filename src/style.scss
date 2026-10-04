@@ -1480,6 +1480,95 @@ body.pattern-print-page-active #app {
     }
 }
 
+.design-control-toolbar {
+    position: fixed;
+    z-index: 21;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    min-height: 42px;
+    padding: 5px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--ui-surface-raised);
+    border-radius: 4px;
+    background: var(--ui-surface-base);
+    box-shadow: 0 8px 24px rgba(var(--ui-shadow-rgb), calc(0.35 * var(--ui-shadow-strength)));
+}
+
+.design-control-toolbar.is-collapsed {
+    width: 42px;
+    height: 42px;
+    padding: 2px;
+}
+
+.design-control-toolbar-icon {
+    display: inline-grid;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--ui-border);
+    border-radius: 3px;
+    background: var(--ui-surface-raised);
+    color: var(--ui-text-primary);
+    cursor: pointer;
+    touch-action: none;
+
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+    }
+
+    &:hover {
+        background: var(--ui-surface-hover);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 1px;
+    }
+}
+
+.design-control-toolbar-handle {
+    cursor: grab;
+}
+
+.design-control-toolbar.is-dragging .design-control-toolbar-handle,
+.design-control-toolbar.is-dragging .design-control-toolbar-icon[aria-label="Expand toolbar"] {
+    cursor: grabbing;
+}
+
+.design-control-toolbar-style {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ui-text-secondary);
+    font-size: 11px;
+    white-space: nowrap;
+
+    select {
+        width: 140px;
+        min-width: 0;
+        height: 30px;
+        padding: 3px 6px;
+        border: 1px solid var(--ui-border);
+        border-radius: 3px;
+        background: var(--ui-surface-base);
+        color: var(--ui-text-primary);
+        font: inherit;
+    }
+}
+
 .floating-tool-palette {
     position: fixed;
     z-index: 20;
