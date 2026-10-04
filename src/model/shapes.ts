@@ -11,7 +11,6 @@ export type ShapeOutputStyle = {
 };
 
 export type ReferencePointStandardStyle = {
-    fillColor: string;
     strokeColor: string;
     labelColor: string;
     strokeWidth: number;
@@ -426,7 +425,6 @@ export class Text2D extends Shape2D {
  */
 export class ReferencePoint2D extends Shape2D {
     static standardStyle: ReferencePointStandardStyle = {
-        fillColor: "#f4f7f6",
         strokeColor: "#27332f",
         labelColor: "#172321",
         strokeWidth: 1
@@ -437,6 +435,7 @@ export class ReferencePoint2D extends Shape2D {
     constructionShapes: Shape2D[] = [];
     pointRadius: number = 4;
     private labelColor?: string;
+    private markerStrokeWidth?: number;
 
     constructor(point: Point2D, label: string | null = null) {
         super();
@@ -445,9 +444,17 @@ export class ReferencePoint2D extends Shape2D {
         this.pointRadius = 4;
     }
 
-    public applyElementLabelStyle(sizeMm: number, color: string): void {
-        if (Number.isFinite(sizeMm) && sizeMm > 0) this.pointRadius = sizeMm * 0.75;
+    public applyElementLabelStyle(
+        sizeMm: number,
+        color: string,
+        markerDiameterRatio = 1.5,
+        markerStrokeWidth?: number
+    ): void {
+        if (Number.isFinite(sizeMm) && sizeMm > 0 && Number.isFinite(markerDiameterRatio) && markerDiameterRatio > 0) {
+            this.pointRadius = sizeMm * markerDiameterRatio / 2;
+        }
         this.labelColor = color;
+        this.markerStrokeWidth = markerStrokeWidth;
     }
 
     public static setStandardStyle(style: Partial<ReferencePointStandardStyle>): void {
@@ -474,8 +481,8 @@ export class ReferencePoint2D extends Shape2D {
         const lineColor = this.labelColor ?? standardStyle.strokeColor;
         output.circle(this.pointRadius * 2)
             .center(this.point.x, this.point.y)
-            .fill(standardStyle.fillColor)
-            .stroke({ color: lineColor, width: standardStyle.strokeWidth })
+            .fill("none")
+            .stroke({ color: lineColor, width: this.markerStrokeWidth ?? standardStyle.strokeWidth })
             .attr("data-design-element-selection-target", "true");
         const label = output.text(this.label ?? "")
             .addClass("reference-point-label")
@@ -495,11 +502,12 @@ export class ReferencePoint2D extends Shape2D {
                 const distance = Math.hypot(deltaX, deltaY);
                 if (distance > this.pointRadius + 4) {
                     const startRatio = this.pointRadius / distance;
+                    const labelOverlap = 0.75;
                     output.line(
                         this.point.x + deltaX * startRatio,
                         this.point.y + deltaY * startRatio,
-                        labelX,
-                        labelY
+                        labelX + deltaX / distance * labelOverlap,
+                        labelY + deltaY / distance * labelOverlap
                     ).addClass("reference-point-leader")
                         .stroke({ color: lineColor, width: 0.6 })
                         .attr("pointer-events", "none");

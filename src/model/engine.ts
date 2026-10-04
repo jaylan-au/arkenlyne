@@ -1296,7 +1296,14 @@ export class PatternEngine {
         if (element.outputShape) {
             if (element.outputShape instanceof ReferencePoint2D) {
                 const labelFormat = this.currentDesignFile?.elementLabelFontFormat;
-                if (labelFormat) element.outputShape.applyElementLabelStyle(labelFormat.sizeMm, labelFormat.color);
+                if (labelFormat) {
+                    element.outputShape.applyElementLabelStyle(
+                        labelFormat.sizeMm,
+                        labelFormat.color,
+                        this.currentDesignFile?.referencePointMarkerSizeRatio,
+                        this.currentDesignFile?.referencePointMarkerStrokeWidth
+                    );
+                }
                 elementGroup.add(element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset));
             } else {
                 elementGroup.add(this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));

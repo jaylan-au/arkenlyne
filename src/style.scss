@@ -2720,9 +2720,16 @@ body.pattern-print-page-active #app {
 .design-element-selected {
     filter: drop-shadow(0 0 4px rgba(77, 163, 217, 0.95));
 
-    circle {
+    circle[data-design-element-selection-target="true"] {
         fill: var(--ui-info);
         stroke: var(--ui-text-primary);
+        stroke-width: 1.5px;
+    }
+
+    line:not(.reference-point-leader),
+    path:not([data-design-element-selection-target]),
+    circle:not([data-design-element-selection-target]) {
+        stroke: var(--ui-info);
         stroke-width: 1.5px;
     }
 

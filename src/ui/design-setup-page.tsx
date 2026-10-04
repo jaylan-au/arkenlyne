@@ -69,6 +69,8 @@ export class DesignSetupPage extends Component<
         rows: StyleDraft[];
         elementLabelFontFormat: FontFormatDraft;
         textElementFontFormat: FontFormatDraft;
+        referencePointMarkerSizeRatio: string;
+        referencePointMarkerStrokeWidth: string;
         printedOutputOptions: PrintedOutputDraft;
     }
 > {
@@ -85,6 +87,8 @@ export class DesignSetupPage extends Component<
             textElementFontFormat: this.toFontFormatDraft(
                 designFile?.textElementFontFormat ?? new FontFaceProperties({ sizeMm: 5 })
             ),
+            referencePointMarkerSizeRatio: String(designFile?.referencePointMarkerSizeRatio ?? 1.5),
+            referencePointMarkerStrokeWidth: String(designFile?.referencePointMarkerStrokeWidth ?? 1),
             printedOutputOptions: this.toPrintedOutputDraft(
                 designFile?.printedOutputOptions ?? new PrintedOutputOptions()
             )
@@ -243,6 +247,26 @@ export class DesignSetupPage extends Component<
         this.setState(state => ({
             [formatKey]: { ...state[formatKey], [property]: value }
         } as Pick<typeof state, typeof formatKey>));
+    };
+
+    private updateReferencePointMarkerSetting = (
+        field: 'referencePointMarkerSizeRatio' | 'referencePointMarkerStrokeWidth',
+        value: string
+    ) => {
+        this.setState({ [field]: value } as Pick<typeof this.state, typeof field>);
+        const numericValue = Number(value);
+        if (!value.trim() || !Number.isFinite(numericValue) || numericValue <= 0) return;
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (!designFile) return;
+        designFile[field] = numericValue;
+        this.props.patternEngine.refreshDesignElementRendering();
+    };
+
+    private restoreReferencePointMarkerSetting = (
+        field: 'referencePointMarkerSizeRatio' | 'referencePointMarkerStrokeWidth'
+    ) => {
+        const value = this.props.patternEngine.currentDesignFile?.[field];
+        if (value !== undefined) this.setState({ [field]: String(value) } as Pick<typeof this.state, typeof field>);
     };
 
     private renderFontFormat = (
@@ -452,6 +476,41 @@ export class DesignSetupPage extends Component<
                     <div class="design-font-format-grid">
                         {this.renderFontFormat('Element labels', 'elementLabelFontFormat')}
                         {this.renderFontFormat('Text elements', 'textElementFontFormat')}
+                    </div>
+                </section>
+                <section class="design-font-settings" aria-labelledby="reference-point-marker-settings-title">
+                    <h2 id="reference-point-marker-settings-title">Reference-point markers</h2>
+                    <div class="design-font-fields">
+                        <label class="design-font-field">
+                            <span>Diameter relative to label size</span>
+                            <input
+                                type="number"
+                                min="0.1"
+                                step="0.1"
+                                value={this.state.referencePointMarkerSizeRatio}
+                                aria-label="Reference-point marker diameter relative to element label size"
+                                onInput={event => this.updateReferencePointMarkerSetting(
+                                    'referencePointMarkerSizeRatio',
+                                    (event.currentTarget as HTMLInputElement).value
+                                )}
+                                onBlur={() => this.restoreReferencePointMarkerSetting('referencePointMarkerSizeRatio')}
+                            />
+                        </label>
+                        <label class="design-font-field">
+                            <span>Outline width (mm)</span>
+                            <input
+                                type="number"
+                                min="0.1"
+                                step="0.1"
+                                value={this.state.referencePointMarkerStrokeWidth}
+                                aria-label="Reference-point marker outline width in millimeters"
+                                onInput={event => this.updateReferencePointMarkerSetting(
+                                    'referencePointMarkerStrokeWidth',
+                                    (event.currentTarget as HTMLInputElement).value
+                                )}
+                                onBlur={() => this.restoreReferencePointMarkerSetting('referencePointMarkerStrokeWidth')}
+                            />
+                        </label>
                     </div>
                 </section>
                 <section class="printed-output-settings" aria-labelledby="printed-output-title">

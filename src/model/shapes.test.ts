@@ -158,12 +158,12 @@ describe('ReferencePoint2D label styling', () => {
     it('matches its circle diameter and outline color to the element-label format', () => {
         const point = new ReferencePoint2D(new Point2D(1, 2), 'A');
 
-        point.applyElementLabelStyle(6, '#abcdef');
+        point.applyElementLabelStyle(6, '#abcdef', 2, 0.5);
 
-        expect(point.pointRadius * 2).toBe(9);
+        expect(point.pointRadius * 2).toBe(12);
         expect(point.getBoundingBox()).toMatchObject({
-            min: new Point2D(-3.5, -2.5),
-            max: new Point2D(5.5, 6.5)
+            min: new Point2D(-5, -4),
+            max: new Point2D(7, 8)
         });
     });
 });

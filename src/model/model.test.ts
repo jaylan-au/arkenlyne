@@ -10,10 +10,10 @@ describe('DrawnDesignElement input updates', () => {
     it('uses a configurable standard style for reference points', () => {
         const originalStyle = ReferencePoint2D.standardStyle;
         try {
-            ReferencePoint2D.setStandardStyle({ fillColor: '#ffcc00', strokeColor: '#112233' });
+            ReferencePoint2D.setStandardStyle({ strokeColor: '#112233', strokeWidth: 2 });
             expect(ReferencePoint2D.standardStyle).toMatchObject({
-                fillColor: '#ffcc00',
-                strokeColor: '#112233'
+                strokeColor: '#112233',
+                strokeWidth: 2
             });
         } finally {
             ReferencePoint2D.setStandardStyle(originalStyle);
@@ -1135,6 +1135,22 @@ describe('Polyline output persistence', () => {
         expect(restoredElement.outputShape).toMatchObject({ start: polyline.start, end: polyline.end });
         expect((restoredElement.outputShape as Polyline2D).segments.map(segment => segment.constructor.name))
             .toEqual(['Line2D', 'Arc2D']);
+    });
+});
+
+describe('Design file reference-point marker settings', () => {
+    it('saves and restores marker size ratio and outline width', () => {
+        const file = new DesignFile({
+            designName: 'Marker settings',
+            designServices: new DesignServicesContainer()
+        }, false);
+        file.referencePointMarkerSizeRatio = 2.25;
+        file.referencePointMarkerStrokeWidth = 0.6;
+
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer());
+
+        expect(restored.referencePointMarkerSizeRatio).toBe(2.25);
+        expect(restored.referencePointMarkerStrokeWidth).toBe(0.6);
     });
 });
 

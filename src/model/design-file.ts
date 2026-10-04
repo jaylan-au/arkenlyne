@@ -63,6 +63,8 @@ export class DesignFile {
     missingDrawingToolIds: string[] = [];
     elementLabelFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 3 });
     textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
+    referencePointMarkerSizeRatio = 1.5;
+    referencePointMarkerStrokeWidth = 1;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
@@ -93,6 +95,12 @@ export class DesignFile {
             sizeMm: this.textElementFontFormat?.sizeMm ?? 5,
             color: this.textElementFontFormat?.color ?? '#172321'
         });
+        if (!Number.isFinite(this.referencePointMarkerSizeRatio) || this.referencePointMarkerSizeRatio <= 0) {
+            this.referencePointMarkerSizeRatio = 1.5;
+        }
+        if (!Number.isFinite(this.referencePointMarkerStrokeWidth) || this.referencePointMarkerStrokeWidth <= 0) {
+            this.referencePointMarkerStrokeWidth = 1;
+        }
         this.printedOutputOptions = new PrintedOutputOptions(this.printedOutputOptions);
         this.designServices.designElements = this.designElements;
         this.designServices.scopeResolver.designElements = this.designElements;
@@ -276,6 +284,8 @@ export class DesignFile {
             })),
             elementLabelFontFormat: { ...this.elementLabelFontFormat },
             textElementFontFormat: { ...this.textElementFontFormat },
+            referencePointMarkerSizeRatio: this.referencePointMarkerSizeRatio,
+            referencePointMarkerStrokeWidth: this.referencePointMarkerStrokeWidth,
             printedOutputOptions: {
                 ...this.printedOutputOptions,
                 margins: { ...this.printedOutputOptions.margins }
@@ -432,6 +442,8 @@ export class DesignFile {
             styles,
             elementLabelFontFormat: data.elementLabelFontFormat,
             textElementFontFormat: data.textElementFontFormat,
+            referencePointMarkerSizeRatio: data.referencePointMarkerSizeRatio,
+            referencePointMarkerStrokeWidth: data.referencePointMarkerStrokeWidth,
             printedOutputOptions: data.printedOutputOptions,
             designBoards,
             designElements: elements,
