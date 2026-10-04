@@ -826,7 +826,8 @@ describe('ToolOffsetPolyLine', () => {
             Offset: 1,
             StartOffset: 2,
             EndOffset: 3,
-            CornerRadius: 0
+            CornerRadius: 0,
+            Closed: false
         }) as Polyline2D;
 
         expect(result.start.x).toBeCloseTo(2);
@@ -858,7 +859,8 @@ describe('ToolOffsetPolyLine', () => {
             Offset: offset,
             StartOffset: 0,
             EndOffset: 0,
-            CornerRadius: 5
+            CornerRadius: 0,
+            Closed: false
         }) as Polyline2D;
 
         const result = execute(1);
@@ -881,7 +883,8 @@ describe('ToolOffsetPolyLine', () => {
             Offset: 1,
             StartOffset: 0,
             EndOffset: 0,
-            CornerRadius: 2
+            CornerRadius: 2,
+            Closed: false
         }) as Polyline2D;
 
         expect(output.segments).toHaveLength(3);
@@ -908,13 +911,174 @@ describe('ToolOffsetPolyLine', () => {
             Offset: 0,
             StartOffset: 0,
             EndOffset: 0,
-            CornerRadius: 5
+            CornerRadius: 5,
+            Closed: false
         }) as Polyline2D;
 
         const fillets = output.segments.filter((segment): segment is Arc2D => segment instanceof Arc2D);
         expect(fillets).toHaveLength(2);
         expect(fillets[0].radius).toBeCloseTo(1);
         expect(fillets[1].radius).toBeCloseTo(1);
+    });
+
+    it('adds a tangent fillet where a line meets an arc', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const arc = new DrawnDesignElement({ id: 'mixed-arc' });
+        arc.outputShape = new Arc2D(new Point2D(0, 5), 5, 270, 360, 1);
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'mixed-fillet' }), {
+            Sources: [makePoint('a', 0, -10), makePoint('b', 0, 0), arc],
+            Centroid: new ReferencePoint2D(new Point2D(0, 0)),
+            Offset: 0,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 2,
+            Closed: false
+        }) as Polyline2D;
+
+        expect(output.segments.map(segment => segment instanceof Arc2D ? segment.radius : 'line')).toEqual(['line', 2, 5]);
+        const reversedOutput = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'reversed-mixed-fillet' }), {
+            Sources: [arc, makePoint('arc-end', 5, 5), makePoint('line-end', 10, 5)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 0)),
+            Offset: 0,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 2,
+            Closed: false
+        }) as Polyline2D;
+        expect(reversedOutput.segments.filter((segment): segment is Arc2D => segment instanceof Arc2D && Math.abs(segment.radius - 2) < 1e-8)).toHaveLength(1);
+    });
+
+    it('miters and fillets line-arc joins for inset and outset offsets', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const arc = new DrawnDesignElement({ id: 'offset-side-arc' });
+        arc.outputShape = new Arc2D(new Point2D(0, 5), 5, 270, 360, 1);
+        const execute = (offset: number, cornerRadius: number) => new ToolOffsetPolyLine('TOPL').execute(
+            new DrawnDesignElement({ id: `offset-${offset}-${cornerRadius}` }),
+            {
+                Sources: [makePoint('offset-start', 0, -10), makePoint('offset-join', 0, 0), arc],
+                Centroid: new ReferencePoint2D(new Point2D(10, 0)),
+                Offset: offset,
+                StartOffset: 0,
+                EndOffset: 0,
+                CornerRadius: cornerRadius,
+                Closed: false
+            }
+        ) as Polyline2D;
+
+        for (const offset of [-1, 1]) {
+            const sharp = execute(offset, 0);
+            expect(sharp.segments).toHaveLength(2);
+            const sharpArc = sharp.segments[1] as Arc2D;
+            const sharpArcStart = new Point2D(
+                sharpArc.center.x + sharpArc.radius * Math.cos(sharpArc.startAngleD * Math.PI / 180),
+                sharpArc.center.y + sharpArc.radius * Math.sin(sharpArc.startAngleD * Math.PI / 180)
+            );
+            expect(sharp.segments[0].end.x).toBeCloseTo(sharpArcStart.x);
+            expect(sharp.segments[0].end.y).toBeCloseTo(sharpArcStart.y);
+
+            const rounded = execute(offset, 1.5);
+            const fillets = rounded.segments.filter((segment): segment is Arc2D =>
+                segment instanceof Arc2D && Math.abs(segment.radius - 1.5) < 1e-8
+            );
+            expect(fillets).toHaveLength(1);
+            expect(GeometryUtils.normalizeDegrees((fillets[0].endAngleD - fillets[0].startAngleD) * fillets[0].sweepDirection)
+            ).toBeLessThanOrEqual(180);
+        }
+    });
+
+    it('miters the point-side line after an arc instead of leaving a bevel', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const arc = new DrawnDesignElement({ id: 'point-side-arc' });
+        arc.outputShape = new Arc2D(new Point2D(0, 5), 5, 270, 360, 1);
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'point-side-offset' }), {
+            Sources: [arc, makePoint('after-arc', 10, 5), makePoint('after-corner', 10, 15)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 10)),
+            Offset: 1,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 0,
+            Closed: false
+        }) as Polyline2D;
+
+        expect(output.segments).toHaveLength(3);
+        expect(output.segments[1].end.x).toBeCloseTo(output.segments[2].start.x);
+        expect(output.segments[1].end.y).toBeCloseTo(output.segments[2].start.y);
+
+        const rounded = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'rounded-point-side-offset' }), {
+            Sources: [arc, makePoint('rounded-after-arc', 10, 5), makePoint('rounded-after-corner', 10, 15)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 10)),
+            Offset: 1,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 1.5,
+            Closed: false
+        }) as Polyline2D;
+        const fillets = rounded.segments.filter((segment): segment is Arc2D =>
+            segment instanceof Arc2D && Math.abs(segment.radius - 1.5) < 1e-8
+        );
+        expect(fillets).toHaveLength(2);
+        for (const fillet of fillets) {
+            expect(GeometryUtils.normalizeDegrees((fillet.endAngleD - fillet.startAngleD) * fillet.sweepDirection))
+                .toBeLessThanOrEqual(180);
+        }
+    });
+
+    it('closes an open source path and ignores start and end offsets', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'closed-offset' }), {
+            Sources: [makePoint('a', 0, 0), makePoint('b', 10, 0), makePoint('c', 10, 10)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 0)),
+            Offset: 0,
+            StartOffset: 100,
+            EndOffset: 100,
+            CornerRadius: 1
+        }) as Polyline2D;
+
+        expect(output.end.x).toBeCloseTo(output.start.x);
+        expect(output.end.y).toBeCloseTo(output.start.y);
+        expect(output.segments.filter(segment => segment instanceof Arc2D)).toHaveLength(3);
+    });
+
+    it('keeps an already closed source path closed', () => {
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({ id });
+            element.outputShape = new ReferencePoint2D(new Point2D(x, y), id);
+            element.setReferencePoint(new Point2D(x, y));
+            return element;
+        };
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'already-closed' }), {
+            Sources: [makePoint('a', 0, 0), makePoint('b', 10, 0), makePoint('c', 10, 10), makePoint('a-again', 0, 0)],
+            Centroid: new ReferencePoint2D(new Point2D(0, 0)),
+            Offset: 0,
+            StartOffset: 50,
+            EndOffset: 50,
+            CornerRadius: 1,
+            Closed: true
+        }) as Polyline2D;
+
+        expect(output.end.x).toBeCloseTo(output.start.x);
+        expect(output.end.y).toBeCloseTo(output.start.y);
+        expect(output.segments.filter(segment => segment instanceof Arc2D)).toHaveLength(3);
     });
 });
 
