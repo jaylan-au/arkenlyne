@@ -947,6 +947,81 @@ export class ToolArcFromCenterRadiusAngles extends DrawingTool {
         return arc;
     }
 }
+
+export class ToolArcFrom3Points extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Arc from 3 Points";
+        this.description = "Creates an arc that passes through three reference points.";
+        this.icon = "icon-arc-from-3-points";
+        this.category = "Arc";
+        this.addReferencePointParameter("PointA", "Start Point");
+        this.addReferencePointParameter("PointB", "Through Point");
+        this.addReferencePointParameter("PointC", "End Point");
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const pointA = this.resolveInputParameterValue(inputParameters.PointA, "PointA", designElement.id);
+        const pointB = this.resolveInputParameterValue(inputParameters.PointB, "PointB", designElement.id);
+        const pointC = this.resolveInputParameterValue(inputParameters.PointC, "PointC", designElement.id);
+        if (!(pointA instanceof ReferencePoint2D) || !(pointB instanceof ReferencePoint2D) ||
+            !(pointC instanceof ReferencePoint2D)) {
+            throw new Error("Three reference points are required to create an arc.");
+        }
+
+        const a = pointA.point;
+        const b = pointB.point;
+        const c = pointC.point;
+        if (![a.x, a.y, b.x, b.y, c.x, c.y].every(Number.isFinite)) {
+            throw new Error("Arc reference point coordinates must be finite.");
+        }
+
+        const scale = Math.max(
+            Math.abs(b.x - a.x), Math.abs(b.y - a.y),
+            Math.abs(c.x - a.x), Math.abs(c.y - a.y),
+            Math.abs(c.x - b.x), Math.abs(c.y - b.y)
+        );
+        if (scale === 0 || !Number.isFinite(scale)) {
+            throw new Error("The three arc points must be distinct and not co-linear.");
+        }
+
+        const abX = (b.x - a.x) / scale;
+        const abY = (b.y - a.y) / scale;
+        const acX = (c.x - a.x) / scale;
+        const acY = (c.y - a.y) / scale;
+        const bcX = (c.x - b.x) / scale;
+        const bcY = (c.y - b.y) / scale;
+        const cross = abX * acY - abY * acX;
+        const largestEdgeSquared = Math.max(
+            abX * abX + abY * abY,
+            acX * acX + acY * acY,
+            bcX * bcX + bcY * bcY
+        );
+        if (Math.abs(cross) <= 1e-6 * largestEdgeSquared) {
+            throw new Error("The three arc points must not be co-linear or nearly co-linear.");
+        }
+
+        const determinant = 2 * cross;
+        const abSquared = abX * abX + abY * abY;
+        const acSquared = acX * acX + acY * acY;
+        const center = new Point2D(
+            a.x + scale * (abSquared * acY - acSquared * abY) / determinant,
+            a.y + scale * (abX * acSquared - acX * abSquared) / determinant
+        );
+        const startAngle = Math.atan2(a.y - center.y, a.x - center.x) * 180 / Math.PI;
+        const throughAngle = Math.atan2(b.y - center.y, b.x - center.x) * 180 / Math.PI;
+        const endAngle = Math.atan2(c.y - center.y, c.x - center.x) * 180 / Math.PI;
+        const ccwThroughSweep = ((throughAngle - startAngle) % 360 + 360) % 360;
+        const ccwEndSweep = ((endAngle - startAngle) % 360 + 360) % 360;
+        const arc = new Arc2D(center, Math.hypot(a.x - center.x, a.y - center.y), startAngle, endAngle,
+            ccwThroughSweep <= ccwEndSweep ? 1 : -1);
+
+        designElement.setReferencePoint(center);
+        designElement.setOutputShape(arc);
+        return arc;
+    }
+}
+
 //TODO create a tool that creates an arc using two points and a specified height
 export class ToolArcBetweenPointsWithHeight extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {

@@ -4,7 +4,7 @@ import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDist
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
-import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolFilletBetweenLines } from './tools';
+import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolFilletBetweenLines } from './tools';
 
 describe('DrawnDesignElement input updates', () => {
     it('uses a configurable standard style for reference points', () => {
@@ -784,6 +784,29 @@ describe('DrawnDesignElement input updates', () => {
         ]);
 
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([firstParameter]);
+    });
+});
+
+describe('ToolArcFrom3Points', () => {
+    it('creates the arc through the middle point and rejects collinear or nearly collinear points', () => {
+        const tool = new ToolArcFrom3Points('TA3P');
+        const element = new DrawnDesignElement({ id: 'arc-3-points' });
+        const createPoint = (x: number, y: number) => new ReferencePoint2D(new Point2D(x, y));
+        const inputs = (middleY: number) => ({
+            PointA: createPoint(1, 0),
+            PointB: createPoint(0, middleY),
+            PointC: createPoint(-1, 0)
+        });
+
+        const arc = tool.execute(element, inputs(1)) as Arc2D;
+        expect(arc).toBeInstanceOf(Arc2D);
+        expect(arc.center.x).toBeCloseTo(0);
+        expect(arc.center.y).toBeCloseTo(0);
+        expect(arc.radius).toBeCloseTo(1);
+        expect(arc.sweepDirection).toBe(1);
+
+        expect(() => tool.execute(element, inputs(0))).toThrow(/co-linear/);
+        expect(() => tool.execute(element, inputs(1e-8))).toThrow(/nearly co-linear/);
     });
 });
 

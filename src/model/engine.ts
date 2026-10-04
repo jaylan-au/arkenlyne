@@ -5,6 +5,7 @@ import {
     ToolArcBetweenPointsWithHeight,
     ToolArcWaveBetweenPoints,
     ToolArcFromCenterRadiusAngles,
+    ToolArcFrom3Points,
     ToolFilletBetweenLines,
     ToolPointAbsolute,
     ToolPointAtAngleAndDistance,
@@ -1463,6 +1464,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolPointAtArcIntersection('TPAI'));
         this.addToolToLibrary(new ToolPointAtLineArcIntersection('TPLAI'));
         this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
+        this.addToolToLibrary(new ToolArcFrom3Points('TA3P'));
         this.addToolToLibrary(new ToolArcBetweenPointsWithHeight('TABPWH'));
         this.addToolToLibrary(new ToolArcWaveBetweenPoints('TAWP'));
         this.addToolToLibrary(new ToolFilletBetweenLines('TFBL'));

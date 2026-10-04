@@ -18,6 +18,7 @@ import pointArcIntersectionIcon from '../assets/icon-point-arc-intersection.svg'
 import pointLineArcIntersectionIcon from '../assets/icon-point-line-arc-intersection.svg';
 import pointTangentToArcEndIcon from '../assets/icon-point-tangent-arc-end.svg';
 import arcCenterRadiusAnglesIcon from '../assets/icon-arc-center-radius-angles.svg';
+import arcFrom3PointsIcon from '../assets/icon-arc-from-3-points.svg';
 import arcBetweenPointsHeightIcon from '../assets/icon-arc-between-points-height.svg';
 import arcWaveBetweenPointsIcon from '../assets/icon-arc-wave-between-points.svg';
 import arcFilletBetweenLinesIcon from '../assets/icon-arc-fillet-between-lines.svg';
@@ -122,6 +123,7 @@ const toolIcons: Record<string, string> = {
     'icon-point-line-arc-intersection': pointLineArcIntersectionIcon,
     'icon-point-tangent-arc-end': pointTangentToArcEndIcon,
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
+    'icon-arc-from-3-points': arcFrom3PointsIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
     'icon-arc-wave-between-points': arcWaveBetweenPointsIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
