@@ -36,7 +36,12 @@ For task-oriented usage instructions, see the [User Guide](docs/user-guide.md).
 
 ## Code Layout
 
-- `src/index.tsx` — application shell, navigation, file actions, and design workspace wiring
+- `src/index.tsx` — initializes the design engine and mounts the app
+- `src/ui/app.tsx` — application shell, routing, global UI state, and file actions
+- `src/ui/design-workspace.tsx` — design workspace, inspector, and tool palette
+- `src/ui/design-control-toolbar.tsx` — movable, corner-snapping toolbar and default style selector
+- `src/ui/tool-creation.ts` — multi-step tool selection and design-element creation
+- `src/ui/splash-screen.tsx` — new/load/template entry screen
 - `src/model/engine.ts` — application-facing design engine and canvas coordination
 - `src/model/model.ts` — design-file, element, style, and dependency model
 - `src/model/shapes.ts` and `src/model/geometry.ts` — shape and geometric primitives

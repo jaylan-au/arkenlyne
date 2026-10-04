@@ -1,0 +1,264 @@
+import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '../model/engine';
+import { DrawnDesignElement, DrawingTool, DrawingToolParameter, DesignStyle, ToolInputParameterType } from '../model/model';
+import { ReferencePoint2D } from '../model/shapes';
+import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateCopy } from '../model/tools';
+
+export type ToolCreationSession = {
+    tool: DrawingTool;
+    referenceParameters: DrawingToolParameter[];
+    referenceSelections: DesignAreaSelection[];
+    singleElementParameters: DrawingToolParameter[];
+    singleElementSelections: DrawnDesignElement[];
+    singleElementSelectionIndex: number;
+    elementParameters: DrawingToolParameter[];
+    elementSelections: DrawnDesignElement[][];
+    elementSelectionIndex: number;
+    creationValueParameters?: DrawingToolParameter[];
+    creationValues?: Record<string, any>;
+};
+
+export function isAggregateTransformTool(tool: DrawingTool): tool is ToolTranslateCopy | ToolRotateCopy | ToolReflectCopy {
+    return tool instanceof ToolTranslateCopy || tool instanceof ToolRotateCopy || tool instanceof ToolReflectCopy;
+}
+
+type ToolCreationCallbacks = {
+    getSession: () => ToolCreationSession | undefined;
+    setSession: (session: ToolCreationSession | undefined, callback?: () => void) => void;
+    getDefaultStyleName: () => string;
+    onCreated: (element?: DrawnDesignElement) => void;
+    onError: (message: string) => void;
+};
+
+export class ToolCreationController {
+    constructor(private engine: PatternEngine, private callbacks: ToolCreationCallbacks) {}
+
+    start = (tool: DrawingTool) => {
+        this.engine.cancelDesignAreaSelection();
+        const referenceParameters = tool.getToolParameters().filter(
+            parameter => parameter.inputType === ToolInputParameterType.REFERENCEPOINT
+        );
+        const singleElementParameters = tool.getToolParameters().filter(
+            parameter => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENT
+        );
+        const elementParameters = tool.getToolParameters().filter(
+            parameter => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
+        );
+        const creationValueParameters = isAggregateTransformTool(tool)
+            ? tool.getToolParameters().filter(parameter => parameter.inputType === ToolInputParameterType.NUMBER)
+            : undefined;
+        const creationValues = creationValueParameters
+            ? Object.fromEntries(creationValueParameters.map(parameter => [parameter.id, parameter.defaultValue ?? '']))
+            : undefined;
+        const session: ToolCreationSession = {
+            tool,
+            referenceParameters,
+            referenceSelections: [],
+            singleElementParameters,
+            singleElementSelections: [],
+            singleElementSelectionIndex: 0,
+            elementParameters,
+            elementSelections: [],
+            elementSelectionIndex: 0,
+            creationValueParameters,
+            creationValues
+        };
+
+        if (referenceParameters.length === 0 && singleElementParameters.length === 0 && elementParameters.length === 0) {
+            this.createElement(session);
+            return;
+        }
+
+        this.callbacks.setSession(session, referenceParameters.length
+            ? this.beginNextReferenceSelection
+            : singleElementParameters.length
+                ? this.beginNextSingleElementSelection
+                : this.beginNextDesignElementsSelection);
+    };
+
+    updateCreationParameter = (paramId: string, value: any) => {
+        const session = this.callbacks.getSession();
+        if (!session) return;
+        this.callbacks.setSession({
+            ...session,
+            creationValues: { ...session.creationValues, [paramId]: value }
+        });
+    };
+
+    private beginNextReferenceSelection = () => {
+        const session = this.callbacks.getSession();
+        if (!session) return;
+        const requiresReferencePoint = session.tool instanceof ToolRotateCopy || session.tool instanceof ToolReflectCopy;
+        this.engine.beginDesignAreaSelection(
+            requiresReferencePoint ? DesignAreaSelectMode.REFERENCE_POINT : DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION,
+            this.handleReferencePointSelected
+        );
+    };
+
+    private handleReferencePointSelected = (selection: DesignAreaSelection) => {
+        const session = this.callbacks.getSession();
+        if (!session) return;
+        const updatedSession = { ...session, referenceSelections: [...session.referenceSelections, selection] };
+        if (updatedSession.referenceSelections.length === session.referenceParameters.length) {
+            if (session.singleElementParameters.length) {
+                this.callbacks.setSession(updatedSession, this.beginNextSingleElementSelection);
+            } else if (session.elementParameters.length) {
+                this.callbacks.setSession(updatedSession, this.beginNextDesignElementsSelection);
+            } else {
+                this.createElement(updatedSession);
+            }
+        } else {
+            this.callbacks.setSession(updatedSession, this.beginNextReferenceSelection);
+        }
+    };
+
+    private beginNextSingleElementSelection = () => {
+        const session = this.callbacks.getSession();
+        const parameter = session?.singleElementParameters[session.singleElementSelectionIndex];
+        if (!session || !parameter) return;
+        const scope = parameter.acceptedOutputShapeType
+            ? this.engine.designServices.designElements.filter(
+                (element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
+                    element.outputShapeType === parameter.acceptedOutputShapeType
+            )
+            : undefined;
+        this.engine.beginDesignAreaSelection(
+            DesignAreaSelectMode.DESIGN_ELEMENTS,
+            this.handleSingleDesignElementSelected,
+            scope
+        );
+    };
+
+    private handleSingleDesignElementSelected = (selection: DesignAreaSelection) => {
+        const session = this.callbacks.getSession();
+        if (!session || !(selection instanceof DrawnDesignElement)) return;
+        const singleElementSelections = [...session.singleElementSelections, selection];
+        const singleElementSelectionIndex = session.singleElementSelectionIndex + 1;
+        const updatedSession = { ...session, singleElementSelections, singleElementSelectionIndex };
+        if (singleElementSelectionIndex < session.singleElementParameters.length) {
+            this.callbacks.setSession(updatedSession, this.beginNextSingleElementSelection);
+        } else if (session.elementParameters.length) {
+            this.callbacks.setSession(updatedSession, this.beginNextDesignElementsSelection);
+        } else {
+            this.createElement(updatedSession);
+        }
+    };
+
+    private beginNextDesignElementsSelection = () => {
+        const session = this.callbacks.getSession();
+        const parameter = session?.elementParameters[session.elementSelectionIndex];
+        if (!session || !parameter) return;
+        const scope = isAggregateTransformTool(session.tool)
+            ? this.engine.designServices.designElements.filter(element =>
+                !element.designBoard || element.designBoard === this.engine.currentDesignBoard
+            )
+            : undefined;
+        const acceptedOutputShapeType = parameter.acceptedOutputShapeType;
+        const selectionScope = acceptedOutputShapeType
+            ? (scope ?? this.engine.designServices.designElements).filter(
+                (element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
+                    element.outputShapeType === acceptedOutputShapeType
+            )
+            : scope;
+        this.engine.beginDesignElementsSelection(
+            this.handleDesignElementsSelected,
+            session.elementSelections[session.elementSelectionIndex] ?? [],
+            selectionScope
+        );
+    };
+
+    private handleDesignElementsSelected = (elements: DrawnDesignElement[]) => {
+        const session = this.callbacks.getSession();
+        if (!session) return;
+        if (elements.length === 0) {
+            this.callbacks.onError('Select at least one design element to continue.');
+            this.beginNextDesignElementsSelection();
+            return;
+        }
+        const elementSelections = [...session.elementSelections];
+        elementSelections[session.elementSelectionIndex] = elements;
+        const nextIndex = session.elementSelectionIndex + 1;
+        const updatedSession = { ...session, elementSelections, elementSelectionIndex: nextIndex };
+        if (nextIndex < session.elementParameters.length) {
+            this.callbacks.setSession(updatedSession, this.beginNextDesignElementsSelection);
+        } else {
+            this.createElement(updatedSession);
+        }
+    };
+
+    private applyDefaultStyle(element: DrawnDesignElement): void {
+        const style = this.engine.currentDesignFile?.styles.find(
+            item => item.styleName === this.callbacks.getDefaultStyleName()
+        );
+        if (style) element.designStyle = style;
+    }
+
+    private createElement = (session: ToolCreationSession) => {
+        try {
+            const referenceValues = session.referenceSelections.map(selection => {
+                if (selection instanceof ReferencePoint2D) {
+                    const owner = this.engine.designServices.designElements.find(
+                        element => element instanceof DrawnDesignElement &&
+                            (element.outputShape === selection || element.id === selection.label)
+                    );
+                    if (!(owner instanceof DrawnDesignElement)) {
+                        throw new Error('The selected reference point has no owning design element.');
+                    }
+                    return owner;
+                }
+
+                const pointTool = this.engine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute);
+                if (!pointTool) throw new Error('The absolute point tool is unavailable.');
+                const pointElement = this.engine.startNewDesignElement(pointTool, this.engine.currentDesignBoard) as DrawnDesignElement;
+                this.applyDefaultStyle(pointElement);
+                pointElement.setInputParameterValue('X', selection.x, false);
+                pointElement.setInputParameterValue('Y', selection.y, false);
+                this.engine.applyDataChange(pointElement);
+                if (!(pointElement.outputShape instanceof ReferencePoint2D)) {
+                    throw new Error('Could not create a reference point at that location.');
+                }
+                return pointElement;
+            });
+
+            if (isAggregateTransformTool(session.tool)) {
+                const parameters = Object.fromEntries(
+                    (session.creationValueParameters ?? []).map(parameter => [
+                        parameter.id,
+                        Number(session.creationValues?.[parameter.id])
+                    ])
+                );
+                const controlElements = referenceValues.filter(
+                    (element): element is DrawnDesignElement => element instanceof DrawnDesignElement
+                );
+                const copies = this.engine.createTransformedCopies(
+                    session.tool.id,
+                    session.elementSelections[0] ?? [],
+                    parameters,
+                    controlElements
+                );
+                this.callbacks.onCreated(copies[0]);
+                return;
+            }
+
+            const designElement = this.engine.startNewDesignElement(
+                session.tool,
+                this.engine.currentDesignBoard
+            ) as DrawnDesignElement;
+            this.applyDefaultStyle(designElement);
+            session.referenceParameters.forEach((parameter, index) => {
+                designElement.setInputParameterValue(parameter.id, referenceValues[index], false);
+            });
+            session.singleElementParameters.forEach((parameter, index) => {
+                designElement.setInputParameterValue(parameter.id, session.singleElementSelections[index], false);
+            });
+            session.elementParameters.forEach((parameter, index) => {
+                designElement.setInputParameterValue(parameter.id, session.elementSelections[index] ?? [], false);
+            });
+            this.engine.applyDataChange(designElement);
+            this.callbacks.onCreated(designElement);
+        } catch (error) {
+            this.engine.cancelDesignAreaSelection();
+            this.callbacks.setSession(undefined);
+            this.callbacks.onError(error instanceof Error ? error.message : 'Could not create the design element.');
+        }
+    };
+}

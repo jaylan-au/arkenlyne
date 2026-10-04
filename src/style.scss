@@ -1542,8 +1542,7 @@ body.pattern-print-page-active #app {
     cursor: grab;
 }
 
-.design-control-toolbar.is-dragging .design-control-toolbar-handle,
-.design-control-toolbar.is-dragging .design-control-toolbar-icon[aria-label="Expand toolbar"] {
+.design-control-toolbar.is-dragging .design-control-toolbar-handle {
     cursor: grabbing;
 }
 

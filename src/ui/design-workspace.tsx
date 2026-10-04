@@ -1,0 +1,141 @@
+import { h } from 'preact';
+import { PatternEngine } from '../model/engine';
+import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor } from '../model/model';
+import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton } from './ui-components';
+import { DesignControlToolbar } from './design-control-toolbar';
+import type { ToolCreationSession } from './tool-creation';
+
+export type DesignWorkspaceProps = {
+    path?: string;
+    patternEngine: PatternEngine;
+    selectedElement?: DrawnDesignElement;
+    focusExpressionParameterRequest: number;
+    designStyles: DesignStyle[];
+    toolPalettePosition: { x: number; y: number };
+    isToolPaletteDragging: boolean;
+    defaultDesignStyleName: string;
+    creationSession?: ToolCreationSession;
+    toolPaletteRef: (element: HTMLDivElement | null) => void;
+    onToolSelect: (tool: DrawingTool) => void;
+    onDefaultDesignStyleChange: (styleName: string) => void;
+    onParameterChange: (paramId: string, value: any) => void;
+    onParameterCommit: () => void;
+    onDesignElementsSelect: (paramId: string, value: any, append?: boolean) => void;
+    onCreationParameterChange: (paramId: string, value: any) => void;
+    onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
+    onElementDelete: (element: DrawnDesignElement) => void;
+    onZoomToFit: () => void;
+    onToolPalettePointerDown: (event: PointerEvent) => void;
+    onToolPalettePointerMove: (event: PointerEvent) => void;
+    onToolPalettePointerUp: (event: PointerEvent) => void;
+    onToolPaletteKeyDown: (event: KeyboardEvent) => void;
+};
+
+export function DesignWorkspace(props: DesignWorkspaceProps) {
+    const {
+        patternEngine,
+        selectedElement,
+        toolPalettePosition,
+        isToolPaletteDragging,
+        creationSession
+    } = props;
+    const nextReferenceParameter = creationSession?.referenceParameters[creationSession.referenceSelections.length];
+    const nextSingleElementParameter = creationSession && !nextReferenceParameter
+        ? creationSession.singleElementParameters[creationSession.singleElementSelectionIndex]
+        : undefined;
+    const nextDesignElementsParameter = creationSession && !nextReferenceParameter && !nextSingleElementParameter
+        ? creationSession.elementParameters[creationSession.elementSelectionIndex]
+        : undefined;
+
+    return (
+        <>
+            <div class="sidebar-right">
+                <SidebarSection title="Property Inspector">
+                    <PropertyInspector
+                        selectedElement={selectedElement}
+                        focusExpressionParameterRequest={props.focusExpressionParameterRequest}
+                        designStyles={props.designStyles}
+                        onParameterChange={props.onParameterChange}
+                        onParameterCommit={props.onParameterCommit}
+                        onDesignElementsSelect={props.onDesignElementsSelect}
+                        onStyleChange={props.onStyleChange}
+                        onElementDelete={props.onElementDelete}
+                        getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
+                    />
+                </SidebarSection>
+                <SidebarSection title="Find Element" initiallyOpen={false}>
+                    <div class="element-search-controls">
+                        <ElementSearch
+                            elements={patternEngine.designServices.designElements.filter(
+                                (element): element is DrawnDesignElement =>
+                                    element instanceof DrawnDesignElement && !!element.outputShape
+                            )}
+                            onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
+                        />
+                        <ZoomToFitButton onZoomToFit={props.onZoomToFit} />
+                    </div>
+                </SidebarSection>
+            </div>
+            <DesignControlToolbar
+                designElement={patternEngine.displayElement}
+                designStyles={props.designStyles}
+                defaultDesignStyleName={props.defaultDesignStyleName}
+                onDefaultDesignStyleChange={props.onDefaultDesignStyleChange}
+            />
+            <div
+                ref={props.toolPaletteRef}
+                class={`floating-tool-palette${isToolPaletteDragging ? ' is-dragging' : ''}`}
+                style={{ left: `${toolPalettePosition.x}px`, top: `${toolPalettePosition.y}px` }}
+            >
+                <button
+                    type="button"
+                    class="floating-tool-palette-handle"
+                    aria-label="Move tool palette"
+                    onPointerDown={props.onToolPalettePointerDown}
+                    onPointerMove={props.onToolPalettePointerMove}
+                    onPointerUp={props.onToolPalettePointerUp}
+                    onPointerCancel={props.onToolPalettePointerUp}
+                    onKeyDown={props.onToolPaletteKeyDown}
+                >
+                    Tool Palette
+                </button>
+                <div class="floating-tool-palette-content">
+                    {nextReferenceParameter && (
+                        <div class="tool-creation-prompt" role="status">
+                            Select {nextReferenceParameter.name} from a reference point, or hold Shift and click a canvas location. Press Esc to cancel.
+                        </div>
+                    )}
+                    {nextDesignElementsParameter && (
+                        <div class="tool-creation-prompt" role="status">
+                            {creationSession?.creationValueParameters?.map(parameter => (
+                                <label class="tool-creation-value" key={parameter.id}>
+                                    <span>{parameter.name}</span>
+                                    <input
+                                        type="number"
+                                        value={creationSession.creationValues?.[parameter.id] ?? ''}
+                                        step="any"
+                                        onInput={event => props.onCreationParameterChange(
+                                            parameter.id,
+                                            (event.currentTarget as HTMLInputElement).value
+                                        )}
+                                    />
+                                </label>
+                            ))}
+                            Select {nextDesignElementsParameter.name} by clicking or dragging over design elements. Press Enter to finish, or Esc to cancel.
+                        </div>
+                    )}
+                    {nextSingleElementParameter && (
+                        <div class="tool-creation-prompt" role="status">
+                            Select {nextSingleElementParameter.name} by clicking a design element. Press Esc to cancel.
+                        </div>
+                    )}
+                    <ToolPalette
+                        tools={patternEngine.getToolLibrary()}
+                        onToolSelect={props.onToolSelect}
+                        buttonSize={32}
+                    />
+                </div>
+            </div>
+        </>
+    );
+}
