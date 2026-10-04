@@ -1,0 +1,157 @@
+import { DesignElement } from "./design-element";
+import type { DesignServicesContainer } from "./design-services";
+import { Point2D } from "./geometry";
+import { Arc2D, Circle2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { ValueExpression } from "./value-expression";
+
+export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
+    if (value === null || value === undefined || typeof value !== 'object') return value;
+    if (value instanceof ValueExpression) return value.toJSONForSave(orderInDesign);
+    if (value instanceof DesignElement) return { type: 'design-element-reference', id: value.id };
+    if (value instanceof ReferencePoint2D) {
+        return value.label
+            ? { type: 'design-element-reference', id: value.label }
+            : { type: 'reference-point', x: value.point.x, y: value.point.y };
+    }
+    if (typeof value.id === 'string') return { type: 'design-element-reference', id: value.id };
+    if (seen.has(value)) throw new Error('Cannot serialize a cyclic object without an ID.');
+    seen.add(value);
+    if (Array.isArray(value)) {
+        const result = value.map(item => serializeDesignValue(item, orderInDesign, seen));
+        seen.delete(value);
+        return result;
+    }
+    const result: Record<string, any> = {};
+    for (const [key, item] of Object.entries(value)) {
+        if (key === 'designServices' || key === 'drawingTool' || key === 'designBoard') continue;
+        result[key] = serializeDesignValue(item, orderInDesign, seen);
+    }
+    seen.delete(value);
+    return result;
+}
+
+export function restoreDesignValue(value: any, elementsById: Map<string, DesignElement>, designServices: DesignServicesContainer): any {
+    if (value === null || value === undefined || typeof value !== 'object') return value;
+    if (value.type === 'value-expression') {
+        return ValueExpression.fromJSONForLoad(value, { designServices });
+    }
+    if (value.type === 'design-element-reference') {
+        const reference = elementsById.get(value.id);
+        if (!reference) throw new Error(`Missing referenced design element "${value.id}".`);
+        return reference;
+    }
+    if (value.type === 'reference-point') {
+        return new ReferencePoint2D(new Point2D(value.x, value.y));
+    }
+    if (Array.isArray(value)) return value.map(item => restoreDesignValue(item, elementsById, designServices));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [
+        key,
+        restoreDesignValue(item, elementsById, designServices)
+    ]));
+}
+
+export function serializeOutputShape(shape: Shape2D | undefined): Record<string, any> | undefined {
+    if (shape instanceof Polyline2D) {
+        return {
+            type: 'Polyline',
+            start: { x: shape.start.x, y: shape.start.y },
+            end: { x: shape.end.x, y: shape.end.y },
+            segments: shape.segments.map(segment => serializeOutputShape(segment))
+        };
+    }
+    if (shape instanceof Arc2D) {
+        return {
+            type: 'Arc',
+            center: { x: shape.center.x, y: shape.center.y },
+            radius: shape.radius,
+            startAngleD: shape.startAngleD,
+            endAngleD: shape.endAngleD,
+            sweepDirection: shape.sweepDirection,
+            isFullCircle: shape.isFullCircle
+        };
+    }
+    if (shape instanceof Circle2D) {
+        return { type: 'Circle', center: { x: shape.center.x, y: shape.center.y }, radius: shape.radius };
+    }
+    if (shape instanceof Line2D) {
+        return {
+            type: 'Line',
+            start: { x: shape.start.x, y: shape.start.y },
+            end: { x: shape.end.x, y: shape.end.y }
+        };
+    }
+    if (shape instanceof ReferencePoint2D) {
+        return { type: 'Point', point: { x: shape.point.x, y: shape.point.y }, pointRadius: shape.pointRadius };
+    }
+    if (shape instanceof Text2D) {
+        return {
+            type: 'Text',
+            position: { x: shape.position.x, y: shape.position.y },
+            text: shape.text,
+            rotationD: shape.rotationD,
+            mirrored: shape.mirrored,
+            rotationPivot: shape.rotationPivot && { x: shape.rotationPivot.x, y: shape.rotationPivot.y }
+        };
+    }
+    if (shape instanceof ShapeGroup2D) {
+        const arcs = [...shape.shapes.entries()].filter(([, child]) => child instanceof Arc2D);
+        return arcs.length
+            ? { type: 'Group', shapes: Object.fromEntries(arcs.map(([key, child]) => [key, serializeOutputShape(child)])) }
+            : undefined;
+    }
+    return undefined;
+}
+
+export function restoreOutputShape(data: any): Shape2D | undefined {
+    const point = (value: any) => Number.isFinite(value?.x) && Number.isFinite(value?.y)
+        ? new Point2D(value.x, value.y)
+        : undefined;
+    const center = point(data?.center);
+    if (data?.type === 'Arc' && center && Number.isFinite(data.radius) &&
+        Number.isFinite(data.startAngleD) && Number.isFinite(data.endAngleD)) {
+        return new Arc2D(center, data.radius, data.startAngleD, data.endAngleD,
+            data.sweepDirection === -1 ? -1 : 1, data.isFullCircle === true);
+    }
+    if (data?.type === 'Circle' && center && Number.isFinite(data.radius)) {
+        return new Circle2D(center, data.radius);
+    }
+    if (data?.type === 'Line') {
+        const start = point(data.start);
+        const end = point(data.end);
+        if (start && end) return new Line2D(start, end);
+    }
+    if (data?.type === 'Polyline' && Array.isArray(data.segments)) {
+        const start = point(data.start);
+        const end = point(data.end);
+        const segments = data.segments.map((segment: any) => restoreOutputShape(segment));
+        if (start && end && segments.length > 0 && segments.every(
+            (segment: Shape2D | undefined): segment is Line2D | Arc2D => segment instanceof Line2D || segment instanceof Arc2D
+        )) {
+            return new Polyline2D(start, end, segments);
+        }
+    }
+    if (data?.type === 'Point') {
+        const position = point(data.point);
+        if (position) {
+            const output = new ReferencePoint2D(position);
+            if (Number.isFinite(data.pointRadius)) output.pointRadius = data.pointRadius;
+            return output;
+        }
+    }
+    if (data?.type === 'Text') {
+        const position = point(data.position);
+        if (position && typeof data.text === 'string') {
+            return new Text2D(position, data.text, Number.isFinite(data.rotationD) ? data.rotationD : 0,
+                data.mirrored === true, point(data.rotationPivot));
+        }
+    }
+    if (data?.type === 'Group' && data.shapes && typeof data.shapes === 'object') {
+        const shapes = new Map<string, Shape2D>();
+        for (const [key, childData] of Object.entries(data.shapes)) {
+            const child = restoreOutputShape(childData);
+            if (child instanceof Arc2D) shapes.set(key, child);
+        }
+        if (shapes.size) return new ShapeGroup2D(shapes);
+    }
+    return undefined;
+}
