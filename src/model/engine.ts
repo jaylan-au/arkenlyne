@@ -9,6 +9,7 @@ import {
     ToolOffsetPolyLine,
     ToolFilletBetweenLines,
     ToolPointAbsolute,
+    ToolPointAtCentroid,
     ToolPointAtAngleAndDistance,
     ToolPointAtAngleAndDistanceFromLine,
     ToolPointBisector,
@@ -1460,6 +1461,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolRotateCopy("TROTATE"));
         this.addToolToLibrary(new ToolReflectCopy("TREFLECT"));
         this.addToolToLibrary(new ToolPointAbsolute('TPA'));
+        this.addToolToLibrary(new ToolPointAtCentroid('TPAC'));
         this.addToolToLibrary(new ToolTextAtPoint('TTAP'));
         this.addToolToLibrary(new ToolPrintedMarkerPoint('TPMP'));
         this.addToolToLibrary(new ToolPointDeltaXY('TPDXY'));

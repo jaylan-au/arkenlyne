@@ -5,6 +5,7 @@ import type { ExpressionBuilderContext } from '../model/engine';
 import type { ExpressionScopeItem } from '../model/expression-functions';
 import { ReferencePoint2D } from '../model/shapes';
 import pointAbsoluteIcon from '../assets/icon-point-absolute.svg';
+import pointCentroidIcon from '../assets/icon-point-centroid.svg';
 import textAtPointIcon from '../assets/icon-text-at-point.svg';
 import pointDeltaXYIcon from '../assets/icon-point-delta-xy.svg';
 import pointAngleDistanceIcon from '../assets/icon-point-angle-distance.svg';
@@ -111,6 +112,7 @@ export class ElementSearch extends Component<{
 
 const toolIcons: Record<string, string> = {
     'icon-point-absolute': pointAbsoluteIcon,
+    'icon-point-centroid': pointCentroidIcon,
     'icon-text-at-point': textAtPointIcon,
     'icon-point-delta-xy': pointDeltaXYIcon,
     'icon-point-angle-distance': pointAngleDistanceIcon,

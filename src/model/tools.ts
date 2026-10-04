@@ -63,6 +63,37 @@ export class ToolPointAbsolute extends DrawingTool {
 
 }
 
+export class ToolPointAtCentroid extends DrawingTool {
+    constructor(id: string, init?: Partial<DrawingTool>) {
+        super(id, init);
+        this.name = "Point at Centroid";
+        this.description = "Creates a reference point at the centroid of selected design-element reference points.";
+        this.icon = "icon-point-centroid";
+        this.category = "Point";
+        this.addDesignElementsParameter("Points", "Design Elements");
+    }
+
+    public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
+        const elements = this.resolveInputParameterValue(inputParameters.Points, "Points", designElement.id);
+        if (!Array.isArray(elements) || elements.length === 0 ||
+            !elements.every(element => element instanceof DrawnDesignElement && element.hasReferencePoint())) {
+            throw new Error("At least one design element with a finite reference point is required.");
+        }
+
+        const centroid = elements.reduce((sum: Point2D, element: DrawnDesignElement) => {
+            const referencePoint = element.getReferencePoint();
+            return new Point2D(sum.x + referencePoint.x, sum.y + referencePoint.y);
+        }, new Point2D(0, 0));
+        centroid.x /= elements.length;
+        centroid.y /= elements.length;
+
+        const output = new ReferencePoint2D(centroid, designElement.id);
+        designElement.setReferencePoint(centroid);
+        designElement.setOutputShape(output);
+        return output;
+    }
+}
+
 export class ToolPointDeltaXY extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);

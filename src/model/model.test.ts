@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
-import { ToolPointAbsolute, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
+import { ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
 import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
@@ -31,6 +31,30 @@ describe('DrawnDesignElement input updates', () => {
         expect(element.getEffectiveStyle()).toBe(designStyle.styleDescriptor);
         element.designStyle = undefined;
         expect(element.getEffectiveStyle()).toBe(localStyle);
+    });
+
+    it('places a point at the centroid of design-element reference points', () => {
+        const first = new DrawnDesignElement({ id: 'first-point' });
+        first.setOutputShape(new ReferencePoint2D(new Point2D(0, 0), first.id));
+        const second = new DrawnDesignElement({ id: 'second-point' });
+        second.setOutputShape(new ReferencePoint2D(new Point2D(12, 0), second.id));
+        const third = new DrawnDesignElement({ id: 'line-reference' });
+        third.setReferencePoint(new Point2D(6, 12));
+        third.setOutputShape(new Line2D(new Point2D(0, 12), new Point2D(12, 12)));
+        const outputElement = new DrawnDesignElement({ id: 'centroid' });
+        const output = new ToolPointAtCentroid('TPAC').execute(outputElement, { Points: [first, second, third] }) as ReferencePoint2D;
+
+        expect(output.point).toEqual(new Point2D(6, 4));
+        expect(outputElement.getReferencePoint()).toEqual(new Point2D(6, 4));
+        expect(outputElement.outputShape).toBe(output);
+    });
+
+    it('requires centroid inputs to have reference points', () => {
+        const tool = new ToolPointAtCentroid('TPAC');
+        const outputElement = new DrawnDesignElement({ id: 'centroid' });
+        expect(() => tool.execute(outputElement, { Points: [] })).toThrow(/At least one design element/);
+        expect(() => tool.execute(outputElement, { Points: [new DrawnDesignElement({ id: 'missing-reference' })] }))
+            .toThrow(/finite reference point/);
     });
 
     it('evaluates registered functions in design parameter scope', () => {
