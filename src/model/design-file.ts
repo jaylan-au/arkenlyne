@@ -23,6 +23,9 @@ import { PatternPieceElement } from "./pattern-piece-model";
 import type { PatternPiecePathItem } from "./pattern-piece-model";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
 
+export const DEFAULT_AUTO_SAVE_INTERVAL_MINUTES = 10;
+export const MIN_AUTO_SAVE_INTERVAL_MINUTES = 5;
+
 export class DesignBoard {
     boardName!: string;
     idPrefix!: string;
@@ -65,6 +68,7 @@ export class DesignFile {
     textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
     referencePointMarkerSizeRatio = 1.5;
     referencePointMarkerStrokeWidth = 1;
+    autoSaveIntervalMinutes = DEFAULT_AUTO_SAVE_INTERVAL_MINUTES;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
@@ -100,6 +104,10 @@ export class DesignFile {
         }
         if (!Number.isFinite(this.referencePointMarkerStrokeWidth) || this.referencePointMarkerStrokeWidth <= 0) {
             this.referencePointMarkerStrokeWidth = 1;
+        }
+        if (!Number.isFinite(this.autoSaveIntervalMinutes) || this.autoSaveIntervalMinutes < 0 ||
+            (this.autoSaveIntervalMinutes > 0 && this.autoSaveIntervalMinutes < MIN_AUTO_SAVE_INTERVAL_MINUTES)) {
+            this.autoSaveIntervalMinutes = 0;
         }
         this.printedOutputOptions = new PrintedOutputOptions(this.printedOutputOptions);
         this.designServices.designElements = this.designElements;
@@ -286,6 +294,7 @@ export class DesignFile {
             textElementFontFormat: { ...this.textElementFontFormat },
             referencePointMarkerSizeRatio: this.referencePointMarkerSizeRatio,
             referencePointMarkerStrokeWidth: this.referencePointMarkerStrokeWidth,
+            autoSaveIntervalMinutes: this.autoSaveIntervalMinutes,
             printedOutputOptions: {
                 ...this.printedOutputOptions,
                 margins: { ...this.printedOutputOptions.margins }
@@ -444,6 +453,7 @@ export class DesignFile {
             textElementFontFormat: data.textElementFontFormat,
             referencePointMarkerSizeRatio: data.referencePointMarkerSizeRatio,
             referencePointMarkerStrokeWidth: data.referencePointMarkerStrokeWidth,
+            autoSaveIntervalMinutes: data.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
             printedOutputOptions: data.printedOutputOptions,
             designBoards,
             designElements: elements,

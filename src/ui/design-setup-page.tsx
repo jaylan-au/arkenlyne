@@ -10,6 +10,7 @@ import {
     TilingOrder
 } from '../model/model';
 import { PatternEngine } from '../model/engine';
+import { DEFAULT_AUTO_SAVE_INTERVAL_MINUTES, MIN_AUTO_SAVE_INTERVAL_MINUTES } from '../model/design-file';
 import type { UiTheme } from './theme';
 
 type StyleDraft = {
@@ -62,6 +63,9 @@ export class DesignSetupPage extends Component<
         patternEngine: PatternEngine;
         agentApiEnabled: boolean;
         onAgentApiEnabledChange: (enabled: boolean) => void;
+        deviceAutosaveEnabled: boolean;
+        onDeviceAutosaveEnabledChange: (enabled: boolean) => void;
+        onDesignFileSettingsChange: () => void;
         uiTheme: UiTheme;
         onUiThemeChange: (theme: UiTheme) => void;
     },
@@ -71,6 +75,8 @@ export class DesignSetupPage extends Component<
         textElementFontFormat: FontFormatDraft;
         referencePointMarkerSizeRatio: string;
         referencePointMarkerStrokeWidth: string;
+        designName: string;
+        autoSaveIntervalMinutes: string;
         printedOutputOptions: PrintedOutputDraft;
     }
 > {
@@ -89,6 +95,8 @@ export class DesignSetupPage extends Component<
             ),
             referencePointMarkerSizeRatio: String(designFile?.referencePointMarkerSizeRatio ?? 1.5),
             referencePointMarkerStrokeWidth: String(designFile?.referencePointMarkerStrokeWidth ?? 1),
+            designName: designFile?.designName ?? '',
+            autoSaveIntervalMinutes: String(designFile?.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES),
             printedOutputOptions: this.toPrintedOutputDraft(
                 designFile?.printedOutputOptions ?? new PrintedOutputOptions()
             )
@@ -98,6 +106,32 @@ export class DesignSetupPage extends Component<
     componentDidMount(): void {
         syncElementLabelCss(this.props.patternEngine);
     }
+
+    private commitDesignName = () => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        const designName = this.state.designName.trim();
+        if (!designName) {
+            this.setState({ designName: designFile?.designName ?? '' });
+            return;
+        }
+        this.setState({ designName });
+        if (!designFile || designFile.designName === designName) return;
+        designFile.designName = designName;
+        this.props.onDesignFileSettingsChange();
+    };
+
+    private commitAutosaveInterval = () => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        const value = this.state.autoSaveIntervalMinutes.trim();
+        let intervalMinutes = value && Number.isFinite(Number(value)) && Number(value) >= 0
+            ? Number(value)
+            : 0;
+        if (intervalMinutes > 0 && intervalMinutes < MIN_AUTO_SAVE_INTERVAL_MINUTES) intervalMinutes = 0;
+        this.setState({ autoSaveIntervalMinutes: String(intervalMinutes) });
+        if (!designFile || designFile.autoSaveIntervalMinutes === intervalMinutes) return;
+        designFile.autoSaveIntervalMinutes = intervalMinutes;
+        this.props.onDesignFileSettingsChange();
+    };
 
     private toPrintedOutputDraft(options: PrintedOutputOptions): PrintedOutputDraft {
         return {
@@ -444,6 +478,41 @@ export class DesignSetupPage extends Component<
                         <h1>Design Setup</h1>
                     </div>
                 </header>
+                <section class="autosave-settings" aria-labelledby="design-file-settings-title">
+                    <h2 id="design-file-settings-title">Design file</h2>
+                    <div class="autosave-fields">
+                        <label class="design-font-field">
+                            <span>Design name</span>
+                            <input
+                                type="text"
+                                value={this.state.designName}
+                                aria-label="Design name"
+                                onInput={event => this.setState({ designName: (event.currentTarget as HTMLInputElement).value })}
+                                onBlur={this.commitDesignName}
+                            />
+                        </label>
+                        <label class="design-font-field">
+                            <span>Auto-save interval (minutes; below {MIN_AUTO_SAVE_INTERVAL_MINUTES} disables)</span>
+                            <input
+                                type="number"
+                                min="0"
+                                step={MIN_AUTO_SAVE_INTERVAL_MINUTES}
+                                value={this.state.autoSaveIntervalMinutes}
+                                aria-label="Auto-save interval in minutes"
+                                onInput={event => this.setState({ autoSaveIntervalMinutes: (event.currentTarget as HTMLInputElement).value })}
+                                onBlur={this.commitAutosaveInterval}
+                            />
+                        </label>
+                    </div>
+                    <label class="autosave-device-toggle">
+                        <input
+                            type="checkbox"
+                            checked={this.props.deviceAutosaveEnabled}
+                            onChange={event => this.props.onDeviceAutosaveEnabledChange((event.currentTarget as HTMLInputElement).checked)}
+                        />
+                        <span>Allow auto-save in this browser</span>
+                    </label>
+                </section>
                 <section class="ui-theme-settings" aria-labelledby="ui-theme-settings-title">
                     <h2 id="ui-theme-settings-title">Interface theme</h2>
                     <label class="ui-theme-field">

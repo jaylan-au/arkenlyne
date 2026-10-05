@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { A4_VIEW_BOX, DesignAreaSelectMode, PatternEngine } from './engine';
+import { A4_VIEW_BOX, createShortDesignName, DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
@@ -10,6 +10,12 @@ import { ValueExpression } from './value-expression';
 describe('PatternEngine viewport defaults', () => {
     it('centers the coordinate origin in the initial canvas view', () => {
         expect(A4_VIEW_BOX).toEqual({ x: -105, y: -148.5, width: 210, height: 297 });
+    });
+});
+
+describe('Generated design names', () => {
+    it('creates a short GUID-based name suitable for filenames', () => {
+        expect(createShortDesignName()).toMatch(/^design-[a-f0-9]{12}$/);
     });
 });
 

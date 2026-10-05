@@ -80,6 +80,13 @@ For step-by-step workflows, see [Pattern Pieces](/pattern-pieces), [Design Board
 Print settings affect output layout, not the underlying design geometry. Check page size and
 margins here before exporting.
 
+The **Design file** section lets you change the design name and set its auto-save interval. New
+designs receive an automatically generated name and a ten-minute interval; auto-save is off by
+default until allowed in this browser. The minimum interval is five minutes; a value below five
+disables auto-save for that design. The **Allow auto-save in this browser** setting on Setup and the
+splash screen pauses auto-saving across all designs on this device without deleting existing
+backups.
+
 ![The Setup workspace, including typography, printed-output settings, and design styles.]( /guide-images/setup.png )
 
 ## Create Pattern Pieces
@@ -138,6 +145,14 @@ and download another copy after important changes.
 The save shortcut is **Cmd+S** on macOS and **Ctrl+S** on other platforms.
 For the JSON file structure, loading behavior, and what happens when a drawing tool is unavailable,
 see [Design Files](/design-files).
+
+Choose **Restore saved design** in the menu to restore a browser auto-save, delete an individual
+backup, or clear all backups. Restoring replaces the currently open design after confirmation.
+Auto-saves are stored in this browser for this site only; they are not uploaded or shared. Designs
+with the same name use the same backup, so each auto-save replaces the previous snapshot. Renaming a
+design stores later snapshots under its new name and leaves the old-name backup available until you
+delete it. Clearing this browser's site data also removes auto-saves. If browser storage is blocked
+or unavailable, Pattern CAD reports the failed attempt and skips that interval.
 
 ## Units and Validation
 

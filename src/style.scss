@@ -1048,6 +1048,39 @@ body.legal-page-active #app {
     }
 }
 
+.autosave-settings {
+    flex: 0 0 auto;
+    padding: 16px 20px 18px;
+    border-bottom: 1px solid var(--ui-surface-raised);
+
+    h2 {
+        margin: 0;
+        color: var(--ui-text-primary);
+        font-size: 14px;
+        font-weight: 600;
+    }
+}
+
+.autosave-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(120px, 0.7fr);
+    gap: 10px;
+    margin-top: 12px;
+
+    input { min-width: 0; }
+}
+
+.autosave-device-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--ui-text-primary);
+    font-size: 12px;
+
+    input { accent-color: var(--ui-accent); }
+}
+
 .browser-agent-opt-in {
     display: flex;
     flex: 0 0 auto;
@@ -1322,6 +1355,12 @@ body.legal-page-active #app {
     .design-font-fields {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .autosave-settings {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
 }
 
 .parameter-table-scroll {
@@ -2418,6 +2457,101 @@ body.legal-page-active #app {
     padding: 16px;
 }
 
+.autosave-manager {
+    display: grid;
+    gap: 10px;
+}
+
+.autosave-manager-intro,
+.autosave-manager-empty,
+.autosave-manager-error {
+    margin: 0;
+    color: var(--ui-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.autosave-manager-error { color: var(--ui-danger); }
+
+.autosave-manager-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ui-border);
+}
+
+.autosave-manager-details {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+
+    strong {
+        overflow-wrap: anywhere;
+        color: var(--ui-text-primary);
+        font-size: 12px;
+    }
+
+    span {
+        color: var(--ui-text-secondary);
+        font-size: 10px;
+    }
+}
+
+.autosave-manager-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+}
+
+.autosave-manager-actions button,
+.autosave-manager-confirm button,
+.autosave-manager-clear {
+    min-height: 30px;
+    padding: 5px 9px;
+    border: 1px solid var(--ui-border);
+    border-radius: 3px;
+    background: var(--ui-surface-raised);
+    color: var(--ui-text-primary);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: var(--ui-surface-hover); }
+    &:disabled { opacity: 0.55; cursor: default; }
+}
+
+.autosave-manager-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--ui-warning);
+    background: var(--ui-surface);
+
+    p {
+        flex: 1 1 100%;
+        margin: 0;
+        color: var(--ui-text-primary);
+        font-size: 12px;
+        line-height: 1.5;
+    }
+}
+
+.autosave-manager-clear { justify-self: start; }
+
+@media (max-width: 540px) {
+    .autosave-manager-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .autosave-manager-actions { width: 100%; }
+}
+
 .expression-builder {
     display: flex;
     flex-direction: column;
@@ -2983,6 +3117,18 @@ body.legal-page-active #app {
     }
 }
 
+.splash-autosave-setting {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    color: var(--ui-text-secondary);
+    font-size: 11px;
+
+    input { accent-color: var(--ui-success); }
+}
+
 .legal-page {
     width: min(100%, 900px);
     height: 100%;
@@ -3204,6 +3350,7 @@ body.legal-page-active #app {
     .ui-theme-settings,
     .browser-agent-opt-in,
     .design-font-settings,
+    .autosave-settings,
     .printed-output-settings,
     .parameters-page-header,
     .pattern-print-header,

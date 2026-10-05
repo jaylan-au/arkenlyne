@@ -4,10 +4,12 @@ export type SplashScreenProps = {
     templateAvailable: boolean;
     guideUrl?: string;
     legalPageEnabled: boolean;
+    deviceAutosaveEnabled: boolean;
     error?: string;
     onStartNew: () => void;
     onLoadDesign: () => void;
     onStartTemplate: () => void;
+    onDeviceAutosaveEnabledChange: (enabled: boolean) => void;
 };
 
 export function SplashScreen(props: SplashScreenProps) {
@@ -57,6 +59,14 @@ export function SplashScreen(props: SplashScreenProps) {
                     {props.legalPageEnabled && (
                         <a class="splash-legal-link" href="/legal">License, privacy &amp; terms</a>
                     )}
+                    <label class="splash-autosave-setting">
+                        <input
+                            type="checkbox"
+                            checked={props.deviceAutosaveEnabled}
+                            onChange={event => props.onDeviceAutosaveEnabledChange((event.currentTarget as HTMLInputElement).checked)}
+                        />
+                        <span>Allow auto-save in this browser</span>
+                    </label>
                     <p class="splash-footnote">Design files stay in your hands. Download a JSON copy to save your work.</p>
                 </section>
                 <aside class="splash-specimen" aria-hidden="true">

@@ -2,7 +2,8 @@ import { Component } from 'preact';
 import Router, { Link, route } from 'preact-router';
 
 import { appConfig } from '../app-config';
-import { PatternEngine } from '../model/engine';
+import { MIN_AUTO_SAVE_INTERVAL_MINUTES } from '../model/design-file';
+import { createShortDesignName, PatternEngine } from '../model/engine';
 import { ToastNotification, ModalDialog, type ToastType } from './ui-components';
 import { DesignParametersPage } from './design-parameters-page';
 import { DesignSetupPage, syncElementLabelCss } from './design-setup-page';
@@ -18,6 +19,30 @@ import { ReferencePoint2D } from '../model/shapes';
 import { ToolTranslatedCopy } from '../model/tools';
 import { ToolCreationController, type ToolCreationSession } from './tool-creation';
 import { BROWSER_AGENT_API_CHANGE_EVENT, createBrowserAgentApi, shouldEnableBrowserAgentApi } from '../model/browser-agent-api';
+import { DesignAutosaveStore, type AutosaveEntry } from '../services/design-autosave-store';
+
+const AUTOSAVE_PREFERENCE_KEY = 'pattern-cad-autosave-enabled';
+
+export function loadAutosavePreference(): boolean {
+    try {
+        return localStorage.getItem(AUTOSAVE_PREFERENCE_KEY) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function saveAutosavePreference(enabled: boolean): boolean {
+    try {
+        localStorage.setItem(AUTOSAVE_PREFERENCE_KEY, String(enabled));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function getFilenameWithoutExtension(filename: string): string {
+    return filename.replace(/\.[^.]*$/, '').trim();
+}
 
 declare global {
     interface Window {
@@ -43,6 +68,12 @@ export class App extends Component<
         agentApiEnabled: boolean;
         uiTheme: UiTheme;
         designRevision: number;
+        deviceAutosaveEnabled: boolean;
+        isAutosaveManagerOpen: boolean;
+        autosaveEntries: AutosaveEntry[];
+        restoreCandidate?: AutosaveEntry;
+        isClearAutosavesConfirming: boolean;
+        autosaveManagerError?: string;
         splashError?: string;
     }
 > {
@@ -54,6 +85,9 @@ export class App extends Component<
     private jsonFileInput?: HTMLInputElement;
     private browserAgentApi: ReturnType<typeof createBrowserAgentApi>;
     private toolCreationController: ToolCreationController;
+    private autosaveStore = new DesignAutosaveStore();
+    private autosaveTimer?: ReturnType<typeof setTimeout>;
+    private autosaveGeneration = 0;
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
@@ -73,6 +107,10 @@ export class App extends Component<
             agentApiEnabled: shouldEnableBrowserAgentApi(window.location.search),
             uiTheme,
             designRevision: 0,
+            deviceAutosaveEnabled: loadAutosavePreference(),
+            isAutosaveManagerOpen: false,
+            autosaveEntries: [],
+            isClearAutosavesConfirming: false,
             showSplash: (window.location.pathname === '/' || window.location.pathname === '/design') &&
                 new URLSearchParams(window.location.search).get('nosplash') !== '1',
         };
@@ -359,12 +397,118 @@ export class App extends Component<
         }
     };
 
+    private resetAutosaveTimer() {
+        this.autosaveGeneration++;
+        const generation = this.autosaveGeneration;
+        if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
+        this.autosaveTimer = undefined;
+
+        const designFile = this.props.patternEngine.currentDesignFile;
+        const intervalMinutes = designFile?.autoSaveIntervalMinutes ?? 0;
+        if (!designFile || !this.state.deviceAutosaveEnabled || intervalMinutes < MIN_AUTO_SAVE_INTERVAL_MINUTES || !Number.isFinite(intervalMinutes)) return;
+
+        void this.autosaveStore.checkAvailable().catch(() => {
+            this.showToast('Browser storage is unavailable or access was denied. Autosave was skipped.', 'error');
+        });
+        this.scheduleAutosave(generation, intervalMinutes);
+    }
+
+    private scheduleAutosave(generation: number, intervalMinutes: number) {
+        this.autosaveTimer = setTimeout(async () => {
+            if (generation !== this.autosaveGeneration) return;
+            const designFile = this.props.patternEngine.currentDesignFile;
+            if (!designFile) return;
+            try {
+                await this.autosaveStore.checkAvailable();
+            } catch {
+                this.showToast('Browser storage is unavailable or access was denied. Autosave was skipped.', 'error');
+                if (generation === this.autosaveGeneration) this.scheduleAutosave(generation, intervalMinutes);
+                return;
+            }
+            if (generation !== this.autosaveGeneration || designFile !== this.props.patternEngine.currentDesignFile) return;
+            try {
+                const json = this.props.patternEngine.saveDesignFileToJSON();
+                await this.autosaveStore.save(designFile.designName, json);
+                this.showToast(`Auto-saved ${designFile.designName}.`, 'success');
+            } catch (error) {
+                this.showToast(error instanceof Error ? `Autosave failed: ${error.message}` : 'Autosave failed.', 'error');
+            }
+            if (generation === this.autosaveGeneration) this.scheduleAutosave(generation, intervalMinutes);
+        }, Math.min(intervalMinutes * 60_000, 2_147_000_000));
+    }
+
+    private setDeviceAutosaveEnabled = (deviceAutosaveEnabled: boolean) => {
+        const preferenceSaved = saveAutosavePreference(deviceAutosaveEnabled);
+        this.setState({ deviceAutosaveEnabled }, () => {
+            this.resetAutosaveTimer();
+            if (!preferenceSaved) this.showToast('Could not save the autosave privacy preference in this browser.', 'error');
+        });
+    };
+
+    private handleDesignFileSettingsChange = () => this.resetAutosaveTimer();
+
+    private openAutosaveManager = () => {
+        this.setState({
+            isAutosaveManagerOpen: true,
+            restoreCandidate: undefined,
+            isClearAutosavesConfirming: false,
+            autosaveManagerError: undefined
+        }, () => { void this.refreshAutosaveEntries(); });
+    };
+
+    private refreshAutosaveEntries = async () => {
+        try {
+            const autosaveEntries = await this.autosaveStore.list();
+            this.setState({ autosaveEntries, autosaveManagerError: undefined });
+        } catch {
+            const message = 'Saved designs are unavailable because browser storage could not be accessed.';
+            this.setState({ autosaveEntries: [], autosaveManagerError: message });
+            this.showToast(message, 'error');
+        }
+    };
+
+    private deleteAutosave = async (key: string) => {
+        try {
+            await this.autosaveStore.delete(key);
+            await this.refreshAutosaveEntries();
+        } catch (error) {
+            this.showToast(error instanceof Error ? `Could not delete saved design: ${error.message}` : 'Could not delete saved design.', 'error');
+        }
+    };
+
+    private confirmRestoreAutosave = async () => {
+        const candidate = this.state.restoreCandidate;
+        if (!candidate) return;
+        try {
+            const json = await this.autosaveStore.load(candidate.key);
+            if (!json) throw new Error('This saved design is no longer available.');
+            this.activateDesignFromJSON(json);
+            this.setState({ isAutosaveManagerOpen: false, restoreCandidate: undefined });
+            this.showToast(`Restored ${candidate.designName}.`, 'success');
+        } catch (error) {
+            this.showToast(error instanceof Error ? `Could not restore saved design: ${error.message}` : 'Could not restore saved design.', 'error');
+        }
+    };
+
+    private clearAutosaves = async () => {
+        try {
+            await this.autosaveStore.clear();
+            this.setState({ isClearAutosavesConfirming: false, restoreCandidate: undefined });
+            await this.refreshAutosaveEntries();
+        } catch (error) {
+            this.showToast(error instanceof Error ? `Could not clear saved designs: ${error.message}` : 'Could not clear saved designs.', 'error');
+        }
+    };
+
     handleStartNewDesign = () => {
         this.props.patternEngine.newDesignFile();
         this.pendingParameterIds.clear();
         this.setState(
             { selectedElement: undefined, creationSession: undefined, showSplash: false },
-            () => route('/design', true)
+            () => {
+                this.resetAutosaveTimer();
+                route('/design', true);
+            }
         );
     };
 
@@ -376,7 +520,7 @@ export class App extends Component<
         const templateJson = appConfig.splash.templateDesignJson;
         if (!templateJson) return;
         try {
-            const missingTools = this.activateDesignFromJSON(templateJson);
+            const missingTools = this.activateDesignFromJSON(templateJson, appConfig.splash.templateDesignName);
             if (missingTools.length) {
                 this.showToast(`Loaded template with unavailable tools preserved: ${missingTools.join(', ')}`, 'error');
             }
@@ -385,8 +529,11 @@ export class App extends Component<
         }
     };
 
-    activateDesignFromJSON = (json: string): string[] => {
+    activateDesignFromJSON = (json: string, fallbackDesignName?: string): string[] => {
         const designFile = this.props.patternEngine.loadDesignFileFromJSON(json);
+        if (!designFile.designName?.trim()) {
+            designFile.designName = fallbackDesignName?.trim() || createShortDesignName();
+        }
         syncElementLabelCss(this.props.patternEngine);
         this.pendingParameterIds.clear();
         this.setState({
@@ -397,7 +544,10 @@ export class App extends Component<
             isLoadModalOpen: false,
             isFileMenuOpen: false,
             isFileDropActive: false
-        }, () => route('/design', true));
+        }, () => {
+            this.resetAutosaveTimer();
+            route('/design', true);
+        });
         return designFile.missingDrawingToolIds;
     };
 
@@ -405,7 +555,7 @@ export class App extends Component<
         if (!file) return;
         try {
             const json = await file.text();
-            const missingTools = this.activateDesignFromJSON(json);
+            const missingTools = this.activateDesignFromJSON(json, getFilenameWithoutExtension(file.name));
             this.showToast(
                 missingTools.length
                     ? `Loaded ${file.name}; unavailable tools preserved: ${missingTools.join(', ')}`
@@ -426,6 +576,8 @@ export class App extends Component<
 
     componentWillUnmount() {
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
+        this.autosaveGeneration++;
+        if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
         window.removeEventListener('keydown', this.handleWindowKeyDown);
         window.removeEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         if (window.patternCad === this.browserAgentApi) delete window.patternCad;
@@ -436,6 +588,7 @@ export class App extends Component<
         window.addEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         this.setRouteClass(window.location.pathname);
         this.syncBrowserAgentApi();
+        this.resetAutosaveTimer();
     }
 
     componentDidUpdate(_previousProps: { patternEngine: PatternEngine }, previousState: typeof this.state) {
@@ -490,7 +643,13 @@ export class App extends Component<
             isLoadModalOpen,
             isFileDropActive,
             showSplash,
-            splashError
+            splashError,
+            deviceAutosaveEnabled,
+            isAutosaveManagerOpen,
+            autosaveEntries,
+            restoreCandidate,
+            isClearAutosavesConfirming,
+            autosaveManagerError
         } = this.state;
 
         if (showSplash) {
@@ -499,10 +658,12 @@ export class App extends Component<
                     templateAvailable={!!appConfig.splash.templateDesignJson}
                     guideUrl={appConfig.splash.guideUrl}
                     legalPageEnabled={appConfig.legal.enabled}
+                    deviceAutosaveEnabled={deviceAutosaveEnabled}
                     error={splashError}
                     onStartNew={this.handleStartNewDesign}
                     onLoadDesign={this.handleLoadFromSplash}
                     onStartTemplate={this.handleStartTemplate}
+                    onDeviceAutosaveEnabledChange={this.setDeviceAutosaveEnabled}
                 />
             );
         }
@@ -550,6 +711,16 @@ export class App extends Component<
                                         License, privacy &amp; terms
                                     </Link>
                                 )}
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        this.setState({ isFileMenuOpen: false });
+                                        this.openAutosaveManager();
+                                    }}
+                                >
+                                    Restore/Manage Auto-Saves
+                                </button>
                                 <button type="button" role="menuitem" onClick={this.handleFileDownload}>
                                     Download JSON
                                 </button>
@@ -622,6 +793,9 @@ export class App extends Component<
                             patternEngine={patternEngine}
                             agentApiEnabled={this.state.agentApiEnabled}
                             onAgentApiEnabledChange={this.setBrowserAgentApiEnabled}
+                            deviceAutosaveEnabled={deviceAutosaveEnabled}
+                            onDeviceAutosaveEnabledChange={this.setDeviceAutosaveEnabled}
+                            onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
                             uiTheme={this.state.uiTheme}
                             onUiThemeChange={this.setUiTheme}
                         />
@@ -672,6 +846,66 @@ export class App extends Component<
                                 input.value = '';
                             }}
                         />
+                    </div>
+                </ModalDialog>
+                <ModalDialog
+                    isOpen={isAutosaveManagerOpen}
+                    title="Restore/Manage Auto-Saves"
+                    onClose={() => this.setState({
+                        isAutosaveManagerOpen: false,
+                        restoreCandidate: undefined,
+                        isClearAutosavesConfirming: false
+                    })}
+                    size="large"
+                >
+                    <div class="autosave-manager">
+                        <p class="autosave-manager-intro">Saved designs are stored in this browser only.</p>
+                        {autosaveManagerError && <p class="autosave-manager-error" role="alert">{autosaveManagerError}</p>}
+                        {!autosaveManagerError && autosaveEntries.length === 0 && (
+                            <p class="autosave-manager-empty">No saved designs.</p>
+                        )}
+                        {autosaveEntries.map(entry => (
+                            <div class="autosave-manager-row" key={entry.key}>
+                                <div class="autosave-manager-details">
+                                    <strong>{entry.designName}</strong>
+                                    <span>{new Date(entry.savedAt).toLocaleString()} · {entry.sizeBytes < 1024
+                                        ? `${entry.sizeBytes} B`
+                                        : `${(entry.sizeBytes / 1024).toFixed(1)} KB`}</span>
+                                </div>
+                                <div class="autosave-manager-actions">
+                                    <button
+                                        type="button"
+                                        onClick={() => this.setState({ restoreCandidate: entry, isClearAutosavesConfirming: false })}
+                                    >
+                                        Restore
+                                    </button>
+                                    <button type="button" onClick={() => void this.deleteAutosave(entry.key)}>Delete</button>
+                                </div>
+                            </div>
+                        ))}
+                        {restoreCandidate && (
+                            <div class="autosave-manager-confirm" role="alertdialog" aria-label="Confirm restore">
+                                <p>Restore “{restoreCandidate.designName}”? This will replace the design currently open.</p>
+                                <button type="button" onClick={() => void this.confirmRestoreAutosave()}>Replace and restore</button>
+                                <button type="button" onClick={() => this.setState({ restoreCandidate: undefined })}>Cancel</button>
+                            </div>
+                        )}
+                        {isClearAutosavesConfirming ? (
+                            <div class="autosave-manager-confirm" role="alertdialog" aria-label="Confirm clear saved designs">
+                                <p>Delete all saved designs from this browser? This cannot be undone.</p>
+                                <button type="button" onClick={() => void this.clearAutosaves()}>Delete all</button>
+                                <button type="button" onClick={() => this.setState({ isClearAutosavesConfirming: false })}>Cancel</button>
+                            </div>
+                        ) : (
+                            <button
+                                class="autosave-manager-clear"
+                                type="button"
+                                disabled={autosaveEntries.length === 0}
+                                onClick={() => this.setState({ isClearAutosavesConfirming: true, restoreCandidate: undefined })}
+                            >
+                                Clear all saved designs
+                            </button>
+                        )}
                     </div>
                 </ModalDialog>
             </div>

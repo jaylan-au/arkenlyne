@@ -23,6 +23,7 @@ export const appConfig = {
         draggableReferencePointLabels: true
     },
     splash: {
+        templateDesignName: configuredTemplateFile?.replace(/\.json$/i, ''),
         templateDesignJson: configuredTemplateFile
             ? templateDesignFiles[`./assets/${configuredTemplateFile}`]
             : undefined,

@@ -1154,6 +1154,31 @@ describe('Design file reference-point marker settings', () => {
     });
 });
 
+describe('Design file autosave settings', () => {
+    it('defaults to ten minutes and saves and restores the per-file interval', () => {
+        const file = new DesignFile({ designServices: new DesignServicesContainer() }, false);
+        expect(file.autoSaveIntervalMinutes).toBe(10);
+
+        file.autoSaveIntervalMinutes = 15;
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer());
+
+        expect(restored.autoSaveIntervalMinutes).toBe(15);
+    });
+
+    it('defaults legacy intervals to ten minutes and disables invalid or sub-minimum intervals', () => {
+        const file = new DesignFile({ designServices: new DesignServicesContainer() }, false);
+        const legacyData = JSON.parse(file.toJSONForSave());
+        delete legacyData.autoSaveIntervalMinutes;
+        expect(DesignFile.fromJSONForLoad(legacyData, new DesignServicesContainer()).autoSaveIntervalMinutes).toBe(10);
+
+        legacyData.autoSaveIntervalMinutes = -1;
+        expect(DesignFile.fromJSONForLoad(legacyData, new DesignServicesContainer()).autoSaveIntervalMinutes).toBe(0);
+
+        legacyData.autoSaveIntervalMinutes = 2;
+        expect(DesignFile.fromJSONForLoad(legacyData, new DesignServicesContainer()).autoSaveIntervalMinutes).toBe(0);
+    });
+});
+
 describe('GeometryUtils arc geometry', () => {
     it('exposes reusable arc containment and intersection helpers', () => {
         const firstArc = new Arc2D(new Point2D(0, 0), 5, 0, 180);

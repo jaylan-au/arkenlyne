@@ -55,6 +55,17 @@ export interface ExpressionBuilderContext {
 
 export const A4_VIEW_BOX = { x: -105, y: -148.5, width: 210, height: 297 };
 
+export function createShortDesignName(): string {
+    const randomValues = new Uint8Array(6);
+    if (globalThis.crypto?.getRandomValues) {
+        globalThis.crypto.getRandomValues(randomValues);
+    } else {
+        randomValues.forEach((_value, index) => { randomValues[index] = Math.floor(Math.random() * 256); });
+    }
+    const suffix = Array.from(randomValues, value => value.toString(16).padStart(2, '0')).join('');
+    return `design-${suffix}`;
+}
+
 export const DesignAreaSelectMode = {
     REFERENCE_POINT: "reference-point",
     REFERENCE_POINT_OR_LOCATION: "reference-point-or-location",
@@ -1220,6 +1231,7 @@ export class PatternEngine {
     public newDesignFile(): DesignFile {
         this.resetDesignServices();
         const designFile = new DesignFile({
+            designName: createShortDesignName(),
             designServices: this.designServices
         });
         this.currentDesignFile = designFile;
