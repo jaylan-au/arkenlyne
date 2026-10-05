@@ -1,3 +1,30 @@
-Terms of use content has not been configured for this application.
+Terms of Use
+Effective date: October 5, 2026
 
-Replace this text with the project's approved terms of use before enabling the legal information page in a production build.
+These terms apply to your use of Pattern CAD, including its browser-based design tools and any auto-save feature provided with the app. By using the app, you agree to these terms. If you do not agree, do not use it.
+
+Cloudflare hosting (only if applicable)
+
+This section applies only while Pattern CAD is hosted using Cloudflare services. In that case, Cloudflare may process technical request information and may provide or use basic traffic analytics in connection with hosting the app. The information involved and its handling depend on the Cloudflare services used, this site's configuration, and Cloudflare's policies. See Cloudflare's Privacy and Data Protection page for details: https://www.cloudflare.com/en-au/trust-hub/privacy-and-data-protection/
+
+Copyright and other rights in Cloudflare's name, logos, services, and other materials remain with Cloudflare, Inc. or their respective rights holders. This reference identifies a possible hosting provider and does not imply affiliation with or endorsement by Cloudflare.
+
+Your designs and responsibility
+
+As between you and the app authors and host, you retain the rights you hold in original designs you create with Pattern CAD. The app authors and host do not claim ownership of those designs. You are responsible for your designs, any material you include, ensuring you have rights to use that material, and deciding whether the designs and exported files are suitable for your purpose.
+
+You are responsible for checking measurements, geometry, scale, print output, and any physical item made from a design. Review your work before relying on it. You are also responsible for keeping independent copies of designs and files you need. Auto-saves are browser-local convenience copies and may fail, be deleted, or become unavailable; the app does not guarantee that a design or file will be preserved.
+
+Use at your own risk; no warranties
+
+The app and service are provided "AS IS" and "AS AVAILABLE," with all faults and without guarantees of any kind. To the fullest extent permitted by law, the authors and host disclaim all express, implied, and statutory warranties, including warranties of accuracy, availability, uninterrupted or secure operation, error-free operation, fitness for a particular purpose, merchantability, non-infringement, data preservation, and compatibility. The authors and host do not guarantee that the app, service, auto-save, stored backups, or any output will work, remain available, or meet your requirements.
+
+Limitation of liability
+
+To the fullest extent permitted by applicable law, the app authors and host will not be responsible or liable for any loss or damage arising from or related to your access to or use of, or inability to use, the app or service. This includes loss, corruption, or disclosure of a design, file, data, or other content; loss of use, revenue, or profits; and damage to a device, computer, storage medium, or other property, whether the claim is based on contract, tort (including negligence), strict liability, or another legal theory, even if advised that such loss or damage could occur.
+
+Nothing in these terms excludes or limits a responsibility or liability that applicable law does not allow to be excluded or limited. Where a disclaimer or limitation is not enforceable, it applies only to the maximum extent permitted by law.
+
+Changes to these terms
+
+These terms may be updated when the app or service changes. The effective date above will be updated when revised terms are published. Your continued use after publication of an update means you accept the updated terms, to the extent permitted by applicable law.

@@ -1,3 +1,32 @@
-Privacy policy content has not been configured for this application.
+Privacy Policy
+Effective date: October 5, 2026
 
-Replace this text with the project's approved privacy policy before enabling the legal information page in a production build.
+This policy describes data handling in the Pattern CAD application. The application is provided as browser-based software. This policy does not cover separate services or websites linked from the app.
+
+Designs and browser storage
+
+Pattern CAD does not send your designs to the app authors or store them on an application server. Your design remains in the browser unless you choose to download or otherwise share it. Downloaded files are saved wherever your browser is configured to save them.
+
+The app uses browser storage for limited purposes, such as remembering interface preferences and the auto-save permission. If you allow auto-save and set a design's interval to at least five minutes, design snapshots are stored in IndexedDB for this site in your browser profile. Snapshots are keyed by design name and a later auto-save with the same name replaces the earlier snapshot. You can delete snapshots in the app's Restore/Manage Auto-Saves window or clear this site's browser data. Browser storage may be removed, unavailable, or corrupted; it is not a substitute for downloading and keeping your own copies.
+
+Analytics and hosting logs
+
+The current Pattern CAD app code does not include an analytics SDK and does not send design contents or usage events to an analytics service. Depending on how the app is deployed, its hosting provider may receive ordinary web requests and maintain operational logs or provide basic traffic analytics. Information, tools, retention periods, and controls depend on the provider and deployment configuration.
+
+Cloudflare hosting (only if applicable)
+
+This section applies only while this site is hosted using Cloudflare services. In that case, Cloudflare may process technical information about requests to the site and may provide or use basic traffic analytics. This may include request time, requested path, browser or device information, referrer, and network address. The specific information, services, and retention periods depend on the Cloudflare services used and this site's configuration. See Cloudflare's Privacy and Data Protection page for details: https://www.cloudflare.com/en-au/trust-hub/privacy-and-data-protection/
+
+Cloudflare's name, logos, services, and other materials remain the property of Cloudflare, Inc. or their respective rights holders. This reference identifies a possible hosting provider and does not imply affiliation with or endorsement by Cloudflare.
+
+Sharing and retention
+
+The app authors do not sell or receive design data through the app. Browser auto-saves remain on your device and are retained until replaced, deleted in the app, or removed through browser storage controls. A hosting provider may retain request information according to its services, configuration, and policies. Anyone you share a downloaded design with may retain or further share that copy.
+
+Your choices
+
+You can leave auto-save disabled, turn off the browser-wide auto-save permission, change a design's interval, delete individual snapshots, or clear all snapshots from the manager. Turning auto-save off stops future snapshots but does not delete snapshots already stored.
+
+Changes to this policy
+
+This policy may be updated when the app or hosting configuration changes. The effective date above will be updated when a revised policy is published.
