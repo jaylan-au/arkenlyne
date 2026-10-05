@@ -3,6 +3,7 @@ import { h } from 'preact';
 export type SplashScreenProps = {
     templateAvailable: boolean;
     guideUrl?: string;
+    legalPageEnabled: boolean;
     error?: string;
     onStartNew: () => void;
     onLoadDesign: () => void;
@@ -52,6 +53,9 @@ export function SplashScreen(props: SplashScreenProps) {
                         <a class="splash-guide-link" href={props.guideUrl} target="_blank" rel="noreferrer">
                             Open the online guide <span aria-hidden="true">&#8594;</span>
                         </a>
+                    )}
+                    {props.legalPageEnabled && (
+                        <a class="splash-legal-link" href="/legal">License, privacy &amp; terms</a>
                     )}
                     <p class="splash-footnote">Design files stay in your hands. Download a JSON copy to save your work.</p>
                 </section>

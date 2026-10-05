@@ -284,7 +284,8 @@ body {
 
 body.parameters-page-active #render-view,
 body.design-setup-page-active #render-view,
-body.pattern-print-page-active #render-view {
+body.pattern-print-page-active #render-view,
+body.legal-page-active #render-view {
     display: none;
 }
 
@@ -294,7 +295,8 @@ body.pattern-pieces-page-active #render-view {
 
 body.parameters-page-active #app,
 body.design-setup-page-active #app,
-body.pattern-print-page-active #app {
+body.pattern-print-page-active #app,
+body.legal-page-active #app {
     flex: 1 1 auto;
     width: 100%;
     min-width: 0;
@@ -2964,6 +2966,68 @@ body.pattern-print-page-active #app {
     &:hover,
     &:focus-visible {
         color: var(--ui-text-primary);
+    }
+}
+
+.splash-legal-link {
+    display: inline-flex;
+    margin: 12px 0 0 16px;
+    color: var(--ui-text-secondary);
+    font-size: 11px;
+    text-decoration-color: var(--ui-border);
+    text-underline-offset: 4px;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--ui-text-primary);
+    }
+}
+
+.legal-page {
+    width: min(100%, 900px);
+    height: 100%;
+    margin: 0 auto;
+    padding: 36px clamp(20px, 5vw, 64px) 56px;
+    overflow-y: auto;
+    color: var(--ui-text-primary);
+}
+
+.legal-page-header {
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--ui-border);
+
+    h1 {
+        margin: 8px 0 0;
+        font-size: 28px;
+        font-weight: 600;
+    }
+}
+
+.legal-page-eyebrow {
+    margin: 0;
+    color: var(--ui-accent);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.legal-document-section {
+    padding: 24px 0;
+    border-bottom: 1px solid var(--ui-border);
+
+    h2 {
+        margin: 0 0 12px;
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    pre {
+        margin: 0;
+        color: var(--ui-text-secondary);
+        font: inherit;
+        font-size: 13px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
 }
 

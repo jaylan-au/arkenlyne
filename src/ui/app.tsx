@@ -9,6 +9,7 @@ import { DesignSetupPage, syncElementLabelCss } from './design-setup-page';
 import { applyUiTheme, loadUiTheme, type UiTheme } from './theme';
 import { PatternPiecesPage } from './pattern-pieces-page';
 import { PatternPrintPage } from './pattern-print-page';
+import { LegalPage } from './legal-page';
 import { SplashScreen } from './splash-screen';
 import { DesignWorkspace } from './design-workspace';
 import { DrawnDesignElement, DrawingTool, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../model/model';
@@ -464,6 +465,7 @@ export class App extends Component<
         document.body.classList.toggle('design-setup-page-active', path === '/setup');
         document.body.classList.toggle('pattern-pieces-page-active', path === '/pieces');
         document.body.classList.toggle('pattern-print-page-active', path === '/print');
+        document.body.classList.toggle('legal-page-active', path === '/legal');
     };
 
     handleRouteChange = ({ url }: { url: string }) => {
@@ -496,6 +498,7 @@ export class App extends Component<
                 <SplashScreen
                     templateAvailable={!!appConfig.splash.templateDesignJson}
                     guideUrl={appConfig.splash.guideUrl}
+                    legalPageEnabled={appConfig.legal.enabled}
                     error={splashError}
                     onStartNew={this.handleStartNewDesign}
                     onLoadDesign={this.handleLoadFromSplash}
@@ -507,7 +510,7 @@ export class App extends Component<
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
-                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' ? '' : 'active'}>Design</Link>
+                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' || currentPath === '/legal' ? '' : 'active'}>Design</Link>
                     <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
                     <Link href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</Link>
                     <Link href="/pieces" class={currentPath === '/pieces' ? 'active' : ''}>Pieces</Link>
@@ -542,6 +545,11 @@ export class App extends Component<
                                 >
                                     User Guide
                                 </a>
+                                {appConfig.legal.enabled && (
+                                    <Link href="/legal" role="menuitem" onClick={() => this.setState({ isFileMenuOpen: false })}>
+                                        License, privacy &amp; terms
+                                    </Link>
+                                )}
                                 <button type="button" role="menuitem" onClick={this.handleFileDownload}>
                                     Download JSON
                                 </button>
@@ -619,6 +627,14 @@ export class App extends Component<
                         />
                         <PatternPiecesPage path="/pieces" patternEngine={patternEngine} />
                         <PatternPrintPage path="/print" patternEngine={patternEngine} />
+                        {appConfig.legal.enabled && (
+                            <LegalPage
+                                path="/legal"
+                                licenseText={appConfig.legal.licenseText}
+                                privacyPolicyText={appConfig.legal.privacyPolicyText}
+                                termsOfUseText={appConfig.legal.termsOfUseText}
+                            />
+                        )}
                     </Router>
                 </div>
                 <ToastNotification message={toast?.message} type={toast?.type} />

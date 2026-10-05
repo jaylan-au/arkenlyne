@@ -1,3 +1,7 @@
+import licenseText from './legal/license.txt?raw';
+import privacyPolicyText from './legal/privacy-policy.txt?raw';
+import termsOfUseText from './legal/terms-of-use.txt?raw';
+
 const templateDesignFiles = import.meta.glob('./assets/*.json', {
     eager: true,
     query: '?raw',
@@ -9,6 +13,12 @@ const appHostingUrl = import.meta.env.VITE_APP_HOSTING_URL || '/';
 
 export const appConfig = {
     appHostingUrl,
+    legal: {
+        enabled: import.meta.env.VITE_ENABLE_LEGAL_PAGE === 'true',
+        licenseText,
+        privacyPolicyText,
+        termsOfUseText
+    },
     features: {
         draggableReferencePointLabels: true
     },

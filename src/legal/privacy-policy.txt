@@ -1,0 +1,3 @@
+Privacy policy content has not been configured for this application.
+
+Replace this text with the project's approved privacy policy before enabling the legal information page in a production build.
