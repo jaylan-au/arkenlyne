@@ -57,7 +57,9 @@ export function SplashScreen(props: SplashScreenProps) {
                         </a>
                     )}
                     {props.legalPageEnabled && (
-                        <a class="splash-legal-link" href="/legal">License, privacy &amp; terms</a>
+                        <a class="splash-legal-link" href="./legal.html" target="_blank" rel="noreferrer">
+                            License, privacy &amp; terms
+                        </a>
                     )}
                     <label class="splash-autosave-setting">
                         <input

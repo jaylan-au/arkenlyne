@@ -69,9 +69,10 @@ variables control optional content:
 - `VITE_SPLASH_TEMPLATE_FILE` — filename of a design JSON placed directly in `src/assets/`;
   setting it adds a template-start option.
 - `VITE_SPLASH_GUIDE_URL` — external URL for the online guide link.
-- `VITE_ENABLE_LEGAL_PAGE` — set to `true` to add a License, privacy & terms page to the File menu
-  and splash screen. Its Apache 2.0 license, privacy policy, and terms are bundled from
-  `src/legal/license.txt`, `src/legal/privacy-policy.txt`, and `src/legal/terms-of-use.txt`.
+- `VITE_ENABLE_LEGAL_PAGE` — set to `true` to add a link to the standalone `legal.html` page to the
+  File menu and splash screen. The page displays one legal document at a time and links to the
+  Apache 2.0 license, privacy policy, and terms bundled from `src/legal/license.txt`,
+  `src/legal/privacy-policy.txt`, and `src/legal/terms-of-use.txt`.
 - `VITE_APP_HOSTING_URL` — absolute URL where the app is hosted. The app exposes this in
   `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
   Pattern CAD. Set it when building the app and docs for hosting.
