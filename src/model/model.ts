@@ -679,6 +679,12 @@ export class DrawnDesignElement extends DesignElement {
         for (const input of this.inputParameters) {
             const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id) ??
                 (input.inputType ? new DrawingToolParameter({ id: input.id, inputType: input.inputType }) : undefined);
+            if (toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT && input.value instanceof ReferencePoint2D) {
+                const owner = scopeElements.find(element => element.id === input.value.label);
+                if (owner instanceof DrawnDesignElement) {
+                    input.value = owner.getReferencePointShape() ?? input.value;
+                }
+            }
             this.normalizeInputParameterValue(input, toolParameter, valueScope);
             for (const dependency of this.getInputParameterDependencies(input, toolParameter, scopeElements)) {
                 dependencies.set(dependency.id, dependency);

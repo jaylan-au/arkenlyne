@@ -4,7 +4,7 @@ import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, De
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine viewport defaults', () => {
@@ -958,6 +958,38 @@ describe('PatternEngine design parameter operations', () => {
         expect(renderedIds.slice(-2)).toEqual([base.id, dependent.id]);
     });
 
+    it('waits for sibling parameter dependants before updating converging dependants', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        (engine as any).renderDesignElement = () => {};
+
+        const base = engine.saveDesignParameterElement('1', 'base', '', '10');
+        const left = engine.saveDesignParameterElement('2', 'left', '', 'params.base * 2');
+        const right = engine.saveDesignParameterElement('3', 'right', '', 'params.base * 3');
+        const combined = engine.saveDesignParameterElement('4', 'combined', '', 'params.left + params.right');
+        const point = new DrawnDesignElement({
+            id: 'point',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [{ id: 'X', value: new ValueExpression('params.combined') }, { id: 'Y', value: 0 }]
+        });
+        designFile.addDesignElement(point);
+        point.executeOrderedUpdate();
+
+        engine.saveDesignParameterElement(base.id, 'base', '', '20');
+
+        expect(left.getValue()).toBe(40);
+        expect(right.getValue()).toBe(60);
+        expect(combined.getValue()).toBe(100);
+        expect(point.getReferencePoint()).toEqual(new Point2D(100, 0));
+    });
+
     it('does not add a parameter when its expression is invalid', () => {
         const designServices = new DesignServicesContainer();
         const designFile = new DesignFile({
@@ -1372,6 +1404,63 @@ describe('PatternEngine value expression context', () => {
 
         expect(target.getReferencePoint().x).toBe(10);
         expect(designServices.designElementGraph.getDependencies(target.id)).toEqual([source]);
+    });
+
+    it('refreshes direct reference-point inputs through a parameter-driven dependency chain', () => {
+        const designServices = new DesignServicesContainer();
+        const parameter = new DesignParameterElement({ id: 'waist', name: 'waist', designServices });
+        parameter.setExpressionString('4');
+        designServices.designElements.push(parameter);
+        parameter.executeOrderedUpdate();
+
+        const source = new DrawnDesignElement({
+            id: 'source-point',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [
+                { id: 'X', value: new ValueExpression('params.waist') },
+                { id: 'Y', value: 0 }
+            ]
+        });
+        designServices.designElements.push(source);
+        source.executeOrderedUpdate();
+
+        const derived = new DrawnDesignElement({
+            id: 'derived-point',
+            designServices,
+            drawingTool: new ToolPointDeltaXY('TPDXY', { designServices }),
+            inputParameters: [
+                { id: 'From', value: source.outputShape },
+                { id: 'DeltaX', value: 2 },
+                { id: 'DeltaY', value: 3 }
+            ]
+        });
+        designServices.designElements.push(derived);
+        derived.executeOrderedUpdate();
+
+        const arc = new DrawnDesignElement({
+            id: 'arc',
+            designServices,
+            drawingTool: new ToolArcFromCenterRadiusAngles('TACRA', { designServices }),
+            inputParameters: [
+                { id: 'Center', value: derived.outputShape },
+                { id: 'Radius', value: 5 },
+                { id: 'StartAngle', value: 0 },
+                { id: 'EndAngle', value: 90 }
+            ]
+        });
+        designServices.designElements.push(arc);
+        arc.executeOrderedUpdate();
+
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        (engine as any).renderDesignElement = () => {};
+        parameter.setExpressionString('8');
+        engine.applyDataChange(parameter);
+
+        expect(source.getReferencePoint()).toEqual(new Point2D(8, 0));
+        expect(derived.getReferencePoint()).toEqual(new Point2D(10, 3));
+        expect((arc.outputShape as Arc2D).center).toEqual(new Point2D(10, 3));
     });
 
     it('preserves registered expression functions when resetting design services', () => {

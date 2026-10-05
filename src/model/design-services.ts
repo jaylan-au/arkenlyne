@@ -114,23 +114,53 @@ export class DesignElementGraph {
     }
 
     public getOrderedUpdateListForId(elementId: string, designElements: DesignElement[] = []): DesignElement[] {
-        const visited = new Set<string>();
-        const result: DesignElement[] = [];
+        const affectedIds: string[] = [];
+        const affected = new Set<string>();
         const elementsById = new Map(designElements.map(element => [element.id, element]));
 
-        const visit = (id: string) => {
-            if (visited.has(id)) return;
-            visited.add(id);
+        const collectAffected = (id: string) => {
+            if (affected.has(id)) return;
+            affected.add(id);
+            affectedIds.push(id);
+            for (const dependant of this.getDependants(id)) collectAffected(dependant.id);
+        };
+        collectAffected(elementId);
 
+        const pendingDependencies = new Map<string, number>();
+        for (const id of affectedIds) {
+            const dependencies = new Set(
+                this.getDependencies(id)
+                    .filter(dependency => affected.has(dependency.id))
+                    .map(dependency => dependency.id)
+            );
+            pendingDependencies.set(id, dependencies.size);
+        }
+
+        const ready = affectedIds.filter(id => pendingDependencies.get(id) === 0);
+        const result: DesignElement[] = [];
+        const processed = new Set<string>();
+        for (let index = 0; index < ready.length; index++) {
+            const id = ready[index];
+            if (processed.has(id)) continue;
+            processed.add(id);
             const element = elementsById.get(id);
             if (element) result.push(element);
 
-            for (const dependant of this.getDependants(id)) {
-                visit(dependant.id);
+            const updatedDependants = new Set(this.getDependants(id).map(dependant => dependant.id));
+            for (const dependantId of updatedDependants) {
+                if (!affected.has(dependantId) || processed.has(dependantId)) continue;
+                const pendingCount = pendingDependencies.get(dependantId)! - 1;
+                pendingDependencies.set(dependantId, pendingCount);
+                if (pendingCount === 0) ready.push(dependantId);
             }
-        };
+        }
 
-        visit(elementId);
+        // Keep cyclic or incomplete graph entries deterministic; valid designs are acyclic.
+        for (const id of affectedIds) {
+            if (processed.has(id)) continue;
+            const element = elementsById.get(id);
+            if (element) result.push(element);
+        }
         return result;
     }
 
