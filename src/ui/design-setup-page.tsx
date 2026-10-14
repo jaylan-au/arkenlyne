@@ -478,8 +478,9 @@ export class DesignSetupPage extends Component<
                         <h1>Design Setup</h1>
                     </div>
                 </header>
-                <section class="autosave-settings" aria-labelledby="design-file-settings-title">
-                    <h2 id="design-file-settings-title">Design file</h2>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="design-file-settings-title">Design file</h2></summary>
+                    <section class="autosave-settings" aria-labelledby="design-file-settings-title">
                     <div class="autosave-fields">
                         <label class="design-font-field">
                             <span>Design name</span>
@@ -512,9 +513,11 @@ export class DesignSetupPage extends Component<
                         />
                         <span>Allow auto-save in this browser</span>
                     </label>
-                </section>
-                <section class="ui-theme-settings" aria-labelledby="ui-theme-settings-title">
-                    <h2 id="ui-theme-settings-title">Interface theme</h2>
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="ui-theme-settings-title">Interface theme</h2></summary>
+                    <section class="ui-theme-settings" aria-labelledby="ui-theme-settings-title">
                     <label class="ui-theme-field">
                         <span>Theme</span>
                         <select
@@ -528,9 +531,11 @@ export class DesignSetupPage extends Component<
                             <option value="solarized-dark">Solarized Dark</option>
                         </select>
                     </label>
-                </section>
-                <section class="browser-agent-opt-in" aria-labelledby="browser-agent-opt-in-title">
-                    <h2 id="browser-agent-opt-in-title">Browser agent API</h2>
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="browser-agent-opt-in-title">Browser agent API</h2></summary>
+                    <section class="browser-agent-opt-in" aria-labelledby="browser-agent-opt-in-title">
                     <label>
                         <input
                             type="checkbox"
@@ -539,16 +544,20 @@ export class DesignSetupPage extends Component<
                         />
                         <span>Enable window.patternCad</span>
                     </label>
-                </section>
-                <section class="design-font-settings" aria-labelledby="design-font-settings-title">
-                    <h2 id="design-font-settings-title">Typography</h2>
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="design-font-settings-title">Typography</h2></summary>
+                    <section class="design-font-settings" aria-labelledby="design-font-settings-title">
                     <div class="design-font-format-grid">
                         {this.renderFontFormat('Element labels', 'elementLabelFontFormat')}
                         {this.renderFontFormat('Text elements', 'textElementFontFormat')}
                     </div>
-                </section>
-                <section class="design-font-settings" aria-labelledby="reference-point-marker-settings-title">
-                    <h2 id="reference-point-marker-settings-title">Reference-point markers</h2>
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="reference-point-marker-settings-title">Reference-point markers</h2></summary>
+                    <section class="design-font-settings" aria-labelledby="reference-point-marker-settings-title">
                     <div class="design-font-fields">
                         <label class="design-font-field">
                             <span>Diameter relative to label size</span>
@@ -581,9 +590,11 @@ export class DesignSetupPage extends Component<
                             />
                         </label>
                     </div>
-                </section>
-                <section class="printed-output-settings" aria-labelledby="printed-output-title">
-                    <h2 id="printed-output-title">Printed Output</h2>
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="printed-output-title">Printed Output</h2></summary>
+                    <section class="printed-output-settings" aria-labelledby="printed-output-title">
                     <div class="printed-output-sections">
                         <fieldset class="printed-output-group">
                             <legend>Page and margins</legend>
@@ -714,10 +725,12 @@ export class DesignSetupPage extends Component<
                             <p class="printed-output-note">Gaps at arc junctions are joined with straight cut lines.</p>
                         </fieldset>
                     </div>
-                </section>
-                <section class="design-style-list" aria-labelledby="design-style-list-title">
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="design-style-list-title">Design styles</h2></summary>
+                    <section class="design-style-list" aria-labelledby="design-style-list-title">
                     <div class="design-style-list-header">
-                        <h2 id="design-style-list-title">Design styles</h2>
                         <button type="button" class="add-parameter-button" onClick={this.addRow}>
                             Add design style
                         </button>
@@ -796,7 +809,8 @@ export class DesignSetupPage extends Component<
                             </div>
                         )}
                     </div>
-                </section>
+                    </section>
+                </details>
             </main>
         );
     }

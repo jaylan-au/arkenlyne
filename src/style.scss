@@ -966,6 +966,33 @@ body.pattern-print-page-active #app {
     color: var(--ui-text-primary);
 }
 
+.design-setup-page {
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.design-setup-disclosure {
+    flex: 0 0 auto;
+    border-bottom: 1px solid var(--ui-surface-raised);
+
+    > summary {
+        padding: 12px 20px;
+        cursor: pointer;
+
+        h2 {
+            display: inline;
+            margin: 0;
+            color: var(--ui-text-primary);
+            font-size: 14px;
+            font-weight: 600;
+        }
+    }
+
+    > section {
+        border-bottom: 0;
+    }
+}
+
 .parameters-page-header {
     display: flex;
     flex: 0 0 auto;
