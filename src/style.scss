@@ -1619,14 +1619,22 @@ body.pattern-print-page-active #app {
     box-shadow: 0 8px 24px rgba(var(--ui-shadow-rgb), calc(0.35 * var(--ui-shadow-strength)));
 }
 
+.floating-tool-palette-header {
+    display: flex;
+    align-items: stretch;
+    min-height: 34px;
+    border-bottom: 1px solid var(--ui-surface-raised);
+    background: var(--ui-surface);
+}
+
 .floating-tool-palette-handle {
     display: block;
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 34px;
     padding: 8px 10px;
     border: 0;
-    border-bottom: 1px solid var(--ui-surface-raised);
-    background: var(--ui-surface);
+    background: transparent;
     color: var(--ui-text-primary);
     font: inherit;
     font-size: 12px;
@@ -1641,8 +1649,42 @@ body.pattern-print-page-active #app {
     }
 }
 
+.floating-tool-palette-toggle {
+    display: grid;
+    flex: 0 0 34px;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text-secondary);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--ui-surface-hover);
+        color: var(--ui-text-primary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: -2px;
+    }
+
+    svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+}
+
 .floating-tool-palette.is-dragging .floating-tool-palette-handle {
     cursor: grabbing;
+}
+
+.floating-tool-palette.is-collapsed .floating-tool-palette-content {
+    display: none;
 }
 
 .floating-tool-palette-content {

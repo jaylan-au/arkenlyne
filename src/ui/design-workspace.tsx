@@ -1,4 +1,5 @@
 import { h } from 'preact';
+import { useState } from 'preact/hooks';
 import { PatternEngine } from '../model/engine';
 import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor } from '../model/model';
 import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton } from './ui-components';
@@ -32,6 +33,7 @@ export type DesignWorkspaceProps = {
 };
 
 export function DesignWorkspace(props: DesignWorkspaceProps) {
+    const [isToolPaletteCollapsed, setIsToolPaletteCollapsed] = useState(false);
     const {
         patternEngine,
         selectedElement,
@@ -84,22 +86,37 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
             />
             <div
                 ref={props.toolPaletteRef}
-                class={`floating-tool-palette${isToolPaletteDragging ? ' is-dragging' : ''}`}
+                class={`floating-tool-palette${isToolPaletteDragging ? ' is-dragging' : ''}${isToolPaletteCollapsed ? ' is-collapsed' : ''}`}
                 style={{ left: `${toolPalettePosition.x}px`, top: `${toolPalettePosition.y}px` }}
             >
-                <button
-                    type="button"
-                    class="floating-tool-palette-handle"
-                    aria-label="Move tool palette"
-                    onPointerDown={props.onToolPalettePointerDown}
-                    onPointerMove={props.onToolPalettePointerMove}
-                    onPointerUp={props.onToolPalettePointerUp}
-                    onPointerCancel={props.onToolPalettePointerUp}
-                    onKeyDown={props.onToolPaletteKeyDown}
-                >
-                    Tool Palette
-                </button>
-                <div class="floating-tool-palette-content">
+                <div class="floating-tool-palette-header">
+                    <button
+                        type="button"
+                        class="floating-tool-palette-handle"
+                        aria-label="Move tool palette"
+                        onPointerDown={props.onToolPalettePointerDown}
+                        onPointerMove={props.onToolPalettePointerMove}
+                        onPointerUp={props.onToolPalettePointerUp}
+                        onPointerCancel={props.onToolPalettePointerUp}
+                        onKeyDown={props.onToolPaletteKeyDown}
+                    >
+                        Tool Palette
+                    </button>
+                    <button
+                        type="button"
+                        class="floating-tool-palette-toggle"
+                        aria-label={isToolPaletteCollapsed ? 'Expand tool palette' : 'Collapse tool palette'}
+                        aria-expanded={!isToolPaletteCollapsed}
+                        aria-controls="floating-tool-palette-content"
+                        title={isToolPaletteCollapsed ? 'Expand tool palette' : 'Collapse tool palette'}
+                        onClick={() => setIsToolPaletteCollapsed(collapsed => !collapsed)}
+                    >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path d={isToolPaletteCollapsed ? 'm5 8 5 5 5-5' : 'm5 12 5-5 5 5'} />
+                        </svg>
+                    </button>
+                </div>
+                <div id="floating-tool-palette-content" class="floating-tool-palette-content">
                     {nextReferenceParameter && (
                         <div class="tool-creation-prompt" role="status">
                             Select {nextReferenceParameter.name} from a reference point, or hold Shift and click a canvas location. Press Esc to cancel.
