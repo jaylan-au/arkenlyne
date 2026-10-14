@@ -578,33 +578,41 @@ export class ReferencePoint2D extends Shape2D {
             );
         if (useLabelOffset) {
             label.attr("data-reference-point-label", "true");
-            try {
-                const labelBounds = label.bbox();
-                const labelX = Math.max(labelBounds.x, Math.min(this.point.x, labelBounds.x + labelBounds.width));
-                const labelY = Math.max(labelBounds.y, Math.min(this.point.y, labelBounds.y + labelBounds.height));
-                const deltaX = labelX - this.point.x;
-                const deltaY = labelY - this.point.y;
-                const distance = Math.hypot(deltaX, deltaY);
-                if (distance > this.pointRadius + 4) {
-                    const startRatio = this.pointRadius / distance;
-                    const labelOverlap = 0.75;
-                    output.line(
-                        this.point.x + deltaX * startRatio,
-                        this.point.y + deltaY * startRatio,
-                        labelX + deltaX / distance * labelOverlap,
-                        labelY + deltaY / distance * labelOverlap
-                    ).addClass("reference-point-leader")
-                        .stroke({ color: lineColor, width: 0.6 })
-                        .attr("pointer-events", "none");
-                }
-            } catch {
-                // SVG text bounds are unavailable in non-browser rendering environments.
-            }
         }
         for (const shape of this.constructionShapes) {
             output.add(shape.createSvgOutput(style).attr("pointer-events", "none"));
         }
         return output;
+    }
+
+    public addLabelLeaderLine(output: G): void {
+        if (!appConfig.features.draggableReferencePointLabels) return;
+
+        try {
+            const label = output.findOne("[data-reference-point-label]");
+            if (!label) return;
+            const labelBounds = label.bbox();
+            const labelX = Math.max(labelBounds.x, Math.min(this.point.x, labelBounds.x + labelBounds.width));
+            const labelY = Math.max(labelBounds.y, Math.min(this.point.y, labelBounds.y + labelBounds.height));
+            const deltaX = labelX - this.point.x;
+            const deltaY = labelY - this.point.y;
+            const distance = Math.hypot(deltaX, deltaY);
+            if (distance <= this.pointRadius + 4) return;
+
+            const startRatio = this.pointRadius / distance;
+            const labelOverlap = 0.75;
+            output.line(
+                this.point.x + deltaX * startRatio,
+                this.point.y + deltaY * startRatio,
+                labelX + deltaX / distance * labelOverlap,
+                labelY + deltaY / distance * labelOverlap
+            ).addClass("reference-point-leader")
+                .stroke({ color: this.labelColor ?? ReferencePoint2D.standardStyle.strokeColor, width: 0.6 })
+                .attr("pointer-events", "none");
+            label.front();
+        } catch {
+            // SVG text bounds are unavailable in non-browser rendering environments.
+        }
     }
 
     public transformed(transform: Transform2D): ReferencePoint2D {

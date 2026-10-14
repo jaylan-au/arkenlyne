@@ -1317,7 +1317,9 @@ export class PatternEngine {
                         this.currentDesignFile?.referencePointMarkerStrokeWidth
                     );
                 }
-                elementGroup.add(element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset));
+                const output = element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset);
+                elementGroup.add(output);
+                element.outputShape.addLabelLeaderLine(output);
             } else {
                 elementGroup.add(this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));
             }

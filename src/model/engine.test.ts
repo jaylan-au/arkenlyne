@@ -1255,10 +1255,13 @@ describe('PatternEngine reference-point label dragging', () => {
         point.referencePointLabelOffset = offset;
         const output = new ReferencePoint2D(new Point2D(10, 20), point.id);
         let renderedOffset: Point2D | undefined;
+        let outputAttached = false;
+        let leaderMeasuredAfterAttach = false;
         output.createSvgOutput = (_style, labelOffset) => {
             renderedOffset = labelOffset;
             return {} as any;
         };
+        output.addLabelLeaderLine = () => { leaderMeasuredAfterAttach = outputAttached; };
         point.outputShape = output;
 
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
@@ -1268,7 +1271,10 @@ describe('PatternEngine reference-point label dragging', () => {
             opacity: () => group,
             addClass: () => group,
             removeClass: () => group,
-            add: () => group
+            add: () => {
+                outputAttached = true;
+                return group;
+            }
         };
         engine.primaryGroup = { group: () => group } as any;
         (engine as any).renderedElementGroups = new Map();
@@ -1276,6 +1282,7 @@ describe('PatternEngine reference-point label dragging', () => {
         (engine as any).renderDesignElement(point);
 
         expect(renderedOffset).toBe(offset);
+        expect(leaderMeasuredAfterAttach).toBe(true);
     });
 });
 
