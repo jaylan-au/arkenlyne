@@ -55,7 +55,6 @@ export function syncElementLabelCss(patternEngine: PatternEngine): void {
     renderView.style.setProperty('--element-label-font-family', format.type);
     renderView.style.setProperty('--element-label-font-size', `${format.sizeMm}mm`);
     renderView.style.setProperty('--element-label-color', format.color);
-    patternEngine.refreshDesignElementRendering();
 }
 
 export class DesignSetupPage extends Component<

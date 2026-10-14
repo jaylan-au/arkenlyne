@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, loadAutosavePreference } from './app';
+import { syncElementLabelCss } from './design-setup-page';
 
 function createAutosaveScheduler(checkAvailable: () => Promise<void>) {
     const designFile = { designName: 'design-test' };
@@ -80,5 +81,35 @@ describe('App autosave scheduling', () => {
         expect(save).toHaveBeenCalledTimes(2);
         expect(app.showToast).toHaveBeenNthCalledWith(1, 'Auto-saved design-test.', 'success');
         expect(app.showToast).toHaveBeenNthCalledWith(2, 'Auto-saved design-test.', 'success');
+    });
+});
+
+describe('design route rendering', () => {
+    it('updates label styles without rendering the design view', () => {
+        const refreshDesignElementRendering = vi.fn();
+        const patternEngine = {
+            currentDesignFile: {
+                elementLabelFontFormat: { type: 'serif', sizeMm: 4, color: '#123456' }
+            },
+            displayElement: { style: { setProperty: vi.fn() } },
+            refreshDesignElementRendering
+        } as any;
+
+        syncElementLabelCss(patternEngine);
+
+        expect(patternEngine.displayElement.style.setProperty).toHaveBeenCalledTimes(3);
+        expect(refreshDesignElementRendering).not.toHaveBeenCalled();
+    });
+
+    it('refreshes design labels after returning to the visible design route', () => {
+        const refreshDesignElementRendering = vi.fn();
+        const app = Object.create(App.prototype) as any;
+        app.props = { patternEngine: { refreshDesignElementRendering } };
+        vi.stubGlobal('document', { body: { classList: { toggle: vi.fn() } } });
+
+        app.setRouteClass('/setup');
+        app.setRouteClass('/design');
+
+        expect(refreshDesignElementRendering).toHaveBeenCalledOnce();
     });
 });

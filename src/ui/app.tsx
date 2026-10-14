@@ -612,12 +612,15 @@ export class App extends Component<
         this.setState({ uiTheme });
     }
 
-    setRouteClass = (path: string) => {
+    private setRouteClass(path: string): void {
         document.body.classList.toggle('parameters-page-active', path === '/parameters');
         document.body.classList.toggle('design-setup-page-active', path === '/setup');
         document.body.classList.toggle('pattern-pieces-page-active', path === '/pieces');
         document.body.classList.toggle('pattern-print-page-active', path === '/print');
-    };
+        if (path === '/' || path === '/design') {
+            this.props.patternEngine.refreshDesignElementRendering();
+        }
+    }
 
     handleRouteChange = ({ url }: { url: string }) => {
         this.setRouteClass(url);
