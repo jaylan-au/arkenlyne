@@ -160,6 +160,91 @@ export class Polyline2D extends Shape2D {
     }
 }
 
+export class CubicBezier2D extends Shape2D {
+    start: Point2D;
+    control1: Point2D;
+    control2: Point2D;
+    end: Point2D;
+    pathString: string;
+
+    constructor(start: Point2D, control1: Point2D, control2: Point2D, end: Point2D) {
+        super();
+        this.start = Point2D.fromPoint2D(start);
+        this.control1 = Point2D.fromPoint2D(control1);
+        this.control2 = Point2D.fromPoint2D(control2);
+        this.end = Point2D.fromPoint2D(end);
+        this.pathString = this.createPathString();
+    }
+
+    private createPathString(): string {
+        const format = (value: number) => Number(value.toFixed(6)).toString();
+        return `M ${format(this.start.x)} ${format(this.start.y)} C ${format(this.control1.x)} ${format(this.control1.y)} ${format(this.control2.x)} ${format(this.control2.y)} ${format(this.end.x)} ${format(this.end.y)}`;
+    }
+
+    private getPointAt(t: number): Point2D {
+        const inverse = 1 - t;
+        return new Point2D(
+            inverse ** 3 * this.start.x + 3 * inverse ** 2 * t * this.control1.x +
+                3 * inverse * t ** 2 * this.control2.x + t ** 3 * this.end.x,
+            inverse ** 3 * this.start.y + 3 * inverse ** 2 * t * this.control1.y +
+                3 * inverse * t ** 2 * this.control2.y + t ** 3 * this.end.y
+        );
+    }
+
+    private getExtremaParameters(start: number, control1: number, control2: number, end: number): number[] {
+        const a = -start + 3 * control1 - 3 * control2 + end;
+        const b = 2 * (start - 2 * control1 + control2);
+        const c = control1 - start;
+        if (Math.abs(a) < 1e-12) {
+            if (Math.abs(b) < 1e-12) return [];
+            const root = -c / b;
+            return root > 0 && root < 1 ? [root] : [];
+        }
+        const discriminant = b * b - 4 * a * c;
+        if (discriminant < 0) return [];
+        const squareRoot = Math.sqrt(discriminant);
+        return [(-b + squareRoot) / (2 * a), (-b - squareRoot) / (2 * a)]
+            .filter(root => root > 0 && root < 1);
+    }
+
+    public getBoundingBox(): BoundingBox2D {
+        const parameters = [
+            0,
+            1,
+            ...this.getExtremaParameters(this.start.x, this.control1.x, this.control2.x, this.end.x),
+            ...this.getExtremaParameters(this.start.y, this.control1.y, this.control2.y, this.end.y)
+        ];
+        const points = parameters.map(parameter => this.getPointAt(parameter));
+        return new BoundingBox2D(
+            new Point2D(Math.min(...points.map(point => point.x)), Math.min(...points.map(point => point.y))),
+            new Point2D(Math.max(...points.map(point => point.x)), Math.max(...points.map(point => point.y)))
+        );
+    }
+
+    public createSvgOutput(style?: ShapeOutputStyle): G {
+        const output = SVG().group();
+        const path = output.path(this.pathString)
+            .fill("none")
+            .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
+        if (style?.dashStyle) path.attr("stroke-dasharray", style.dashStyle);
+        return output;
+    }
+
+    public reversed(): CubicBezier2D {
+        return new CubicBezier2D(this.end, this.control2, this.control1, this.start);
+    }
+
+    public transformed(transform: Transform2D): CubicBezier2D {
+        assertRigidTransform(transform);
+        return new CubicBezier2D(
+            transform.applyToPoint(this.start),
+            transform.applyToPoint(this.control1),
+            transform.applyToPoint(this.control2),
+            transform.applyToPoint(this.end)
+        );
+    }
+}
+
 
 /**
  * Represents a group of 2D shapes that can be treated as a single shape.

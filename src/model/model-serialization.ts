@@ -1,7 +1,7 @@
 import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
@@ -70,6 +70,15 @@ export function serializeOutputShape(shape: Shape2D | undefined): Record<string,
             isFullCircle: shape.isFullCircle
         };
     }
+    if (shape instanceof CubicBezier2D) {
+        return {
+            type: 'Bezier',
+            start: { x: shape.start.x, y: shape.start.y },
+            control1: { x: shape.control1.x, y: shape.control1.y },
+            control2: { x: shape.control2.x, y: shape.control2.y },
+            end: { x: shape.end.x, y: shape.end.y }
+        };
+    }
     if (shape instanceof Circle2D) {
         return { type: 'Circle', center: { x: shape.center.x, y: shape.center.y }, radius: shape.radius };
     }
@@ -107,6 +116,13 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         ? new Point2D(value.x, value.y)
         : undefined;
     const center = point(data?.center);
+    if (data?.type === 'Bezier') {
+        const start = point(data.start);
+        const control1 = point(data.control1);
+        const control2 = point(data.control2);
+        const end = point(data.end);
+        if (start && control1 && control2 && end) return new CubicBezier2D(start, control1, control2, end);
+    }
     if (data?.type === 'Arc' && center && Number.isFinite(data.radius) &&
         Number.isFinite(data.startAngleD) && Number.isFinite(data.endAngleD)) {
         return new Arc2D(center, data.radius, data.startAngleD, data.endAngleD,

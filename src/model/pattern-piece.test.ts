@@ -19,8 +19,8 @@ import {
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
 import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
-import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolPointAbsolute } from './tools';
+import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles, ToolCubicBezier, ToolPointAbsolute } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
     const element = new DrawnDesignElement({ id });
@@ -49,6 +49,16 @@ function polylineItem(
     return { elementId: id, kind: 'polyline', direction, element };
 }
 
+function bezierItem(
+    id: string,
+    curve: CubicBezier2D,
+    direction: 'forward' | 'reverse' = 'forward'
+): PatternPiecePathItem {
+    const element = new DrawnDesignElement({ id, outputShape: curve });
+    element.setReferencePoint(curve.start);
+    return { elementId: id, kind: 'bezier', direction, element };
+}
+
 function textItem(id: string, text: string, position: Point2D): PatternPiecePathItem {
     const element = new DrawnDesignElement({ id, outputShape: new Text2D(position, text) });
     element.setReferencePoint(position);
@@ -67,6 +77,46 @@ function markerItem(id: string, text: string, position: Point2D): PatternPiecePa
 }
 
 describe('Pattern piece boundary geometry', () => {
+    it('uses cubic Bézier paths as directed boundary and internal-line geometry', () => {
+        const curve = new CubicBezier2D(
+            new Point2D(0, 0),
+            new Point2D(-2, 4),
+            new Point2D(8, 4),
+            new Point2D(10, 0)
+        );
+        const bezier = bezierItem('bezier-path', curve);
+        const boundary = [
+            pointItem('bezier-start', curve.start),
+            bezier,
+            pointItem('bezier-end', curve.end),
+            pointItem('bezier-top-right', new Point2D(10, 10)),
+            pointItem('bezier-top-left', new Point2D(0, 10))
+        ];
+        const reverse = reversePatternPieceBoundarySegment(bezier);
+        const piece = new PatternPieceElement({
+            id: 'bezier-piece',
+            name: 'Cubic piece',
+            boundarySegments: boundary,
+            features: [{ id: 'bezier-feature', role: 'fold', pathItems: [reverse] }]
+        });
+
+        expect(getPatternPieceBoundaryEndpoints(reverse)).toEqual({ start: curve.end, end: curve.start });
+        expect(inferPatternPieceBoundaryDirection(curve.end, bezier.element)).toBe('reverse');
+        expect(validatePatternPieceBoundary(boundary).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([reverse]).valid).toBe(true);
+        expect(piece.getBoundingBox()?.min.x).toBeLessThan(0);
+        expect(piece.getBoundingBox()?.min.x).toBeGreaterThan(-2);
+        expect(piece.getBoundingBox()?.max).toEqual(new Point2D(10, 10));
+
+        const preview = getPatternPiecePreviewPaths(piece);
+        expect(preview.boundary).toContain('C -2 4 8 4 10 0');
+        expect(preview.features[0]).toMatchObject({
+            kind: 'path',
+            path: 'M 10 0 C 8 4 -2 4 0 0'
+        });
+        expect(exportPatternPieceSvg(piece, true)).toContain('C -2 4 8 4 10 0');
+    });
+
     it('treats a polyline as a directed, reversible path unit', () => {
         const polyline = new Polyline2D(
             new Point2D(1, 0),
@@ -219,6 +269,75 @@ describe('Pattern piece fold and stitch path validation', () => {
 });
 
 describe('PatternPieceElement persistence', () => {
+    it('restores Bézier path kinds and referenced curve geometry', () => {
+        const pointTool = new ToolPointAbsolute('TPA');
+        const bezierTool = new ToolCubicBezier('TCB');
+        const services = new DesignServicesContainer({ toolLibrary: [pointTool, bezierTool] });
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({
+                id,
+                designBoard: board,
+                designServices: services,
+                drawingToolId: pointTool.id,
+                drawingTool: pointTool,
+                inputParameters: [{ id: 'X', value: x }, { id: 'Y', value: y }]
+            });
+            file.addDesignElement(element);
+            element.executeOrderedUpdate(false);
+            return element;
+        };
+        const start = makePoint('start-point', 0, 0);
+        const control1 = makePoint('control-point-1', 0, 5);
+        const control2 = makePoint('control-point-2', 10, 5);
+        const end = makePoint('end-point', 10, 0);
+        const curve = new DrawnDesignElement({
+            id: 'cubic-curve',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: bezierTool.id,
+            drawingTool: bezierTool,
+            inputParameters: [
+                { id: 'Start', value: start },
+                { id: 'Control1', value: control1 },
+                { id: 'Control2', value: control2 },
+                { id: 'End', value: end }
+            ]
+        });
+        file.addDesignElement(curve);
+        curve.executeOrderedUpdate(false);
+        const piece = file.addPatternPieceElement('Curve boundary', board);
+        piece.setBoundarySegments([
+            { elementId: start.id, kind: 'point', direction: 'forward', element: start },
+            { elementId: curve.id, kind: 'bezier', direction: 'forward', element: curve },
+            { elementId: end.id, kind: 'point', direction: 'forward', element: end }
+        ]);
+        piece.features = [{
+            id: 'internal-curve',
+            pathItems: [{ elementId: curve.id, kind: 'bezier', direction: 'reverse', element: curve }]
+        }];
+        piece.executeOrderedUpdate(false);
+
+        const restoredServices = new DesignServicesContainer({ toolLibrary: [
+            new ToolPointAbsolute('TPA'),
+            new ToolCubicBezier('TCB')
+        ] });
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), restoredServices);
+        const restoredCurve = restored.designElements.find(element => element.id === curve.id) as DrawnDesignElement;
+        const restoredPiece = restored.designElements.find(element => element instanceof PatternPieceElement) as PatternPieceElement;
+
+        expect(restoredCurve.outputShape).toBeInstanceOf(CubicBezier2D);
+        expect(restoredPiece.boundarySegments.map(item => item.kind)).toEqual(['point', 'bezier', 'point']);
+        expect(restoredPiece.boundarySegments[1].element).toBe(restoredCurve);
+        expect(restoredPiece.features[0].pathItems[0]).toMatchObject({
+            elementId: curve.id,
+            kind: 'bezier',
+            direction: 'reverse',
+            element: restoredCurve
+        });
+    });
+
     it('restores edge references, piece features, and graph dependencies', () => {
         const tool = new ToolPointAbsolute('TPA');
         const services = new DesignServicesContainer({ toolLibrary: [tool] });

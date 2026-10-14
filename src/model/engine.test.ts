@@ -4,7 +4,7 @@ import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, De
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 
 describe('PatternEngine viewport defaults', () => {
@@ -53,8 +53,9 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TPAC', 'TTAP', 'TPMP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TA3P', 'TOPL', 'TABPWH', 'TAWP', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TPAC', 'TTAP', 'TPMP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TA3P', 'TCB', 'TOPL', 'TABPWH', 'TAWP', 'TFBL'
         ]);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TCB')).toBeInstanceOf(ToolCubicBezier);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TA3P')).toBeInstanceOf(ToolArcFrom3Points);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TOPL')).toBeInstanceOf(ToolOffsetPolyLine);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TPAC')).toBeInstanceOf(ToolPointAtCentroid);

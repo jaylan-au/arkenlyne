@@ -3,10 +3,68 @@ import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, Desi
 import { ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
-import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
-import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
+import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
+import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
+import { restoreOutputShape, serializeOutputShape } from './model-serialization';
 
 describe('DrawnDesignElement input updates', () => {
+    it('builds a cubic Bézier from live reference-point inputs', () => {
+        const designServices = new DesignServicesContainer();
+        const sourcePoints = [
+            new Point2D(0, 0),
+            new Point2D(0, 5),
+            new Point2D(10, 5),
+            new Point2D(10, 0)
+        ].map((point, index) => {
+            const element = new DrawnDesignElement({ id: `bezier-point-${index}`, designServices });
+            element.setOutputShape(new ReferencePoint2D(point, element.id));
+            designServices.designElements.push(element);
+            return element;
+        });
+        const tool = new ToolCubicBezier('TCB', { designServices });
+        const element = new DrawnDesignElement({
+            id: 'cubic-bezier',
+            designServices,
+            drawingTool: tool,
+            inputParameters: ['Start', 'Control1', 'Control2', 'End'].map((id, index) => ({
+                id,
+                value: sourcePoints[index]
+            }))
+        });
+        designServices.designElements.push(element);
+
+        element.executeOrderedUpdate();
+
+        expect(element.outputShape).toBeInstanceOf(CubicBezier2D);
+        expect(element.outputShapeType).toBe('Bezier');
+        expect((element.outputShape as CubicBezier2D).control1).toEqual(new Point2D(0, 5));
+        expect(designServices.designElementGraph.getDependencies(element.id)).toEqual(sourcePoints);
+
+        sourcePoints[1].setOutputShape(new ReferencePoint2D(new Point2D(-2, 6), sourcePoints[1].id));
+        element.executeOrderedUpdate();
+        expect((element.outputShape as CubicBezier2D).control1).toEqual(new Point2D(-2, 6));
+        expect(element.getReferencePoint()).toEqual(new Point2D(0, 0));
+    });
+
+    it('serializes and restores cubic Bézier output geometry', () => {
+        const curve = new CubicBezier2D(
+            new Point2D(1, 2),
+            new Point2D(3, 4),
+            new Point2D(5, 6),
+            new Point2D(7, 8)
+        );
+
+        const restored = restoreOutputShape(serializeOutputShape(curve));
+
+        expect(restored).toBeInstanceOf(CubicBezier2D);
+        expect(restored).toMatchObject({
+            start: new Point2D(1, 2),
+            control1: new Point2D(3, 4),
+            control2: new Point2D(5, 6),
+            end: new Point2D(7, 8)
+        });
+    });
+
     it('uses a configurable standard style for reference points', () => {
         const originalStyle = ReferencePoint2D.standardStyle;
         try {

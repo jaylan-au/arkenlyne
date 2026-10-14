@@ -6,6 +6,7 @@ import {
     ToolArcWaveBetweenPoints,
     ToolArcFromCenterRadiusAngles,
     ToolArcFrom3Points,
+    ToolCubicBezier,
     ToolOffsetPolyLine,
     ToolFilletBetweenLines,
     ToolPointAbsolute,
@@ -28,7 +29,7 @@ import {
     ToolTranslateCopy,
     ToolTranslatedCopy
 } from "./tools";
-import { Arc2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, CubicBezier2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
@@ -1342,6 +1343,15 @@ export class PatternEngine {
                 .attr('data-design-element-selection-target', 'true');
             return output;
         }
+        if (shape instanceof CubicBezier2D) {
+            const output = shape.createSvgOutput(style);
+            output.path(shape.pathString)
+                .fill('none')
+                .stroke({ color: 'transparent', width: 6 })
+                .attr('pointer-events', 'stroke')
+                .attr('data-design-element-selection-target', 'true');
+            return output;
+        }
         if (shape instanceof Text2D) {
             const textFormat = this.currentDesignFile?.textElementFontFormat;
             return shape.createSvgOutput(textFormat
@@ -1496,6 +1506,7 @@ export class PatternEngine {
         this.addToolToLibrary(new ToolPointAtLineArcIntersection('TPLAI'));
         this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
         this.addToolToLibrary(new ToolArcFrom3Points('TA3P'));
+        this.addToolToLibrary(new ToolCubicBezier('TCB'));
         this.addToolToLibrary(new ToolOffsetPolyLine('TOPL'));
         this.addToolToLibrary(new ToolArcBetweenPointsWithHeight('TABPWH'));
         this.addToolToLibrary(new ToolArcWaveBetweenPoints('TAWP'));

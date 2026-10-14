@@ -218,7 +218,7 @@ export class PatternPiecesPage extends Component<
                 element instanceof DrawnDesignElement &&
                 (!element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard) &&
                 element.hasReferencePoint() &&
-                (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D)
+                (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D || element.outputShape instanceof CubicBezier2D)
         );
     }
 
@@ -231,6 +231,7 @@ export class PatternPiecesPage extends Component<
                 (element.outputShape instanceof ReferencePoint2D ||
                     element.outputShape instanceof Arc2D ||
                     element.outputShape instanceof Polyline2D ||
+                    element.outputShape instanceof CubicBezier2D ||
                     element.outputShape instanceof Text2D ||
                     isPrintedMarkerPointShape(element.outputShape))
         );
@@ -239,13 +240,14 @@ export class PatternPiecesPage extends Component<
     private createPathItem(element: DrawnDesignElement, pathItems: PatternPiecePathItem[]): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
+                : element.outputShape instanceof CubicBezier2D ? 'bezier'
                 : element.outputShape instanceof Polyline2D ? 'polyline'
                 : undefined;
         if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
-        const direction = (kind === 'arc' || kind === 'polyline') && previous
+        const direction = (kind === 'arc' || kind === 'polyline' || kind === 'bezier') && previous
             ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
             : 'forward';
         return { elementId: element.id, kind, direction, element };
@@ -257,6 +259,7 @@ export class PatternPiecesPage extends Component<
     ): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
+                : element.outputShape instanceof CubicBezier2D ? 'bezier'
                 : element.outputShape instanceof Polyline2D ? 'polyline'
                 : element.outputShape instanceof Text2D ? 'text'
                     : isPrintedMarkerPointShape(element.outputShape) ? 'marker'
@@ -267,7 +270,7 @@ export class PatternPiecesPage extends Component<
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
-        const direction = (kind === 'arc' || kind === 'polyline') && previous
+        const direction = (kind === 'arc' || kind === 'polyline' || kind === 'bezier') && previous
             ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
             : 'forward';
         return { elementId: element.id, kind, direction, element };
@@ -280,7 +283,7 @@ export class PatternPiecesPage extends Component<
             candidate.id === referencePoint.label || candidate.outputShape === referencePoint
         );
         if (!element) {
-            this.refresh({ message: 'Select a point or arc design element.' });
+            this.refresh({ message: 'Select a point or path design element.' });
             this.startBoundarySelection();
             return;
         }
@@ -329,7 +332,7 @@ export class PatternPiecesPage extends Component<
         piece.executeOrderedUpdate(false);
         this.refresh({
             selectedItemIds: addedIds,
-            message: addedIds.length ? undefined : 'Select point or arc design elements on the canvas first.'
+            message: addedIds.length ? undefined : 'Select point or path design elements on the canvas first.'
         });
     };
 
@@ -468,7 +471,7 @@ export class PatternPiecesPage extends Component<
 
     private reverseFeaturePathItem = (featureId: string, index: number) => {
         const feature = this.getSelectedPiece()?.features.find(item => item.id === featureId);
-        if (!feature || (feature.pathItems[index]?.kind !== 'arc' && feature.pathItems[index]?.kind !== 'polyline')) return;
+        if (!feature || (feature.pathItems[index]?.kind !== 'arc' && feature.pathItems[index]?.kind !== 'polyline' && feature.pathItems[index]?.kind !== 'bezier')) return;
         const pathItems = [...feature.pathItems];
         pathItems[index] = reversePatternPieceBoundarySegment(pathItems[index]);
         this.updateFeaturePathItems(featureId, pathItems);
@@ -618,7 +621,7 @@ export class PatternPiecesPage extends Component<
                                         </>
                                     )}
                                     {this.state.selectingBoundary && (
-                                        <span class="pattern-piece-prompt">Click point vertices and arcs in path order.</span>
+                                        <span class="pattern-piece-prompt">Click point vertices and paths in order.</span>
                                     )}
                                 </div>
                             </div>
@@ -628,17 +631,17 @@ export class PatternPiecesPage extends Component<
                                         <li key={`${segment.elementId}:${index}`} class={selectedItems.has(segment.elementId) ? 'is-selected' : ''}>
                                             <span class="pattern-boundary-index">{index + 1}</span>
                                             <span class="pattern-boundary-name">{segment.element?.name || segment.elementId}</span>
-                                            <span class="pattern-boundary-direction">{segment.kind === 'point' ? 'Point' : segment.direction === 'forward' ? 'Arc →' : 'Arc ←'}</span>
+                                            <span class="pattern-boundary-direction">{segment.kind === 'point' ? 'Point' : `${segment.kind === 'bezier' ? 'Bézier' : segment.kind === 'polyline' ? 'Path' : 'Arc'} ${segment.direction === 'forward' ? '→' : '←'}`}</span>
                                             <div class="pattern-boundary-actions">
                                                 <button type="button" aria-label={`Move item ${index + 1} up`} title="Move up" disabled={index === 0} onClick={() => this.moveBoundarySegment(index, -1)}>Up</button>
                                                 <button type="button" aria-label={`Move item ${index + 1} down`} title="Move down" disabled={index === piece.boundarySegments.length - 1} onClick={() => this.moveBoundarySegment(index, 1)}>Down</button>
-                                                {(segment.kind === 'arc' || segment.kind === 'polyline') && <button type="button" aria-label={`Reverse path ${index + 1}`} title="Reverse path" onClick={() => this.reverseBoundarySegment(index)}>Reverse</button>}
+                                                {(segment.kind === 'arc' || segment.kind === 'polyline' || segment.kind === 'bezier') && <button type="button" aria-label={`Reverse path ${index + 1}`} title="Reverse path" onClick={() => this.reverseBoundarySegment(index)}>Reverse</button>}
                                                 <button type="button" aria-label={`Remove item ${index + 1}`} title="Remove item" onClick={() => this.removeBoundarySegment(index)}>Remove</button>
                                             </div>
                                         </li>
                                     ))}
                                 </ol>
-                            ) : <p class="pattern-piece-empty">No point or arc elements in this boundary.</p>}
+                            ) : <p class="pattern-piece-empty">No point or path elements in this boundary.</p>}
                             <div class={`pattern-boundary-status${validation?.valid ? ' is-valid' : ' has-errors'}`}>
                                 {validation?.valid ? 'Closed boundary' : validation?.errors.map(error => <span key={error}>{error}</span>)}
                             </div>
@@ -661,7 +664,7 @@ export class PatternPiecesPage extends Component<
                                     </div>
                                 )}
                             </div>
-                            {pending && <p class="pattern-piece-prompt">Click points and arcs in path order, or choose one text label or marker, then choose Done.</p>}
+                            {pending && <p class="pattern-piece-prompt">Click points and paths in order, or choose one text label or marker, then choose Done.</p>}
                             {piece.features.length ? (
                                 <ul class="pattern-feature-list">
                                     {piece.features.map(feature => (
@@ -689,11 +692,11 @@ export class PatternPiecesPage extends Component<
                                                                 <li key={`${item.elementId}:${index}`}>
                                                                     <span class="pattern-boundary-index">{index + 1}</span>
                                                                     <span class="pattern-boundary-name">{item.element?.name || item.elementId}</span>
-                                                                    <span class="pattern-boundary-direction">{item.kind === 'point' ? 'Point' : item.kind === 'arc' ? item.direction === 'forward' ? 'Arc →' : 'Arc ←' : item.kind}</span>
+                                                                    <span class="pattern-boundary-direction">{item.kind === 'point' ? 'Point' : item.kind === 'arc' || item.kind === 'polyline' || item.kind === 'bezier' ? `${item.kind === 'bezier' ? 'Bézier' : item.kind === 'polyline' ? 'Path' : 'Arc'} ${item.direction === 'forward' ? '→' : '←'}` : item.kind}</span>
                                                                     <div class="pattern-boundary-actions">
                                                                         <button type="button" aria-label={`Move internal line item ${index + 1} up`} disabled={index === 0} onClick={() => this.moveFeaturePathItem(feature.id, index, -1)}>Up</button>
                                                                         <button type="button" aria-label={`Move internal line item ${index + 1} down`} disabled={index === feature.pathItems.length - 1} onClick={() => this.moveFeaturePathItem(feature.id, index, 1)}>Down</button>
-                                                                        {(item.kind === 'arc' || item.kind === 'polyline') && <button type="button" aria-label={`Reverse internal line path ${index + 1}`} onClick={() => this.reverseFeaturePathItem(feature.id, index)}>Reverse</button>}
+                                                                        {(item.kind === 'arc' || item.kind === 'polyline' || item.kind === 'bezier') && <button type="button" aria-label={`Reverse internal line path ${index + 1}`} onClick={() => this.reverseFeaturePathItem(feature.id, index)}>Reverse</button>}
                                                                         <button type="button" aria-label={`Remove internal line item ${index + 1}`} onClick={() => this.removeFeaturePathItem(feature.id, index)}>Remove</button>
                                                                     </div>
                                                                 </li>

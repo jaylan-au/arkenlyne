@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { GeometryUtils, Point2D, Transform2D } from './geometry';
 
 describe('Arc endpoint geometry', () => {
@@ -151,6 +151,42 @@ describe('Polyline2D SVG output', () => {
         expect(polyline.reversed().start).toEqual(new Point2D(0, 1));
         expect(polyline.reversed().end).toEqual(new Point2D(0, 0));
         expect(polyline.transformed(Transform2D.translation(3, 4)).start).toEqual(new Point2D(3, 4));
+    });
+});
+
+describe('CubicBezier2D path geometry', () => {
+    it('emits a cubic SVG path and calculates curve bounds from its extrema', () => {
+        const curve = new CubicBezier2D(
+            new Point2D(0, 0),
+            new Point2D(0, 3),
+            new Point2D(3, 3),
+            new Point2D(3, 0)
+        );
+
+        expect(curve.pathString).toBe('M 0 0 C 0 3 3 3 3 0');
+        expect(curve.getBoundingBox().min).toEqual(new Point2D(0, 0));
+        expect(curve.getBoundingBox().max.x).toBeCloseTo(3);
+        expect(curve.getBoundingBox().max.y).toBeCloseTo(2.25);
+    });
+
+    it('reverses and transforms all four defining points', () => {
+        const curve = new CubicBezier2D(
+            new Point2D(0, 0),
+            new Point2D(0, 3),
+            new Point2D(3, 3),
+            new Point2D(3, 0)
+        );
+        const reversed = curve.reversed();
+        const transformed = curve.transformed(Transform2D.translation(4, -2));
+
+        expect(reversed.start).toEqual(curve.end);
+        expect(reversed.control1).toEqual(curve.control2);
+        expect(reversed.control2).toEqual(curve.control1);
+        expect(reversed.end).toEqual(curve.start);
+        expect(transformed.start).toEqual(new Point2D(4, -2));
+        expect(transformed.control1).toEqual(new Point2D(4, 1));
+        expect(transformed.control2).toEqual(new Point2D(7, 1));
+        expect(transformed.end).toEqual(new Point2D(7, -2));
     });
 });
 

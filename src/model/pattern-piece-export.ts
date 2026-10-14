@@ -6,7 +6,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { Arc2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, CubicBezier2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from './shapes';
 
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
@@ -91,6 +91,15 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
             }
             path += ` ${polyline.pathString.replace(/^M\s+[-+0-9.eE]+\s+[-+0-9.eE]+/, '').trim()}`;
             currentPoint = polyline.end;
+            continue;
+        }
+        if (shape instanceof CubicBezier2D) {
+            const curve = item.direction === 'reverse' ? shape.reversed() : shape;
+            if (distanceBetweenPoints(currentPoint, curve.start) > 1e-8) {
+                path += ` L ${format(curve.start.x)} ${format(curve.start.y)}`;
+            }
+            path += ` ${curve.pathString.replace(/^M\s+[-+0-9.eE]+\s+[-+0-9.eE]+/, '').trim()}`;
+            currentPoint = curve.end;
             continue;
         }
         if (shape instanceof Arc2D) {
@@ -211,6 +220,11 @@ function collectPiecePoints(piece: PatternPieceElement, textFontSizeMm: number):
         points.push(endpoints.start, endpoints.end);
         const arc = item.element?.outputShape;
         if (arc instanceof Polyline2D) {
+            const bounds = arc.getBoundingBox();
+            points.push(bounds.min, bounds.max);
+            continue;
+        }
+        if (arc instanceof CubicBezier2D) {
             const bounds = arc.getBoundingBox();
             points.push(bounds.min, bounds.max);
             continue;

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PatternEngine } from './engine';
 import { createBrowserAgentApi, shouldEnableBrowserAgentApi } from './browser-agent-api';
-import { PatternPieceElement } from './model';
+import { DrawnDesignElement, PatternPieceElement } from './model';
+import { Point2D } from './geometry';
+import { CubicBezier2D, ReferencePoint2D } from './shapes';
 
 describe('browser agent API opt-in', () => {
     it('is enabled only by the exact agentapi=1 query value', () => {
@@ -72,5 +74,52 @@ describe('browser agent API opt-in', () => {
         expect(result.ok).toBe(false);
         expect(piece.name).toBe('Original');
         expect(piece.quantity).toBe(1);
+    });
+
+    it('accepts Bézier paths for piece boundaries and internal features', () => {
+        const start = new DrawnDesignElement({ id: 'start', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'start') });
+        const end = new DrawnDesignElement({ id: 'end', outputShape: new ReferencePoint2D(new Point2D(10, 0), 'end') });
+        const curve = new DrawnDesignElement({
+            id: 'curve',
+            outputShape: new CubicBezier2D(
+                new Point2D(0, 0),
+                new Point2D(0, 5),
+                new Point2D(10, 5),
+                new Point2D(10, 0)
+            )
+        });
+        const piece = new PatternPieceElement({ id: 'piece' });
+        const engine = {
+            currentDesignFile: {
+                designElements: [start, end, curve, piece],
+                printedOutputOptions: { allowLargePatternPieceGaps: false }
+            }
+        } as unknown as PatternEngine;
+        const result = createBrowserAgentApi(engine).pieces.update(piece.id, {
+            boundarySegments: [
+                { elementId: start.id, kind: 'point' },
+                { elementId: curve.id, kind: 'bezier', direction: 'forward' },
+                { elementId: end.id, kind: 'point' }
+            ],
+            features: [{
+                id: 'internal-curve',
+                styleName: 'Fold',
+                pathItems: [{ elementId: curve.id, kind: 'bezier', direction: 'reverse' }]
+            }]
+        });
+
+        expect(result.ok).toBe(true);
+        expect(piece.boundarySegments[1]).toMatchObject({ kind: 'bezier', direction: 'forward' });
+        expect(piece.features[0].pathItems[0]).toMatchObject({ kind: 'bezier', direction: 'reverse' });
+
+        const invalid = createBrowserAgentApi(engine).pieces.update(piece.id, {
+            boundarySegments: [
+                { elementId: start.id, kind: 'point' },
+                { elementId: curve.id, kind: 'polyline' },
+                { elementId: end.id, kind: 'point' }
+            ]
+        });
+        expect(invalid.ok).toBe(false);
+        expect(piece.boundarySegments[1].kind).toBe('bezier');
     });
 });
