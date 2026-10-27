@@ -284,7 +284,8 @@ body {
 
 body.parameters-page-active #render-view,
 body.design-setup-page-active #render-view,
-body.pattern-print-page-active #render-view {
+body.pattern-print-page-active #render-view,
+body.assembly-instructions-page-active #render-view {
     display: none;
 }
 
@@ -294,7 +295,8 @@ body.pattern-pieces-page-active #render-view {
 
 body.parameters-page-active #app,
 body.design-setup-page-active #app,
-body.pattern-print-page-active #app {
+body.pattern-print-page-active #app,
+body.assembly-instructions-page-active #app {
     flex: 1 1 auto;
     width: 100%;
     min-width: 0;
@@ -333,6 +335,244 @@ body.pattern-print-page-active #app {
     background: var(--ui-surface-base);
     color: var(--ui-text-primary);
     font-size: 11px;
+}
+
+.assembly-instructions-page {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    overflow: auto;
+    background: var(--ui-surface-base);
+    color: var(--ui-text-primary);
+    font-size: 11px;
+}
+
+.assembly-instructions-header {
+    flex: 0 0 auto;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--ui-surface-raised);
+
+    h1 {
+        margin: 2px 0 5px;
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    p {
+        margin: 0;
+        color: var(--ui-text-secondary);
+    }
+}
+
+.assembly-instructions-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    align-content: start;
+    align-items: start;
+    gap: 20px;
+    padding: 18px 22px 28px;
+}
+
+.assembly-instructions-editor {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 18px;
+}
+
+.assembly-piece-reference {
+    position: sticky;
+    top: 16px;
+    display: grid;
+    max-height: calc(100vh - 150px);
+    gap: 10px;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--ui-surface-raised);
+    border-radius: 4px;
+    background: var(--ui-surface);
+
+    ul {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        display: grid;
+        gap: 3px;
+        padding: 8px;
+        border: 1px solid var(--ui-surface-raised);
+        border-radius: 3px;
+        background: var(--ui-surface-base);
+    }
+
+    strong {
+        overflow-wrap: anywhere;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    li > span,
+    small {
+        color: var(--ui-text-secondary);
+        font-size: 10px;
+    }
+}
+
+.assembly-piece-reference-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    h2 {
+        margin: 0;
+        font-size: 12px;
+    }
+
+    span {
+        color: var(--ui-text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.assembly-piece-reference > p {
+    margin: 0;
+    color: var(--ui-text-secondary);
+    line-height: 1.5;
+}
+
+.assembly-instructions-section {
+    display: grid;
+    gap: 10px;
+}
+
+.assembly-instructions-section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    h2,
+    p {
+        margin: 0;
+    }
+
+    h2 {
+        font-size: 13px;
+    }
+
+    p {
+        margin-top: 3px;
+        color: var(--ui-text-secondary);
+        font-size: 12px;
+    }
+}
+
+.assembly-instruction-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 8px;
+        padding: 8px;
+        border: 1px solid var(--ui-surface-raised);
+        border-radius: 4px;
+        background: var(--ui-surface);
+    }
+
+    textarea {
+        width: 100%;
+        min-width: 0;
+        min-height: 52px;
+        padding: 7px;
+        resize: vertical;
+        border: 1px solid var(--ui-surface-hover);
+        border-radius: 3px;
+        background: var(--ui-surface-base);
+        color: var(--ui-text-primary);
+        font: inherit;
+        line-height: 1.45;
+    }
+}
+
+.assembly-instruction-number {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ui-surface-raised);
+    color: var(--ui-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.assembly-instruction-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.assembly-notes-field {
+    display: grid;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+
+    textarea {
+        width: 100%;
+        min-height: 120px;
+        padding: 8px;
+        resize: vertical;
+        border: 1px solid var(--ui-surface-hover);
+        border-radius: 3px;
+        background: var(--ui-surface);
+        color: var(--ui-text-primary);
+        font: inherit;
+        font-size: 11px;
+        font-weight: 400;
+        line-height: 1.5;
+    }
+}
+
+.assembly-instructions-empty {
+    margin: 0;
+    color: var(--ui-text-secondary);
+}
+
+@media (max-width: 760px) {
+    .assembly-instructions-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .assembly-piece-reference {
+        position: static;
+        max-height: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .assembly-instruction-list li {
+        grid-template-columns: 24px minmax(0, 1fr);
+    }
+
+    .assembly-instruction-actions {
+        grid-column: 2;
+        justify-content: flex-start;
+    }
 }
 
 .pattern-print-header {
@@ -1211,7 +1451,7 @@ body.pattern-print-page-active #app {
     legend {
         padding: 0 5px;
         color: var(--ui-text-primary);
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 600;
     }
 }
@@ -1223,7 +1463,7 @@ body.pattern-print-page-active #app {
     align-items: center;
     gap: 8px;
     color: var(--ui-text-secondary);
-    font-size: 10px;
+    font-size: 12px;
 
     input,
     select {
@@ -1253,7 +1493,7 @@ body.pattern-print-page-active #app {
     align-items: center;
     gap: 8px;
     color: var(--ui-text-primary);
-    font-size: 10px;
+    font-size: 12px;
 
     input {
         width: 15px;
@@ -1339,7 +1579,7 @@ body.pattern-print-page-active #app {
     flex-direction: column;
     gap: 6px;
     color: var(--ui-text-secondary);
-    font-size: 10px;
+    font-size: 12px;
 
     input,
     select {
@@ -3520,6 +3760,3 @@ body.standalone-legal-page #app {
     border-color: var(--theme-section-border);
     box-shadow: 0 1px 0 rgba(var(--ui-shadow-rgb), calc(0.2 * var(--ui-shadow-strength)));
 }
-
-
-

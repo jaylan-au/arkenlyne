@@ -119,6 +119,17 @@ cancel. Existing internal lines can be restyled, reordered, or removed.
 
 ![The Pieces workspace, where a piece boundary and internal lines are edited.]( /guide-images/pieces.png )
 
+## Write Assembly Instructions
+
+Open **Assembly instructions** from the File menu to add an ordered list of steps and design notes.
+Use **Add step** to create an instruction, then move or remove steps to arrange the assembly sequence.
+The steps and notes are saved with the design file and included in its JSON export.
+
+On **Print**, choose **Download assembly instructions PDF** to create a separate document from the
+pattern-piece print layout. It lists every pattern piece and its print quantity, followed by the
+ordered instructions and design notes. The PDF uses the page size and margins configured in Setup
+and continues onto additional pages as needed.
+
 ## Preview and Export
 
 Open **Print** and choose **Generate layouts**. Compare the available packing algorithms by their

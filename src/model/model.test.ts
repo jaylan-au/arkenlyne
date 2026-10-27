@@ -1237,6 +1237,35 @@ describe('Design file autosave settings', () => {
     });
 });
 
+describe('Design file assembly instructions', () => {
+    it('saves and restores ordered instructions and design notes', () => {
+        const file = new DesignFile({ designServices: new DesignServicesContainer() }, false);
+        file.assemblyInstructions = ['Join the side seams.', 'Press the seam allowance.'];
+        file.assemblyNotes = 'Use a medium-weight fabric.';
+
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer());
+
+        expect(restored.assemblyInstructions).toEqual([
+            'Join the side seams.',
+            'Press the seam allowance.'
+        ]);
+        expect(restored.assemblyNotes).toBe('Use a medium-weight fabric.');
+    });
+
+    it('defaults legacy files to an empty instruction list and notes', () => {
+        const legacyData = JSON.parse(new DesignFile({
+            designServices: new DesignServicesContainer()
+        }, false).toJSONForSave());
+        delete legacyData.assemblyInstructions;
+        delete legacyData.assemblyNotes;
+
+        const restored = DesignFile.fromJSONForLoad(legacyData, new DesignServicesContainer());
+
+        expect(restored.assemblyInstructions).toEqual([]);
+        expect(restored.assemblyNotes).toBe('');
+    });
+});
+
 describe('GeometryUtils arc geometry', () => {
     it('exposes reusable arc containment and intersection helpers', () => {
         const firstArc = new Arc2D(new Point2D(0, 0), 5, 0, 180);

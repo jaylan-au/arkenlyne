@@ -10,6 +10,7 @@ import { DesignSetupPage, syncElementLabelCss } from './design-setup-page';
 import { applyUiTheme, loadUiTheme, type UiTheme } from './theme';
 import { PatternPiecesPage } from './pattern-pieces-page';
 import { PatternPrintPage } from './pattern-print-page';
+import { AssemblyInstructionsPage } from './assembly-instructions-page';
 import { SplashScreen } from './splash-screen';
 import { DesignWorkspace } from './design-workspace';
 import { DrawnDesignElement, DrawingTool, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../model/model';
@@ -617,6 +618,7 @@ export class App extends Component<
         document.body.classList.toggle('design-setup-page-active', path === '/setup');
         document.body.classList.toggle('pattern-pieces-page-active', path === '/pieces');
         document.body.classList.toggle('pattern-print-page-active', path === '/print');
+        document.body.classList.toggle('assembly-instructions-page-active', path === '/assembly');
         if (path === '/' || path === '/design') {
             this.props.patternEngine.refreshDesignElementRendering();
         }
@@ -672,7 +674,7 @@ export class App extends Component<
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
-                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' ? '' : 'active'}>Design</Link>
+                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' || currentPath === '/assembly' ? '' : 'active'}>Design</Link>
                     <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
                     <Link href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</Link>
                     <Link href="/pieces" class={currentPath === '/pieces' ? 'active' : ''}>Pieces</Link>
@@ -707,6 +709,13 @@ export class App extends Component<
                                 >
                                     User Guide
                                 </a>
+                                <Link
+                                    href="/assembly"
+                                    role="menuitem"
+                                    onClick={() => this.setState({ isFileMenuOpen: false })}
+                                >
+                                    Assembly instructions
+                                </Link>
                                 {appConfig.legal.enabled && (
                                     <a href="./legal.html" role="menuitem" target="_blank" rel="noreferrer">
                                         License, privacy &amp; terms
@@ -802,6 +811,7 @@ export class App extends Component<
                         />
                         <PatternPiecesPage path="/pieces" patternEngine={patternEngine} />
                         <PatternPrintPage path="/print" patternEngine={patternEngine} />
+                        <AssemblyInstructionsPage path="/assembly" patternEngine={patternEngine} />
                     </Router>
                 </div>
                 <ToastNotification message={toast?.message} type={toast?.type} />
@@ -905,5 +915,4 @@ export class App extends Component<
         );
     }
 }
-
 

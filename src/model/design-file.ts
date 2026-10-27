@@ -70,6 +70,8 @@ export class DesignFile {
     referencePointMarkerStrokeWidth = 1;
     autoSaveIntervalMinutes = DEFAULT_AUTO_SAVE_INTERVAL_MINUTES;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
+    assemblyInstructions: string[] = [];
+    assemblyNotes = '';
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
 
@@ -86,6 +88,10 @@ export class DesignFile {
         this.styles = this.styles ?? new Array<DesignStyle>();
         this.designBoards = this.designBoards ?? new Array<DesignBoard>();
         this.designElements = this.designElements ?? new Array<DesignElement>();
+        this.assemblyInstructions = Array.isArray(this.assemblyInstructions)
+            ? this.assemblyInstructions.filter((instruction): instruction is string => typeof instruction === 'string')
+            : [];
+        this.assemblyNotes = typeof this.assemblyNotes === 'string' ? this.assemblyNotes : '';
         const parameters = this.designElements.filter(element => element instanceof DesignParameterElement);
         const otherElements = this.designElements.filter(element => !(element instanceof DesignParameterElement));
         this.designElements.splice(0, this.designElements.length, ...parameters, ...otherElements);
@@ -299,6 +305,8 @@ export class DesignFile {
                 ...this.printedOutputOptions,
                 margins: { ...this.printedOutputOptions.margins }
             },
+            assemblyInstructions: [...this.assemblyInstructions],
+            assemblyNotes: this.assemblyNotes,
             designBoards: this.designBoards.map(board => board.toJSONForSave()),
             designElements: this.designElements.map((element, index) => {
                 element.updateOrderIndex = index;
@@ -455,6 +463,8 @@ export class DesignFile {
             referencePointMarkerStrokeWidth: data.referencePointMarkerStrokeWidth,
             autoSaveIntervalMinutes: data.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
             printedOutputOptions: data.printedOutputOptions,
+            assemblyInstructions: data.assemblyInstructions,
+            assemblyNotes: data.assemblyNotes,
             designBoards,
             designElements: elements,
             designServices,

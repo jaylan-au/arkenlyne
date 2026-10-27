@@ -19,6 +19,7 @@ type AlgorithmLayoutResult = {
 type PatternPrintPageState = {
     sheetIndex: number;
     exporting: boolean;
+    assemblyExporting: boolean;
     layout?: PatternPrintLayout;
     options?: PrintedOutputOptions;
     pageSvgs: string[];
@@ -32,7 +33,7 @@ export class PatternPrintPage extends Component<
 > {
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
-        this.state = { sheetIndex: 0, exporting: false, pageSvgs: [], algorithmResults: [] };
+        this.state = { sheetIndex: 0, exporting: false, assemblyExporting: false, pageSvgs: [], algorithmResults: [] };
     }
 
     private getPieces(): PatternPieceElement[] {
@@ -161,6 +162,40 @@ export class PatternPrintPage extends Component<
         }
     };
 
+    private downloadAssemblyInstructionsPdf = async () => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (!designFile || this.state.assemblyExporting) return;
+        this.setState({ assemblyExporting: true, message: undefined });
+        try {
+            const { createAssemblyInstructionsPdf } = await import('../model/assembly-instructions-pdf');
+            const blob = createAssemblyInstructionsPdf({
+                designName: designFile.designName,
+                instructions: designFile.assemblyInstructions,
+                notes: designFile.assemblyNotes,
+                pieces: this.getPieces(),
+                options: designFile.printedOutputOptions
+            });
+            if (!blob.size) throw new Error('Assembly instructions PDF generation produced an empty file.');
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            const filename = (designFile.designName || 'pattern-design')
+                .replace(/[^a-z0-9_-]+/gi, '-') || 'pattern-design';
+            anchor.href = url;
+            anchor.download = `${filename}-assembly-instructions.pdf`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            this.setState({ message: 'Assembly instructions PDF download started.' });
+        } catch (error) {
+            this.setState({
+                message: error instanceof Error ? error.message : 'Could not create the assembly instructions PDF.'
+            });
+        } finally {
+            this.setState({ assemblyExporting: false });
+        }
+    };
+
     private setSheet = (sheetIndex: number, sheetCount: number) => {
         this.setState({ sheetIndex: Math.min(Math.max(sheetIndex, 0), sheetCount - 1) });
     };
@@ -198,6 +233,14 @@ export class PatternPrintPage extends Component<
                         onClick={this.downloadPackedSvg}
                     >
                         Download full packed SVG
+                    </button>
+                    <button
+                        type="button"
+                        class="pattern-export-button"
+                        disabled={!this.props.patternEngine.currentDesignFile || this.state.assemblyExporting}
+                        onClick={this.downloadAssemblyInstructionsPdf}
+                    >
+                        {this.state.assemblyExporting ? 'Preparing instructions…' : 'Download assembly instructions PDF'}
                     </button>
                 </header>
                 <div class="pattern-print-summary" aria-label="Print layout summary">
