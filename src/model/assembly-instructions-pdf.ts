@@ -85,12 +85,13 @@ export function createAssemblyInstructionsPdf({
     if (!pieces.length) {
         addWrappedText('No pattern pieces in this design.');
     } else {
-        const quantityColumnX = contentRight;
-        const nameColumnWidth = contentRight - contentLeft - 20;
+        const quantityColumnWidth = 28;
+        const nameColumnX = contentLeft + quantityColumnWidth + 4;
+        const nameColumnWidth = contentRight - nameColumnX;
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(10);
-        pdf.text('Piece', contentLeft, cursorY);
-        pdf.text('Quantity', quantityColumnX, cursorY, { align: 'right' });
+        pdf.text('Quantity', contentLeft + quantityColumnWidth, cursorY, { align: 'right' });
+        pdf.text('Piece', nameColumnX, cursorY);
         cursorY += lineHeight;
         for (const piece of pieces) {
             const nameLines = pdf.splitTextToSize(piece.name?.trim() || 'Untitled piece', nameColumnWidth) as string[];
@@ -98,10 +99,10 @@ export function createAssemblyInstructionsPdf({
                 ensureSpace(lineHeight);
                 pdf.setFont('helvetica', 'normal');
                 pdf.setFontSize(10);
-                pdf.text(nameLines[index], contentLeft, cursorY);
                 if (index === 0) {
-                    pdf.text(String(piece.quantity), quantityColumnX, cursorY, { align: 'right' });
+                    pdf.text(String(piece.quantity), contentLeft + quantityColumnWidth, cursorY, { align: 'right' });
                 }
+                pdf.text(nameLines[index], nameColumnX, cursorY);
                 cursorY += lineHeight;
             }
         }

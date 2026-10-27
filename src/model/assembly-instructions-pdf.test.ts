@@ -20,6 +20,7 @@ describe('assembly instructions PDF', () => {
         expect(output).toContain('Sample Garment');
         expect(output).toContain('Sleeve');
         expect(output).toContain('Body');
+        expect(output.indexOf('(2) Tj')).toBeLessThan(output.indexOf('(Sleeve) Tj'));
         expect(output).toContain('Join the shoulder seams.');
         expect(output).toContain('Attach the sleeves.');
         expect(output).toContain('Press seams as you go.');
