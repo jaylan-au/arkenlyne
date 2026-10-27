@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Point2D } from '../model/geometry';
+import { PatternPieceElement, DrawnDesignElement } from '../model/model';
+import { Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
+import { PatternPiecesPage } from './pattern-pieces-page';
+
+describe('pattern piece internal-line picker', () => {
+    it.each([
+        ['text', new Text2D(new Point2D(4, 5), 'Front')],
+        ['marker', new ShapeGroup2D(new Map([
+            ['Horizontal', new Line2D(new Point2D(6, 8), new Point2D(10, 8))],
+            ['Vertical', new Line2D(new Point2D(8, 6), new Point2D(8, 10))],
+            ['Label', new Text2D(new Point2D(10, 5), 'A')]
+        ]))]
+    ] as const)('adds one standalone %s item as an internal line', (kind, shape) => {
+        const element = new DrawnDesignElement({ id: `item-${kind}`, outputShape: shape });
+        element.setReferencePoint(new Point2D(8, 8));
+        const piece = new PatternPieceElement({ id: 'piece-1' });
+        const selections: Array<(selection: DrawnDesignElement | ReferencePoint2D) => void> = [];
+        const patternEngine = {
+            currentDesignBoard: undefined,
+            currentDesignFile: {
+                designElements: [piece, element],
+                printedOutputOptions: { allowLargePatternPieceGaps: true },
+                getStyles: () => []
+            },
+            beginDesignAreaSelection: vi.fn((_mode, onSelect) => selections.push(onSelect)),
+            cancelDesignAreaSelection: vi.fn()
+        };
+        const page = new PatternPiecesPage({ patternEngine } as never);
+        page.state = { ...page.state, selectedPieceId: piece.id };
+        page.setState = ((update: any) => {
+            page.state = {
+                ...page.state,
+                ...(typeof update === 'function' ? update(page.state, page.props) : update)
+            };
+        }) as typeof page.setState;
+
+        (page as any).beginFeaturePointPick('Black');
+        selections[0](element);
+        (page as any).finishFeaturePointPick();
+
+        expect(piece.features).toHaveLength(1);
+        expect(piece.features[0].pathItems).toHaveLength(1);
+        expect(piece.features[0].pathItems[0].kind).toBe(kind);
+    });
+});

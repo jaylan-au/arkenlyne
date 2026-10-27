@@ -15,7 +15,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from '../model/pattern-piece-geometry';
-import { Arc2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
+import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
 
 type FeaturePickingState = {
@@ -381,11 +381,13 @@ export class PatternPiecesPage extends Component<
     private beginFeaturePointPick = (styleName: string, pathItems: PatternPiecePathItem[] = []) => {
         this.setState({ featurePicking: { styleName, pathItems }, message: undefined });
         this.props.patternEngine.beginDesignAreaSelection(
-            DesignAreaSelectMode.REFERENCE_POINT,
+            DesignAreaSelectMode.DESIGN_ELEMENTS,
             selection => {
-                const selectedReference = selection as ReferencePoint2D;
+                const selectedId = selection instanceof ReferencePoint2D
+                    ? selection.label
+                    : 'id' in selection ? selection.id : undefined;
                 const element = this.getEligibleFeatureElements().find(candidate =>
-                    candidate.id === selectedReference.label || candidate.outputShape === selectedReference
+                    candidate.id === selectedId || candidate.outputShape === selection
                 );
                 const item = element ? this.createFeaturePathItem(element, pathItems) : undefined;
                 if (!item) {
