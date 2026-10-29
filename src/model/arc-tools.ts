@@ -206,7 +206,7 @@ export class ToolArcWaveBetweenPoints extends DrawingTool {
             inputType: ToolInputParameterType.NUMBER,
             required: true,
             defaultValue: 45,
-            description: "Shared angle where the arcs meet the start-to-end line (1 to 90 degrees)"
+            description: "Shared angle where the arcs meet the start-to-end line (1 to 90 degrees; negative values flip the arcs to the opposite side, and reversing Start and End flips the arc sides relative to the line)"
         }));
     }
 
@@ -222,8 +222,9 @@ export class ToolArcWaveBetweenPoints extends DrawingTool {
         if (crossingRatio <= 0 || crossingRatio >= 1) {
             throw new Error("Line crossing ratio must be greater than 0 and less than 1.");
         }
-        if (crossingAngle < 1 || crossingAngle > 90) {
-            throw new Error("Crossing angle must be between 1 and 90 degrees.");
+        const angleMagnitude = Math.abs(crossingAngle);
+        if (angleMagnitude < 1 || angleMagnitude > 90) {
+            throw new Error("Crossing angle must be between 1 and 90 degrees in either direction.");
         }
 
         const startPoint = start.point;
@@ -243,10 +244,12 @@ export class ToolArcWaveBetweenPoints extends DrawingTool {
             startPoint.x + unitX * crossingDistance,
             startPoint.y + unitY * crossingDistance
         );
-        const angleRadians = crossingAngle * Math.PI / 180;
+        const lineDirectionSign = deltaX < 0 || (deltaX === 0 && deltaY < 0) ? -1 : 1;
+        const angleSign = Math.sign(crossingAngle) * lineDirectionSign;
+        const angleRadians = angleMagnitude * Math.PI / 180;
         const tangentOffset = 1 / Math.tan(angleRadians);
-        const firstHeight = crossingDistance * tangentOffset / 2;
-        const secondHeight = remainingDistance * tangentOffset / 2;
+        const firstHeight = angleSign * crossingDistance * tangentOffset / 2;
+        const secondHeight = angleSign * remainingDistance * tangentOffset / 2;
         const firstCenter = new Point2D(
             startPoint.x + unitX * crossingDistance / 2 - normalX * firstHeight,
             startPoint.y + unitY * crossingDistance / 2 - normalY * firstHeight
@@ -256,19 +259,31 @@ export class ToolArcWaveBetweenPoints extends DrawingTool {
             crossingPoint.y + unitY * remainingDistance / 2 + normalY * secondHeight
         );
         const baselineAngle = Math.atan2(unitY, unitX) * 180 / Math.PI;
+        const firstStartAngle = angleSign > 0
+            ? baselineAngle + 90 + angleMagnitude
+            : baselineAngle + 270 - angleMagnitude;
+        const firstEndAngle = angleSign > 0
+            ? baselineAngle + 90 - angleMagnitude
+            : baselineAngle + 270 + angleMagnitude;
+        const secondStartAngle = angleSign > 0
+            ? baselineAngle + 270 - angleMagnitude
+            : baselineAngle + 90 + angleMagnitude;
+        const secondEndAngle = angleSign > 0
+            ? baselineAngle + 270 + angleMagnitude
+            : baselineAngle + 90 - angleMagnitude;
         const firstArc = new Arc2D(
             firstCenter,
             Math.hypot(crossingDistance / 2, firstHeight),
-            baselineAngle + 90 + crossingAngle,
-            baselineAngle + 90 - crossingAngle,
-            -1
+            firstStartAngle,
+            firstEndAngle,
+            angleSign > 0 ? -1 : 1
         );
         const secondArc = new Arc2D(
             secondCenter,
             Math.hypot(remainingDistance / 2, secondHeight),
-            baselineAngle + 270 - crossingAngle,
-            baselineAngle + 270 + crossingAngle,
-            1
+            secondStartAngle,
+            secondEndAngle,
+            angleSign > 0 ? 1 : -1
         );
         const output = new ShapeGroup2D(new Map([
             ["StartArc", firstArc],

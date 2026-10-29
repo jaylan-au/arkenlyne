@@ -250,6 +250,81 @@ describe('DrawnDesignElement input updates', () => {
         expect(element.getReferencePoint()).toEqual(end.point);
     });
 
+    it.each([
+        [45, false, 1],
+        [-45, false, -1],
+        [45, true, 1],
+        [-45, true, -1]
+    ] as const)('keeps wave arc sides consistent for angle %i and reversed direction %s', (crossingAngle, reversed, forwardSide) => {
+        const startPoint = new Point2D(reversed ? 10 : 0, 0);
+        const endPoint = new Point2D(reversed ? 0 : 10, 0);
+        const expectedSide = forwardSide * (reversed ? -1 : 1);
+        const start = new ReferencePoint2D(startPoint, 'A');
+        const end = new ReferencePoint2D(endPoint, 'B');
+        const output = new ToolArcWaveBetweenPoints('TAWP').execute(new DrawnDesignElement({ id: 'arc-wave' }), {
+            Start: start,
+            End: end,
+            LineCrossingRatio: 0.25,
+            CrossingAngle: crossingAngle
+        }) as ShapeGroup2D;
+        const [startArc, endArc] = [...output.shapes.values()] as Arc2D[];
+        const crossingPoint = new Point2D(
+            startPoint.x + (endPoint.x - startPoint.x) * 0.25,
+            startPoint.y + (endPoint.y - startPoint.y) * 0.25
+        );
+        const arcPoint = (arc: Arc2D, angleD: number) => new Point2D(
+            arc.center.x + arc.radius * Math.cos(angleD * Math.PI / 180),
+            arc.center.y + arc.radius * Math.sin(angleD * Math.PI / 180)
+        );
+        const sideOfArc = (arc: Arc2D, chordStart: Point2D, chordEnd: Point2D) => {
+            const midpoint = arcPoint(arc, (arc.startAngleD + arc.endAngleD) / 2);
+            return Math.sign(
+                (chordEnd.x - chordStart.x) * (midpoint.y - chordStart.y) -
+                (chordEnd.y - chordStart.y) * (midpoint.x - chordStart.x)
+            );
+        };
+
+        expect(arcPoint(startArc, startArc.startAngleD).x).toBeCloseTo(startPoint.x);
+        expect(arcPoint(startArc, startArc.startAngleD).y).toBeCloseTo(startPoint.y);
+        expect(arcPoint(startArc, startArc.endAngleD).x).toBeCloseTo(crossingPoint.x);
+        expect(arcPoint(startArc, startArc.endAngleD).y).toBeCloseTo(crossingPoint.y);
+        expect(arcPoint(endArc, endArc.startAngleD).x).toBeCloseTo(crossingPoint.x);
+        expect(arcPoint(endArc, endArc.startAngleD).y).toBeCloseTo(crossingPoint.y);
+        expect(arcPoint(endArc, endArc.endAngleD).x).toBeCloseTo(endPoint.x);
+        expect(arcPoint(endArc, endArc.endAngleD).y).toBeCloseTo(endPoint.y);
+        expect(sideOfArc(startArc, startPoint, crossingPoint)).toBe(expectedSide);
+        expect(sideOfArc(endArc, crossingPoint, endPoint)).toBe(-expectedSide);
+        expect(startArc.sweepDirection).toBe(expectedSide > 0 ? -1 : 1);
+        expect(endArc.sweepDirection).toBe(expectedSide > 0 ? 1 : -1);
+    });
+
+    it('mirrors the default wave when the start and end points are reversed', () => {
+        const tool = new ToolArcWaveBetweenPoints('TAWP');
+        const start = new ReferencePoint2D(new Point2D(0, 0), 'A');
+        const end = new ReferencePoint2D(new Point2D(10, 0), 'B');
+        const forward = tool.execute(new DrawnDesignElement({ id: 'forward-wave' }), {
+            Start: start,
+            End: end,
+            LineCrossingRatio: 0.5,
+            CrossingAngle: 45
+        }) as ShapeGroup2D;
+        const reversed = tool.execute(new DrawnDesignElement({ id: 'reversed-wave' }), {
+            Start: end,
+            End: start,
+            LineCrossingRatio: 0.5,
+            CrossingAngle: 45
+        }) as ShapeGroup2D;
+        const [forwardStartArc, forwardEndArc] = [...forward.shapes.values()] as Arc2D[];
+        const [reversedStartArc, reversedEndArc] = [...reversed.shapes.values()] as Arc2D[];
+
+        expect(reversedStartArc.center.x).toBeCloseTo(forwardEndArc.center.x);
+        expect(reversedStartArc.center.y).toBeCloseTo(-forwardEndArc.center.y);
+        expect(reversedStartArc.radius).toBeCloseTo(forwardEndArc.radius);
+        expect(reversedEndArc.center.x).toBeCloseTo(forwardStartArc.center.x);
+        expect(reversedEndArc.center.y).toBeCloseTo(-forwardStartArc.center.y);
+        expect(reversedEndArc.radius).toBeCloseTo(forwardStartArc.radius);
+    });
+
     it('rejects invalid crossing ratios, angles, and coincident endpoints', () => {
         const start = new ReferencePoint2D(new Point2D(0, 0), 'A');
         const end = new ReferencePoint2D(new Point2D(10, 0), 'B');
@@ -259,6 +334,10 @@ describe('DrawnDesignElement input updates', () => {
         expect(() => tool.execute(element, { Start: start, End: end, LineCrossingRatio: 0, CrossingAngle: 45 }))
             .toThrow(/crossing ratio/);
         expect(() => tool.execute(element, { Start: start, End: end, LineCrossingRatio: 0.5, CrossingAngle: 91 }))
+            .toThrow(/Crossing angle/);
+        expect(() => tool.execute(element, { Start: start, End: end, LineCrossingRatio: 0.5, CrossingAngle: -91 }))
+            .toThrow(/Crossing angle/);
+        expect(() => tool.execute(element, { Start: start, End: end, LineCrossingRatio: 0.5, CrossingAngle: 0 }))
             .toThrow(/Crossing angle/);
         expect(() => tool.execute(element, {
             Start: start,
