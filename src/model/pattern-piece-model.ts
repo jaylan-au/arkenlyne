@@ -3,13 +3,13 @@ import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import type { DrawnDesignElement } from "./model";
 import { BoundingBox2D, Point2D } from "./geometry";
-import { Arc2D, CubicBezier2D, getShapeBoundingBox, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from "./shapes";
+import { Arc2D, CubicBezier2D, getArcWaveArcs, getShapeBoundingBox, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from "./shapes";
 
 export type PatternPieceBoundaryDirection = 'forward' | 'reverse';
 
 export type PatternPiecePathItem = {
     elementId: string;
-    kind: 'point' | 'arc' | 'bezier' | 'polyline' | 'text' | 'marker';
+    kind: 'point' | 'arc' | 'arc-wave' | 'bezier' | 'polyline' | 'text' | 'marker';
     direction: PatternPieceBoundaryDirection;
     element?: DrawnDesignElement;
 };
@@ -74,6 +74,8 @@ export class PatternPieceElement extends DesignElement {
                     return undefined;
                 }
                 bounds.push(arcBounds);
+            } else if (item.kind === 'arc-wave' && shape instanceof ShapeGroup2D && getArcWaveArcs(shape)) {
+                bounds.push(getShapeBoundingBox(shape));
             } else if (item.kind === 'polyline' && shape instanceof Polyline2D) {
                 const polylineBounds = shape.getBoundingBox();
                 if (![polylineBounds.min.x, polylineBounds.min.y, polylineBounds.max.x, polylineBounds.max.y].every(Number.isFinite)) {
@@ -140,5 +142,3 @@ export class PatternPieceElement extends DesignElement {
         };
     }
 }
-
-

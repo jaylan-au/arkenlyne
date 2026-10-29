@@ -2,9 +2,49 @@ import { describe, expect, it, vi } from 'vitest';
 import { Point2D } from '../model/geometry';
 import { PatternPieceElement, DrawnDesignElement } from '../model/model';
 import { Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
+import { ToolArcWaveBetweenPoints } from '../model/tools';
 import { PatternPiecesPage } from './pattern-pieces-page';
 
 describe('pattern piece internal-line picker', () => {
+    it('adds arc-wave output as a reversible path in boundaries and internal lines', () => {
+        const wave = new DrawnDesignElement({ id: 'wave' });
+        new ToolArcWaveBetweenPoints('TAWP').execute(wave, {
+            Start: new ReferencePoint2D(new Point2D(0, 0), 'A'),
+            End: new ReferencePoint2D(new Point2D(10, 0), 'B'),
+            LineCrossingRatio: 0.5,
+            CrossingAngle: 45
+        });
+        const piece = new PatternPieceElement({ id: 'piece-1' });
+        const patternEngine = {
+            currentDesignBoard: undefined,
+            currentDesignFile: {
+                designElements: [piece, wave],
+                getStyles: () => []
+            }
+        };
+        const page = new PatternPiecesPage({ patternEngine } as never);
+        page.state = { ...page.state, selectedPieceId: piece.id };
+        page.setState = ((update: any) => {
+            page.state = {
+                ...page.state,
+                ...(typeof update === 'function' ? update(page.state, page.props) : update)
+            };
+        }) as typeof page.setState;
+
+        const boundaryItem = (page as any).createPathItem(wave, []);
+        const featureItem = (page as any).createFeaturePathItem(wave, []);
+        expect(boundaryItem).toMatchObject({ kind: 'arc-wave', direction: 'forward' });
+        expect(featureItem).toMatchObject({ kind: 'arc-wave', direction: 'forward' });
+
+        piece.setBoundarySegments([boundaryItem]);
+        (page as any).reverseBoundarySegment(0);
+        piece.features = [{ id: 'internal-wave', pathItems: [featureItem] }];
+        (page as any).reverseFeaturePathItem('internal-wave', 0);
+
+        expect(piece.boundarySegments[0].direction).toBe('reverse');
+        expect(piece.features[0].pathItems[0].direction).toBe('reverse');
+    });
+
     it.each([
         ['text', new Text2D(new Point2D(4, 5), 'Front')],
         ['marker', new ShapeGroup2D(new Map([

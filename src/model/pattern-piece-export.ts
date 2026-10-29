@@ -6,7 +6,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { Arc2D, CubicBezier2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, CubicBezier2D, getArcWaveArcs, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from './shapes';
 
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
@@ -46,8 +46,8 @@ function escapeXml(value: string): string {
     })[character]!);
 }
 
-function segmentArcAngles(item: PatternPiecePathItem, arc: Arc2D): [number, number, number] {
-    const reverse = item.direction === 'reverse';
+function segmentArcAngles(arc: Arc2D, direction: PatternPiecePathItem['direction']): [number, number, number] {
+    const reverse = direction === 'reverse';
     return reverse
         ? [arc.endAngleD, arc.startAngleD, -arc.sweepDirection]
         : [arc.startAngleD, arc.endAngleD, arc.sweepDirection];
@@ -59,21 +59,28 @@ function arcSweep(startAngle: number, endAngle: number, direction: number, full:
     return ((rawSweep % 360) + 360) % 360;
 }
 
-function appendArcPath(item: PatternPiecePathItem, arc: Arc2D): string {
-    const [startAngle, endAngle, direction] = segmentArcAngles(item, arc);
-    const endpoints = getPatternPieceBoundaryEndpoints(item);
-    if (!endpoints) throw new Error(`Could not resolve arc "${item.elementId}".`);
-    const sweep = arcSweep(startAngle, endAngle, direction, arc.isFullCircle);
-    const sweepFlag = direction === 1 ? 1 : 0;
+function getArcEndpoints(arc: Arc2D, direction: PatternPiecePathItem['direction']) {
+    const [startAngle, endAngle] = segmentArcAngles(arc, direction);
+    const pointAt = (angleD: number) => new Point2D(
+        arc.center.x + arc.radius * Math.cos(angleD * Math.PI / 180),
+        arc.center.y + arc.radius * Math.sin(angleD * Math.PI / 180)
+    );
+    return { start: pointAt(startAngle), end: pointAt(endAngle) };
+}
+
+function appendArcPath(arc: Arc2D, direction: PatternPiecePathItem['direction'], endPoint: Point2D): string {
+    const [startAngle, endAngle, sweepDirection] = segmentArcAngles(arc, direction);
+    const sweep = arcSweep(startAngle, endAngle, sweepDirection, arc.isFullCircle);
+    const sweepFlag = sweepDirection === 1 ? 1 : 0;
     if (arc.isFullCircle) {
-        const middleAngle = startAngle + direction * 180;
+        const middleAngle = startAngle + sweepDirection * 180;
         const middle = new Point2D(
             arc.center.x + arc.radius * Math.cos(middleAngle * Math.PI / 180),
             arc.center.y + arc.radius * Math.sin(middleAngle * Math.PI / 180)
         );
-        return `A ${format(arc.radius)} ${format(arc.radius)} 0 0 ${sweepFlag} ${format(middle.x)} ${format(middle.y)} A ${format(arc.radius)} ${format(arc.radius)} 0 0 ${sweepFlag} ${format(endpoints.start.x)} ${format(endpoints.start.y)}`;
+        return `A ${format(arc.radius)} ${format(arc.radius)} 0 0 ${sweepFlag} ${format(middle.x)} ${format(middle.y)} A ${format(arc.radius)} ${format(arc.radius)} 0 0 ${sweepFlag} ${format(endPoint.x)} ${format(endPoint.y)}`;
     }
-    return `A ${format(arc.radius)} ${format(arc.radius)} 0 ${sweep > 180 ? 1 : 0} ${sweepFlag} ${format(endpoints.end.x)} ${format(endpoints.end.y)}`;
+    return `A ${format(arc.radius)} ${format(arc.radius)} 0 ${sweep > 180 ? 1 : 0} ${sweepFlag} ${format(endPoint.x)} ${format(endPoint.y)}`;
 }
 
 function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
@@ -102,13 +109,26 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
             currentPoint = curve.end;
             continue;
         }
+        const waveArcs = item.kind === 'arc-wave' ? getArcWaveArcs(shape) : undefined;
+        if (waveArcs) {
+            const orderedArcs = item.direction === 'forward' ? waveArcs : [...waveArcs].reverse();
+            for (const arc of orderedArcs) {
+                const endpoints = getArcEndpoints(arc, item.direction);
+                if (distanceBetweenPoints(currentPoint, endpoints.start) > 1e-8) {
+                    path += ` L ${format(endpoints.start.x)} ${format(endpoints.start.y)}`;
+                }
+                path += ` ${appendArcPath(arc, item.direction, endpoints.end)}`;
+                currentPoint = endpoints.end;
+            }
+            continue;
+        }
         if (shape instanceof Arc2D) {
             const endpoints = getPatternPieceBoundaryEndpoints(item);
             if (!endpoints) throw new Error(`Could not resolve arc "${item.elementId}".`);
             if (distanceBetweenPoints(currentPoint, endpoints.start) > 1e-8) {
                 path += ` L ${format(endpoints.start.x)} ${format(endpoints.start.y)}`;
             }
-            path += ` ${appendArcPath(item, shape)}`;
+            path += ` ${appendArcPath(shape, item.direction, endpoints.end)}`;
             currentPoint = endpoints.end;
         } else if (index > 0) {
             const endpoints = getPatternPieceBoundaryEndpoints(item);
@@ -218,27 +238,34 @@ function collectPiecePoints(piece: PatternPieceElement, textFontSizeMm: number):
         const endpoints = getPatternPieceBoundaryEndpoints(item);
         if (!endpoints) continue;
         points.push(endpoints.start, endpoints.end);
-        const arc = item.element?.outputShape;
-        if (arc instanceof Polyline2D) {
-            const bounds = arc.getBoundingBox();
+        const shape = item.element?.outputShape;
+        if (shape instanceof Polyline2D) {
+            const bounds = shape.getBoundingBox();
             points.push(bounds.min, bounds.max);
             continue;
         }
-        if (arc instanceof CubicBezier2D) {
-            const bounds = arc.getBoundingBox();
+        if (shape instanceof CubicBezier2D) {
+            const bounds = shape.getBoundingBox();
             points.push(bounds.min, bounds.max);
             continue;
         }
-        if (!(arc instanceof Arc2D)) continue;
-        const [start, end, direction] = segmentArcAngles(item, arc);
-        const sweep = arcSweep(start, end, direction, arc.isFullCircle);
-        for (const angle of [0, 90, 180, 270]) {
-            if (arc.isFullCircle || angleIsOnArc(angle, start, direction, sweep)) {
-                const radians = angle * Math.PI / 180;
-                points.push(new Point2D(
-                    arc.center.x + arc.radius * Math.cos(radians),
-                    arc.center.y + arc.radius * Math.sin(radians)
-                ));
+        const waveArcs = item.kind === 'arc-wave' ? getArcWaveArcs(shape) : undefined;
+        const arcs = shape instanceof Arc2D ? [shape] : waveArcs;
+        if (!arcs) continue;
+        const orderedArcs = item.direction === 'forward' ? arcs : [...arcs].reverse();
+        for (const arc of orderedArcs) {
+            const endpoints = getArcEndpoints(arc, item.direction);
+            points.push(endpoints.start, endpoints.end);
+            const [start, end, direction] = segmentArcAngles(arc, item.direction);
+            const sweep = arcSweep(start, end, direction, arc.isFullCircle);
+            for (const angle of [0, 90, 180, 270]) {
+                if (arc.isFullCircle || angleIsOnArc(angle, start, direction, sweep)) {
+                    const radians = angle * Math.PI / 180;
+                    points.push(new Point2D(
+                        arc.center.x + arc.radius * Math.cos(radians),
+                        arc.center.y + arc.radius * Math.sin(radians)
+                    ));
+                }
             }
         }
     }

@@ -20,7 +20,7 @@ import {
 } from './pattern-piece-geometry';
 import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
 import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolCubicBezier, ToolPointAbsolute } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolPointAbsolute } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
     const element = new DrawnDesignElement({ id });
@@ -77,6 +77,55 @@ function markerItem(id: string, text: string, position: Point2D): PatternPiecePa
 }
 
 describe('Pattern piece boundary geometry', () => {
+    it('uses an arc-wave as a reversible two-arc path for boundaries and internal lines', () => {
+        const wave = new DrawnDesignElement({ id: 'arc-wave' });
+        const start = new ReferencePoint2D(new Point2D(0, 0), 'wave-start');
+        const end = new ReferencePoint2D(new Point2D(10, 0), 'wave-end');
+        new ToolArcWaveBetweenPoints('TAWP').execute(wave, {
+            Start: start,
+            End: end,
+            LineCrossingRatio: 0.5,
+            CrossingAngle: 45
+        });
+        const item: PatternPiecePathItem = {
+            elementId: wave.id,
+            kind: 'arc-wave',
+            direction: 'forward',
+            element: wave
+        };
+        const reversed = reversePatternPieceBoundarySegment(item);
+        const forwardEndpoints = getPatternPieceBoundaryEndpoints(item)!;
+        const reverseEndpoints = getPatternPieceBoundaryEndpoints(reversed)!;
+
+        expect(distanceBetweenPoints(forwardEndpoints.start, start.point)).toBeCloseTo(0);
+        expect(distanceBetweenPoints(forwardEndpoints.end, end.point)).toBeCloseTo(0);
+        expect(distanceBetweenPoints(reverseEndpoints.start, end.point)).toBeCloseTo(0);
+        expect(distanceBetweenPoints(reverseEndpoints.end, start.point)).toBeCloseTo(0);
+        expect(inferPatternPieceBoundaryDirection(end.point, wave)).toBe('reverse');
+        expect(validatePatternPieceFeaturePath([item]).valid).toBe(true);
+        expect(validatePatternPieceBoundary([
+            pointItem('wave-boundary-start', start.point),
+            item,
+            pointItem('wave-boundary-end', end.point)
+        ]).valid).toBe(true);
+
+        const forwardFeature = getPatternPiecePreviewPaths(new PatternPieceElement({
+            id: 'wave-forward-feature',
+            features: [{ id: 'wave-forward', pathItems: [item] }]
+        })).features[0];
+        const reversedFeature = getPatternPiecePreviewPaths(new PatternPieceElement({
+            id: 'wave-reversed-feature',
+            features: [{ id: 'wave-reversed', pathItems: [reversed] }]
+        })).features[0];
+        expect(forwardFeature.kind).toBe('path');
+        expect(reversedFeature.kind).toBe('path');
+        if (forwardFeature.kind !== 'path' || reversedFeature.kind !== 'path') return;
+        expect(forwardFeature.path.startsWith('M 0 0')).toBe(true);
+        expect(reversedFeature.path.startsWith('M 10 0')).toBe(true);
+        expect((forwardFeature.path.match(/A /g) ?? [])).toHaveLength(2);
+        expect((reversedFeature.path.match(/A /g) ?? [])).toHaveLength(2);
+    });
+
     it('uses cubic Bézier paths as directed boundary and internal-line geometry', () => {
         const curve = new CubicBezier2D(
             new Point2D(0, 0),

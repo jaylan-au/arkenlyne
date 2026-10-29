@@ -6,8 +6,8 @@ text, and markers remain part of the design.
 
 ## Start a Piece
 
-1. Create the source geometry on **Design** first. A cut boundary is built from point and arc
-   elements; internal details can also use text labels and printed markers.
+1. Create the source geometry on **Design** first. A cut boundary can use point, arc, Bézier,
+   polyline, and arc-wave elements; internal details can also use text labels and printed markers.
 2. Open **Pieces** and choose **New piece**. The new piece appears in the piece list and is selected
    for editing.
 3. Set its name and print quantity. Quantity must be a positive whole number.
@@ -20,21 +20,23 @@ The boundary is an ordered path. It must connect into a valid closed outline bef
 be exported or printed.
 
 1. Choose **Pick points / arcs**.
-2. Click point vertices and arcs on the canvas in the order they should form the outline. The
-   ordered items appear in the **Cut boundary** list as they are picked.
+2. Click point vertices and paths on the canvas in the order they should form the outline. An
+   arc-wave is treated as one path made from its two connected arcs. The ordered items appear in the
+   **Cut boundary** list as they are picked.
 3. Choose **Done** when the path is assembled. **Stop picking** or **Esc** ends canvas picking; it
    does not remove items already in the boundary.
 4. Read the boundary status below the list. Correct reported gaps, invalid connections, or ordering
    issues before exporting.
 
 You can also select geometry on the canvas first and choose **Add canvas selection**. Only eligible
-point and arc elements are added. Check their order in the boundary list and adjust it if necessary.
+point and path elements are added. Check their order in the boundary list and adjust it if necessary.
 
 ### Change or Remove Boundary Items
 
-Use **Up** and **Down** on an item to change the path order. For an arc, **Reverse** changes which
-direction the boundary follows around it; this is useful when the arc endpoints do not meet the
-preceding or following segment in the expected direction. The status indicator updates as you edit.
+Use **Up** and **Down** on an item to change the path order. For an arc or path, **Reverse** changes
+its direction; reversing an arc-wave also reverses the order of its two arcs. This is useful when
+the path endpoints do not meet the preceding or following segment in the expected direction. The
+status indicator updates as you edit.
 
 Choose **Remove** to remove an item from this piece's boundary. This does not delete its source
 element from the design. To delete a source element, return to **Design**; elements used by other
@@ -43,16 +45,17 @@ elements may not be deletable until those dependencies are removed.
 ## Add Internal Lines and Details
 
 Internal lines are paths printed inside the cut outline. They can reuse existing geometry, so create
-the points and arcs on **Design** first.
+the points and paths on **Design** first.
 
 1. In the piece editor's **Internal lines** section, choose a line style from the selector.
-2. Choose **Pick feature elements**, then click points and arcs in path order.
+2. Choose **Pick feature elements**, then click points and paths in path order.
 3. Choose **Done** to validate and add the path, or **Stop picking** / **Esc** to stop.
 4. Select an existing internal line to edit it. You can change its style, reorder its items, reverse
-   an arc, or remove an item. Choose **Remove** beside the line to remove the whole feature.
+   a path, or remove an item. Reversing an arc-wave also reverses the order of its arcs. Choose
+   **Remove** beside the line to remove the whole feature.
 
 Text labels and printed markers from the design can also be included as internal details. Add each
-as a standalone feature: a text label or marker cannot be combined with point and arc items in the
+as a standalone feature: a text label or marker cannot be combined with point or path items in the
 same feature path.
 
 ### Apply Design Styles

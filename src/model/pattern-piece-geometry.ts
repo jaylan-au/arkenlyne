@@ -3,7 +3,11 @@ import {
     PatternPieceBoundaryDirection,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, CubicBezier2D, getArcWaveArcs, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+
+function isCurvePathKind(kind: PatternPiecePathItem['kind']): boolean {
+    return kind === 'arc' || kind === 'arc-wave' || kind === 'polyline' || kind === 'bezier';
+}
 
 export type PatternPieceBoundaryEndpoints = {
     start: Point2D;
@@ -22,6 +26,15 @@ export function getPatternPieceBoundaryEndpoints(
     if (item.kind === 'point' && shape instanceof ReferencePoint2D) {
         const point = item.element!.getReferencePoint();
         return { start: point, end: point };
+    }
+    if (item.kind === 'arc-wave') {
+        const arcs = getArcWaveArcs(shape);
+        if (!arcs) return undefined;
+        const firstEndpoints = getArcEndpoints(arcs[0]);
+        const lastEndpoints = getArcEndpoints(arcs[1]);
+        return item.direction === 'forward'
+            ? { start: firstEndpoints.start, end: lastEndpoints.end }
+            : { start: lastEndpoints.end, end: firstEndpoints.start };
     }
     if (item.kind === 'polyline' && shape instanceof Polyline2D) {
         return item.direction === 'forward'
@@ -60,6 +73,21 @@ export function getPatternPieceBoundaryEndpoints(
     return item.direction === 'forward' ? { start, end } : { start: end, end: start };
 }
 
+function getArcEndpoints(arc: Arc2D): PatternPieceBoundaryEndpoints {
+    const startAngle = arc.startAngleD * Math.PI / 180;
+    const endAngle = arc.endAngleD * Math.PI / 180;
+    return {
+        start: new Point2D(
+            arc.center.x + arc.radius * Math.cos(startAngle),
+            arc.center.y + arc.radius * Math.sin(startAngle)
+        ),
+        end: new Point2D(
+            arc.center.x + arc.radius * Math.cos(endAngle),
+            arc.center.y + arc.radius * Math.sin(endAngle)
+        )
+    };
+}
+
 export function reversePatternPieceBoundarySegment(
     item: PatternPiecePathItem
 ): PatternPiecePathItem {
@@ -75,9 +103,11 @@ export function inferPatternPieceBoundaryDirection(
     element: PatternPiecePathItem['element'],
     tolerance = 1
 ): PatternPieceBoundaryDirection | undefined {
-    if (!element || !(element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D || element.outputShape instanceof CubicBezier2D)) return 'forward';
-    const kind = element.outputShape instanceof CubicBezier2D ? 'bezier'
-        : element.outputShape instanceof Polyline2D ? 'polyline' : 'arc';
+    if (!element || !(element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D ||
+        element.outputShape instanceof CubicBezier2D || getArcWaveArcs(element.outputShape))) return 'forward';
+    const kind = getArcWaveArcs(element.outputShape) ? 'arc-wave'
+        : element.outputShape instanceof CubicBezier2D ? 'bezier'
+            : element.outputShape instanceof Polyline2D ? 'polyline' : 'arc';
     const forward = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'forward', element });
     const reverse = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'reverse', element });
     if (!forward || !reverse) return undefined;
@@ -105,7 +135,7 @@ export function validatePatternPieceBoundary(
         if (seen.has(item.elementId)) errors.push(`Boundary item ${index + 1} is duplicated.`);
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
-        if (item.kind === 'arc' || item.kind === 'polyline' || item.kind === 'bezier') curveCount++;
+        if (isCurvePathKind(item.kind)) curveCount++;
         if (!getPatternPieceBoundaryEndpoints(item)) {
             errors.push(`Boundary item ${index + 1} must reference a point or path design element.`);
         }
@@ -121,14 +151,14 @@ export function validatePatternPieceBoundary(
     for (let index = 1; index < items.length; index++) {
         const item = items[index];
         const endpoints = getPatternPieceBoundaryEndpoints(item)!;
-        if (item.kind === 'arc' || item.kind === 'polyline' || item.kind === 'bezier') {
+        if (isCurvePathKind(item.kind)) {
             const gap = distanceBetweenPoints(current, endpoints.start);
             if (gap > tolerance && !allowGaps) {
                 errors.push(`Path ${item.element?.name ?? item.elementId} does not meet the previous boundary item (${gap.toFixed(2)} mm gap).`);
             }
             current = endpoints.end;
         } else {
-            if (items[index - 1].kind === 'arc' || items[index - 1].kind === 'polyline' || items[index - 1].kind === 'bezier') {
+            if (isCurvePathKind(items[index - 1].kind)) {
                 const gap = distanceBetweenPoints(current, endpoints.start);
                 if (gap > tolerance && !allowGaps) {
                     errors.push(`Path ${items[index - 1].element?.name ?? items[index - 1].elementId} does not meet point ${item.element?.name ?? item.elementId} (${gap.toFixed(2)} mm gap).`);
@@ -138,7 +168,7 @@ export function validatePatternPieceBoundary(
         }
     }
 
-    if (items[items.length - 1].kind === 'arc' || items[items.length - 1].kind === 'polyline' || items[items.length - 1].kind === 'bezier') {
+    if (isCurvePathKind(items[items.length - 1].kind)) {
         const closingGap = distanceBetweenPoints(current, getPatternPieceBoundaryEndpoints(items[0])!.start);
         if (closingGap > tolerance && !allowGaps) {
             errors.push(`The closing path does not meet the first point (${closingGap.toFixed(2)} mm gap).`);
@@ -163,7 +193,7 @@ export function validatePatternPieceFeaturePath(
         if (seen.has(item.elementId)) errors.push(`Feature item ${item.elementId} is duplicated.`);
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
-        if (item.kind === 'arc' || item.kind === 'polyline' || item.kind === 'bezier') curveCount++;
+        if (isCurvePathKind(item.kind)) curveCount++;
         const shape = item.element?.outputShape;
         const isStandalone = item.kind === 'text' && shape instanceof Text2D ||
             item.kind === 'marker' && isPrintedMarkerPointShape(shape);
@@ -177,7 +207,7 @@ export function validatePatternPieceFeaturePath(
             ? { valid: true, errors: [] }
             : { valid: false, errors: ['A text label or printed marker must be the only item in its feature.'] };
     }
-    if (items.length === 1 && (items[0].kind === 'arc' || items[0].kind === 'polyline' || items[0].kind === 'bezier')) return { valid: true, errors: [] };
+    if (items.length === 1 && isCurvePathKind(items[0].kind)) return { valid: true, errors: [] };
     if (!curveCount && pointCount < 2) {
         return { valid: false, errors: ['Select at least two reference points, or one curve, for this feature.'] };
     }
@@ -188,13 +218,12 @@ export function validatePatternPieceFeaturePath(
     for (let index = 1; index < items.length; index++) {
         const previous = items[index - 1];
         const current = items[index];
-        if ((previous.kind !== 'arc' && previous.kind !== 'polyline' && previous.kind !== 'bezier') &&
-            (current.kind !== 'arc' && current.kind !== 'polyline' && current.kind !== 'bezier')) continue;
+        if (!isCurvePathKind(previous.kind) && !isCurvePathKind(current.kind)) continue;
         const previousEnd = getPatternPieceBoundaryEndpoints(previous)!.end;
         const currentStart = getPatternPieceBoundaryEndpoints(current)!.start;
         const gap = distanceBetweenPoints(previousEnd, currentStart);
         if (gap > tolerance && !allowGaps) {
-            errors.push(`Feature path ${previous.kind === 'arc' || previous.kind === 'polyline' || previous.kind === 'bezier' ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
+            errors.push(`Feature path ${isCurvePathKind(previous.kind) ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
         }
     }
     return { valid: errors.length === 0, errors };

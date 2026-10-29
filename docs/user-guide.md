@@ -91,7 +91,7 @@ backups.
 
 ## Create Pattern Pieces
 
-Create the source points and arcs on **Design** first. On **Pieces**, choose **New piece**. Select a
+Create the source points and paths on **Design** first. On **Pieces**, choose **New piece**. Select a
 piece in the list to edit its name, print quantity, canvas visibility, print inclusion, and workspace
 position. The design opacity slider changes how strongly the underlying design is shown while you
 work on pieces.
@@ -99,13 +99,14 @@ work on pieces.
 ### Define the Cut Boundary
 
 1. With the piece selected, choose **Pick points / arcs**.
-2. Click the boundary's point vertices and arcs on the canvas in outline order. The picked items
-	are listed in that same order. Choose **Done** when finished; choose **Stop picking** or press
+2. Click the boundary's point vertices and paths on the canvas in outline order. An arc-wave is
+	treated as one path made of two connected arcs. The picked items are listed in that same order.
+	Choose **Done** when finished; choose **Stop picking** or press
 	**Esc** to stop the selection.
 3. Alternatively, select geometry on the canvas first, then choose **Add canvas selection**.
 4. Read the boundary status and correct any reported gaps or ordering problems. Use **Up** and
-	**Down** to reorder items, **Reverse** to change an arc's direction, and **Remove** to take an item
-	out of the boundary.
+	**Down** to reorder items, **Reverse** to change a path's direction (for an arc-wave, this also
+	reverses its arc order), and **Remove** to take an item out of the boundary.
 
 The boundary must form a valid closed outline to export. A valid piece can be downloaded as a
 full-size SVG with **Download full-size SVG**.
@@ -113,7 +114,7 @@ full-size SVG with **Download full-size SVG**.
 ### Add Internal Details
 
 Use **Internal lines** for details that should print inside a piece. Choose a line style, then select
-**Pick feature elements** and click points and arcs in path order. A single text label or printed
+**Pick feature elements** and click points and paths in path order. A single text label or printed
 marker can also be used as a feature by itself. Choose **Done** to finish or **Stop picking** to
 cancel. Existing internal lines can be restyled, reordered, or removed.
 

@@ -4,6 +4,7 @@ import { createBrowserAgentApi, shouldEnableBrowserAgentApi } from './browser-ag
 import { DrawnDesignElement, PatternPieceElement } from './model';
 import { Point2D } from './geometry';
 import { CubicBezier2D, ReferencePoint2D } from './shapes';
+import { ToolArcWaveBetweenPoints } from './tools';
 
 describe('browser agent API opt-in', () => {
     it('is enabled only by the exact agentapi=1 query value', () => {
@@ -121,5 +122,42 @@ describe('browser agent API opt-in', () => {
         });
         expect(invalid.ok).toBe(false);
         expect(piece.boundarySegments[1].kind).toBe('bezier');
+    });
+
+    it('accepts reversible arc-wave paths for piece boundaries and internal features', () => {
+        const start = new DrawnDesignElement({ id: 'wave-start', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'wave-start') });
+        const end = new DrawnDesignElement({ id: 'wave-end', outputShape: new ReferencePoint2D(new Point2D(10, 0), 'wave-end') });
+        start.setReferencePoint(new Point2D(0, 0));
+        end.setReferencePoint(new Point2D(10, 0));
+        const wave = new DrawnDesignElement({ id: 'wave' });
+        new ToolArcWaveBetweenPoints('TAWP').execute(wave, {
+            Start: start.outputShape,
+            End: end.outputShape,
+            LineCrossingRatio: 0.5,
+            CrossingAngle: 45
+        });
+        const piece = new PatternPieceElement({ id: 'piece' });
+        const engine = {
+            currentDesignFile: {
+                designElements: [start, end, wave, piece],
+                printedOutputOptions: { allowLargePatternPieceGaps: false }
+            }
+        } as unknown as PatternEngine;
+        const result = createBrowserAgentApi(engine).pieces.update(piece.id, {
+            boundarySegments: [
+                { elementId: end.id, kind: 'point' },
+                { elementId: wave.id, kind: 'arc-wave', direction: 'reverse' },
+                { elementId: start.id, kind: 'point' }
+            ],
+            features: [{
+                id: 'internal-wave',
+                styleName: 'Fold',
+                pathItems: [{ elementId: wave.id, kind: 'arc-wave', direction: 'reverse' }]
+            }]
+        });
+
+        expect(result.ok).toBe(true);
+        expect(piece.boundarySegments[1]).toMatchObject({ kind: 'arc-wave', direction: 'reverse' });
+        expect(piece.features[0].pathItems[0]).toMatchObject({ kind: 'arc-wave', direction: 'reverse' });
     });
 });
