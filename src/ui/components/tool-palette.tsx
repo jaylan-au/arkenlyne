@@ -1,0 +1,118 @@
+import { Component, h } from 'preact';
+import type { DrawingTool } from '../../model/model';
+import pointAbsoluteIcon from '../../assets/icon-point-absolute.svg';
+import pointCentroidIcon from '../../assets/icon-point-centroid.svg';
+import textAtPointIcon from '../../assets/icon-text-at-point.svg';
+import pointDeltaXYIcon from '../../assets/icon-point-delta-xy.svg';
+import pointAngleDistanceIcon from '../../assets/icon-point-angle-distance.svg';
+import pointDistanceAlongLineIcon from '../../assets/icon-point-distance-along-line.svg';
+import pointFractionOfLineIcon from '../../assets/icon-point-fraction-of-line.svg';
+import pointBisectorIcon from '../../assets/icon-point-bisector.svg';
+import pointAngleDistanceFromLineIcon from '../../assets/icon-point-angle-distance-line.svg';
+import pointIntersectionXYIcon from '../../assets/icon-point-intersection-xy.svg';
+import pointIntersectionOfLinesIcon from '../../assets/icon-point-intersection-lines.svg';
+import pointArcIntersectionIcon from '../../assets/icon-point-arc-intersection.svg';
+import pointLineArcIntersectionIcon from '../../assets/icon-point-line-arc-intersection.svg';
+import pointTangentToArcEndIcon from '../../assets/icon-point-tangent-arc-end.svg';
+import arcCenterRadiusAnglesIcon from '../../assets/icon-arc-center-radius-angles.svg';
+import arcFrom3PointsIcon from '../../assets/icon-arc-from-3-points.svg';
+import cubicBezierIcon from '../../assets/icon-cubic-bezier.svg';
+import offsetPolylineIcon from '../../assets/icon-offset-polyline.svg';
+import arcBetweenPointsHeightIcon from '../../assets/icon-arc-between-points-height.svg';
+import arcWaveBetweenPointsIcon from '../../assets/icon-arc-wave-between-points.svg';
+import arcFilletBetweenLinesIcon from '../../assets/icon-arc-fillet-between-lines.svg';
+import translateCopyIcon from '../../assets/icon-translate-copy.svg';
+import rotateCopyIcon from '../../assets/icon-rotate-copy.svg';
+import reflectCopyIcon from '../../assets/icon-reflect-copy.svg';
+import printedMarkerPointIcon from '../../assets/icon-printed-marker-point.svg';
+
+const toolIcons: Record<string, string> = {
+    'icon-point-absolute': pointAbsoluteIcon,
+    'icon-point-centroid': pointCentroidIcon,
+    'icon-text-at-point': textAtPointIcon,
+    'icon-point-delta-xy': pointDeltaXYIcon,
+    'icon-point-angle-distance': pointAngleDistanceIcon,
+    'icon-point-distance-along-line': pointDistanceAlongLineIcon,
+    'icon-point-fraction-of-line': pointFractionOfLineIcon,
+    'icon-point-bisector': pointBisectorIcon,
+    'icon-point-angle-distance-line': pointAngleDistanceFromLineIcon,
+    'icon-point-intersection-xy': pointIntersectionXYIcon,
+    'icon-point-intersection-lines': pointIntersectionOfLinesIcon,
+    'icon-point-arc-intersection': pointArcIntersectionIcon,
+    'icon-point-line-arc-intersection': pointLineArcIntersectionIcon,
+    'icon-point-tangent-arc-end': pointTangentToArcEndIcon,
+    'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
+    'icon-arc-from-3-points': arcFrom3PointsIcon,
+    'icon-cubic-bezier': cubicBezierIcon,
+    'icon-offset-polyline': offsetPolylineIcon,
+    'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
+    'icon-arc-wave-between-points': arcWaveBetweenPointsIcon,
+    'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
+    'icon-translate-copy': translateCopyIcon,
+    'icon-rotate-copy': rotateCopyIcon,
+    'icon-reflect-copy': reflectCopyIcon,
+    'icon-printed-marker-point': printedMarkerPointIcon,
+};
+
+/**
+ * ToolPalette component displays available drawing tools from the PatternEngine's tool library,
+ * organized into collapsible categories with icon-only tool buttons.
+ */
+export class ToolPalette extends Component<{
+    tools: DrawingTool[];
+    onToolSelect?: (tool: DrawingTool) => void;
+    buttonSize?: number;
+}> {
+    groupToolsByCategory() {
+        const grouped: Record<string, DrawingTool[]> = {};
+        for (const tool of this.props.tools) {
+            if (!tool.isPaletteVisible) continue;
+            if (!grouped[tool.category]) {
+                grouped[tool.category] = [];
+            }
+            grouped[tool.category].push(tool);
+        }
+        return grouped;
+    }
+
+    render() {
+        const grouped = this.groupToolsByCategory();
+        const categories = Object.keys(grouped).sort();
+        const buttonSize = this.props.buttonSize ?? 32;
+
+        return (
+            <div class="tool-palette-root">
+                {categories.map(category => (
+                    <details key={category} class="tool-category" open>
+                        <summary class="category-header">{category}</summary>
+                        <div
+                            class="tools-in-category"
+                            style={{ gridTemplateColumns: `repeat(auto-fill, ${buttonSize}px)` }}
+                        >
+                            {grouped[category].map(tool => (
+                                <button
+                                    key={tool.id}
+                                    class="tool-card"
+                                    onClick={() => this.props.onToolSelect?.(tool)}
+                                    title={tool.description ? `${tool.name}: ${tool.description}` : tool.name}
+                                    aria-label={tool.description ? `${tool.name}: ${tool.description}` : tool.name}
+                                    style={{ width: buttonSize, height: buttonSize }}
+                                >
+                                    <img
+                                        class="tool-icon"
+                                        src={toolIcons[tool.icon]}
+                                        alt=""
+                                        style={{
+                                            width: Math.max(0, Math.min(buttonSize - 8, 32)),
+                                            height: Math.max(0, Math.min(buttonSize - 8, 32))
+                                        }}
+                                    />
+                                </button>
+                            ))}
+                        </div>
+                    </details>
+                ))}
+            </div>
+        );
+    }
+}
