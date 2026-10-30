@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { A4_VIEW_BOX, createShortDesignName, DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
+import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
@@ -24,8 +25,7 @@ describe('PatternEngine pattern-piece preview opacity', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         const opacityValues: number[] = [];
         (engine as any).primaryGroup = { opacity: (value: number) => opacityValues.push(value) };
-        (engine as any).patternPiecePreviewGroups = new Map();
-        (engine as any).patternPiecePreviewElements = new Map();
+        (engine as any).previewLayer = new PatternPiecePreviewLayer();
 
         engine.setPatternPiecePreviewMode(true, 0.6);
         engine.setPatternPiecePreviewMode(false, 0.6);
@@ -37,6 +37,7 @@ describe('PatternEngine pattern-piece preview opacity', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         const opacityValues: number[] = [];
         (engine as any).primaryGroup = { opacity: (value: number) => opacityValues.push(value) };
+        (engine as any).previewLayer = new PatternPiecePreviewLayer();
 
         engine.setPatternPiecePreviewMode(true, 1.5);
         engine.setPatternPiecePreviewMode(true, -0.5);
@@ -175,6 +176,7 @@ describe('PatternEngine design element clicks', () => {
             removeClass: (className: string) => classes.delete(className)
         };
         (engine as any).renderedElementGroups = new Map([[element.id, renderedGroup]]);
+        (engine as any).previewLayer = new PatternPiecePreviewLayer();
         let emittedPayload: { e: MouseEvent; designElement: DrawnDesignElement } | undefined;
         engine.designServices.emitter.on('User:ElementClicked', payload => {
             emittedPayload = payload;
@@ -226,6 +228,7 @@ describe('PatternEngine design element clicks', () => {
             removeClass: (className: string) => classes.delete(className)
         };
         (engine as any).renderedElementGroups = new Map([[element.id, renderedGroup]]);
+        (engine as any).previewLayer = new PatternPiecePreviewLayer();
         let selected: DrawnDesignElement | undefined;
         engine.designServices.emitter.on('User:ElementClicked', payload => { selected = payload.designElement; });
         const event = {

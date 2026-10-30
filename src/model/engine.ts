@@ -7,7 +7,7 @@ import { createTransformedCopies } from "./engine/transform-copies";
 import { ReferencePoint2D, Shape2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
-import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
+import { PatternPiecePreviewLayer } from "./engine/pattern-piece-preview-layer";
 import { type ExpressionFunctionDefinition } from "./expression-functions";
 import { createStandardExpressionFunctionRegistry } from "./standard-expression-functions";
 import { appConfig } from "../app-config";
@@ -66,12 +66,7 @@ export class PatternEngine {
     selectedDesignElements: DrawnDesignElement[] = [];
     private renderedElementGroups = new Map<string, G>();
     private selectionOverlayGroup!: G;
-    private patternPiecePreviewGroup!: G;
-    private patternPiecePreviewGroups = new Map<string, G>();
-    private patternPiecePreviewElements = new Map<string, PatternPieceElement>();
-    private patternPiecePreviewMode = false;
-    private patternPiecePreviewMoveHandler?: (piece: PatternPieceElement) => void;
-    private patternPieceFeatureHoverHandler?: (pieceId?: string, featureId?: string) => void;
+    private previewLayer = new PatternPiecePreviewLayer();
     private patternPiecePreviewDrag?: {
         pointerId: number;
         pieceId: string;
@@ -125,26 +120,20 @@ export class PatternEngine {
             .viewbox(this.defaultViewBox);
         this.primaryGroup = this.canvas.group().id("primaryGroup");
         this.selectionOverlayGroup = this.canvas.group().id("selectionOverlay").attr("pointer-events", "none");
-        this.patternPiecePreviewGroup = this.canvas.group().id("patternPiecePreviewGroup");
-        this.patternPiecePreviewGroups.clear();
-        this.patternPiecePreviewElements.clear();
+        this.previewLayer.attach(this.canvas);
 
         this.enableCanvasNavigation();
     }
 
     public setPatternPiecePreviewMode(enabled: boolean, designOpacity = 0.25): void {
-        this.patternPiecePreviewMode = enabled;
+        this.previewLayer.setEnabled(enabled);
         const opacity = Number.isFinite(designOpacity) ? Math.min(1, Math.max(0, designOpacity)) : 0.25;
         this.primaryGroup.opacity(enabled ? opacity : 1);
         if (!enabled) this.clearPatternPiecePreviews();
     }
 
     public clearPatternPiecePreviews(): void {
-        this.patternPiecePreviewGroup?.clear();
-        this.patternPiecePreviewGroups.clear();
-        this.patternPiecePreviewElements.clear();
-        this.patternPiecePreviewMoveHandler = undefined;
-        this.patternPieceFeatureHoverHandler = undefined;
+        this.previewLayer.clear();
         this.patternPiecePreviewDrag = undefined;
     }
 
@@ -154,62 +143,7 @@ export class PatternEngine {
         onMove?: (piece: PatternPieceElement) => void,
         onFeatureHover?: (pieceId?: string, featureId?: string) => void
     ): void {
-        if (!this.patternPiecePreviewMode || !this.patternPiecePreviewGroup) return;
-        this.patternPiecePreviewGroup.clear();
-        this.patternPiecePreviewGroups.clear();
-        this.patternPiecePreviewElements.clear();
-        this.patternPiecePreviewMoveHandler = onMove;
-        this.patternPieceFeatureHoverHandler = onFeatureHover;
-
-        for (const piece of pieces) {
-            if (!piece.visible) continue;
-            const paths = getPatternPiecePreviewPaths(piece, this.currentDesignFile?.getStyles() ?? []);
-            const group = this.patternPiecePreviewGroup.group()
-                .attr('data-pattern-piece-preview-id', piece.id)
-                .attr('transform', `translate(${piece.translationX} ${piece.translationY})`)
-                .attr('cursor', 'move');
-            if (paths.boundary) {
-                group.path(paths.boundary)
-                    .fill('none')
-                    .stroke({
-                        color: piece.id === selectedPieceId ? '#f2a27e' : '#6ed0bb',
-                        width: piece.id === selectedPieceId ? 1 : 0.7,
-                        linejoin: 'round'
-                    });
-            }
-            for (const feature of paths.features) {
-                const featureGroup = group.group()
-                    .attr('data-pattern-piece-feature-piece-id', piece.id)
-                    .attr('data-pattern-piece-feature-id', feature.featureId);
-                const legacyStyle = feature.role && {
-                    fold: { color: '#e38a65', width: 0.55, dash: '4 2' },
-                    stitch: { color: '#72b8aa', width: 0.35, dash: '1 1.5' }
-                }[feature.role];
-                if (feature.kind === 'path') {
-                    const line = featureGroup.path(feature.path).fill('none').stroke({
-                        color: legacyStyle?.color ?? feature.lineStyle.lineColor,
-                        width: legacyStyle?.width ?? feature.lineStyle.lineWidth
-                    });
-                    const dash = legacyStyle?.dash ?? feature.lineStyle.dashStyle;
-                    if (dash) line.attr('stroke-dasharray', dash);
-                    featureGroup.path(feature.path)
-                        .fill('none')
-                        .stroke({ color: 'transparent', width: 8 })
-                        .attr('pointer-events', 'stroke');
-                } else {
-                    const style = legacyStyle
-                        ? new LineStyleDescriptor({
-                            lineColor: legacyStyle.color,
-                            lineWidth: legacyStyle.width,
-                            dashStyle: legacyStyle.dash ?? ''
-                        })
-                        : feature.lineStyle;
-                    featureGroup.add(this.createDesignShapeSvgOutput(feature.element.outputShape!, style));
-                }
-            }
-            this.patternPiecePreviewGroups.set(piece.id, group);
-            this.patternPiecePreviewElements.set(piece.id, piece);
-        }
+        this.previewLayer.render(pieces, this.currentDesignFile, selectedPieceId, onMove, onFeatureHover);
     }
 
     private enableCanvasNavigation(): void {
@@ -258,8 +192,8 @@ export class PatternEngine {
             const target = event.target as Element | null;
             const previewGroup = target?.closest?.('[data-pattern-piece-preview-id]');
             const previewId = previewGroup?.getAttribute('data-pattern-piece-preview-id');
-            const previewPiece = previewId ? this.patternPiecePreviewElements.get(previewId) : undefined;
-            if (previewPiece && this.patternPiecePreviewMode) {
+            const previewPiece = previewId ? this.previewLayer.getPiece(previewId) : undefined;
+            if (previewPiece && this.previewLayer.isEnabled()) {
                 event.preventDefault();
                 event.stopPropagation();
                 const point = this.canvas.point(event.clientX, event.clientY);
@@ -333,8 +267,8 @@ export class PatternEngine {
             }
             const pieceDrag = this.patternPiecePreviewDrag;
             if (pieceDrag?.pointerId === event.pointerId) {
-                const piece = this.patternPiecePreviewElements.get(pieceDrag.pieceId);
-                const group = this.patternPiecePreviewGroups.get(pieceDrag.pieceId);
+                const piece = this.previewLayer.getPiece(pieceDrag.pieceId);
+                const group = this.previewLayer.getGroup(pieceDrag.pieceId);
                 if (piece && group) {
                     const point = this.canvas.point(event.clientX, event.clientY);
                     piece.translationX = pieceDrag.startTranslationX + point.x - pieceDrag.startX;
@@ -397,8 +331,8 @@ export class PatternEngine {
                 this.patternPiecePreviewDrag = undefined;
                 releasePointer(event.pointerId);
                 restoreCursor();
-                const piece = this.patternPiecePreviewElements.get(pieceDrag.pieceId);
-                if (piece) this.patternPiecePreviewMoveHandler?.(piece);
+                const piece = this.previewLayer.getPiece(pieceDrag.pieceId);
+                if (piece) this.previewLayer.notifyMove(piece);
                 return;
             }
             if (panGesture?.pointerId === event.pointerId) {
@@ -489,8 +423,8 @@ export class PatternEngine {
         });
         svgElement.addEventListener("pointerover", (event: PointerEvent) => this.designElementHover(event, true));
         svgElement.addEventListener("pointerout", (event: PointerEvent) => this.designElementHover(event, false));
-        svgElement.addEventListener("pointerover", (event: PointerEvent) => this.patternPieceFeatureHover(event));
-        svgElement.addEventListener("pointerout", (event: PointerEvent) => this.patternPieceFeatureHover(event));
+        svgElement.addEventListener("pointerover", (event: PointerEvent) => this.previewLayer.handleFeatureHover(event));
+        svgElement.addEventListener("pointerout", (event: PointerEvent) => this.previewLayer.handleFeatureHover(event));
         svgElement.style.cursor = "grab";
     }
 
@@ -1004,7 +938,7 @@ export class PatternEngine {
         if (this.handleDesignAreaSelection(e)) return;
 
         const target = e.target as Element | null;
-        if (this.patternPiecePreviewMode &&
+        if (this.previewLayer.isEnabled() &&
             target?.closest?.('[data-pattern-piece-preview-id]')?.getAttribute('data-pattern-piece-preview-id')) return;
         const { elementId, designElement } = this.resolveDesignElementTarget(target, true);
         if (!elementId) {
@@ -1039,26 +973,6 @@ export class PatternEngine {
             this.renderedElementGroups.get(elementId)?.removeClass("design-element-hovered");
             this.hoveredDesignElementId = undefined;
         }
-    }
-
-    private patternPieceFeatureHover(event: PointerEvent): void {
-        const getFeature = (target: EventTarget | null) =>
-            (target as Element | null)?.closest?.('[data-pattern-piece-feature-id]') as Element | null;
-        const targetFeature = getFeature(event.target);
-        const relatedFeature = getFeature(event.relatedTarget);
-        const targetId = targetFeature?.getAttribute('data-pattern-piece-feature-id');
-        const relatedId = relatedFeature?.getAttribute('data-pattern-piece-feature-id');
-        if (!targetId || targetId === relatedId) return;
-
-        const nextFeature = event.type === 'pointerover' ? targetFeature : relatedFeature;
-        if (!nextFeature) {
-            this.patternPieceFeatureHoverHandler?.();
-            return;
-        }
-        this.patternPieceFeatureHoverHandler?.(
-            nextFeature.getAttribute('data-pattern-piece-feature-piece-id') ?? undefined,
-            nextFeature.getAttribute('data-pattern-piece-feature-id') ?? undefined
-        );
     }
 
     public setCurrentDesignFile(designFile: DesignFile): void {
