@@ -1,0 +1,13 @@
+import { describe, expect, it } from "vitest";
+import { createDefaultDrawingTools } from "./tool-registry";
+
+describe("createDefaultDrawingTools", () => {
+    it("registers the built-in tool IDs in library order", () => {
+        expect(createDefaultDrawingTools().map(tool => tool.id)).toEqual([
+            "TTRANSLATED", "TTRANSLATE", "TROTATE", "TREFLECT",
+            "TPA", "TPAC", "TTAP", "TPMP", "TPDXY", "TPAAD", "TPTAE", "TPDAL", "TPFOL",
+            "TPB", "TPAADFL", "TPIXY", "TPIOL", "TPAI", "TPLAI",
+            "TACRA", "TA3P", "TCB", "TOPL", "TABPWH", "TAWP", "TFBL"
+        ]);
+    });
+});

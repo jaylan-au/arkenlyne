@@ -1,34 +1,8 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
 import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, ToolInputParameterType, TransformOperationElement } from "./model";
 import { DrawingTool } from "./model";
-import {
-    ToolArcBetweenPointsWithHeight,
-    ToolArcWaveBetweenPoints,
-    ToolArcFromCenterRadiusAngles,
-    ToolArcFrom3Points,
-    ToolCubicBezier,
-    ToolOffsetPolyLine,
-    ToolFilletBetweenLines,
-    ToolPointAbsolute,
-    ToolPointAtCentroid,
-    ToolPointAtAngleAndDistance,
-    ToolPointAtAngleAndDistanceFromLine,
-    ToolPointBisector,
-    ToolPointDistanceAlongLine,
-    ToolPointDeltaXY,
-    ToolPointFractionOfLine,
-    ToolPointIntersectionOfLines,
-    ToolPointIntersectionXY,
-    ToolPointAtArcIntersection,
-    ToolPointAtLineArcIntersection,
-    ToolPointTangentToArcEnd,
-    ToolReflectCopy,
-    ToolRotateCopy,
-    ToolTextAtPoint,
-    ToolPrintedMarkerPoint,
-    ToolTranslateCopy,
-    ToolTranslatedCopy
-} from "./tools";
+import { ToolTranslatedCopy } from "./tools";
+import { createDefaultDrawingTools } from "./tool-registry";
 import { Arc2D, CubicBezier2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
@@ -1488,33 +1462,7 @@ export class PatternEngine {
         return copies;
     }
 
-    // TODO Re=write this properly to load tools from the default module or configuration file plugin style
     public loadTools(): void {
-        this.addToolToLibrary(new ToolTranslatedCopy("TTRANSLATED"));
-        this.addToolToLibrary(new ToolTranslateCopy("TTRANSLATE"));
-        this.addToolToLibrary(new ToolRotateCopy("TROTATE"));
-        this.addToolToLibrary(new ToolReflectCopy("TREFLECT"));
-        this.addToolToLibrary(new ToolPointAbsolute('TPA'));
-        this.addToolToLibrary(new ToolPointAtCentroid('TPAC'));
-        this.addToolToLibrary(new ToolTextAtPoint('TTAP'));
-        this.addToolToLibrary(new ToolPrintedMarkerPoint('TPMP'));
-        this.addToolToLibrary(new ToolPointDeltaXY('TPDXY'));
-        this.addToolToLibrary(new ToolPointAtAngleAndDistance('TPAAD'));
-        this.addToolToLibrary(new ToolPointTangentToArcEnd('TPTAE'));
-        this.addToolToLibrary(new ToolPointDistanceAlongLine('TPDAL'));
-        this.addToolToLibrary(new ToolPointFractionOfLine('TPFOL'));
-        this.addToolToLibrary(new ToolPointBisector('TPB'));
-        this.addToolToLibrary(new ToolPointAtAngleAndDistanceFromLine('TPAADFL'));
-        this.addToolToLibrary(new ToolPointIntersectionXY('TPIXY'));
-        this.addToolToLibrary(new ToolPointIntersectionOfLines('TPIOL'));
-        this.addToolToLibrary(new ToolPointAtArcIntersection('TPAI'));
-        this.addToolToLibrary(new ToolPointAtLineArcIntersection('TPLAI'));
-        this.addToolToLibrary(new ToolArcFromCenterRadiusAngles('TACRA'));
-        this.addToolToLibrary(new ToolArcFrom3Points('TA3P'));
-        this.addToolToLibrary(new ToolCubicBezier('TCB'));
-        this.addToolToLibrary(new ToolOffsetPolyLine('TOPL'));
-        this.addToolToLibrary(new ToolArcBetweenPointsWithHeight('TABPWH'));
-        this.addToolToLibrary(new ToolArcWaveBetweenPoints('TAWP'));
-        this.addToolToLibrary(new ToolFilletBetweenLines('TFBL'));
+        for (const tool of createDefaultDrawingTools()) this.addToolToLibrary(tool);
     }
 }
