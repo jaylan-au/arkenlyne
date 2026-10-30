@@ -1,13 +1,14 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, ToolInputParameterType, TransformOperationElement } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, TransformOperationElement } from "./model";
 import { DrawingTool } from "./model";
 import { createDefaultDrawingTools } from "./tool-registry";
+import { buildShapeSvgOutput } from "./engine/shape-svg";
 import { createTransformedCopies } from "./engine/transform-copies";
-import { Arc2D, CubicBezier2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { ReferencePoint2D, Shape2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 import { getPatternPiecePreviewPaths } from "./pattern-piece-export";
-import { type ExpressionFunctionDefinition, type ExpressionScopeItem } from "./expression-functions";
+import { type ExpressionFunctionDefinition } from "./expression-functions";
 import { createStandardExpressionFunctionRegistry } from "./standard-expression-functions";
 import { appConfig } from "../app-config";
 
@@ -1280,53 +1281,9 @@ export class PatternEngine {
     }
 
     private createDesignShapeSvgOutput(shape: Shape2D, style: LineStyleDescriptor): G {
-        if (shape instanceof Arc2D) {
-            const output = shape.createSvgOutput(style);
-            output.path(shape.getSVGPathData())
-                .fill('none')
-                .stroke({ color: 'transparent', width: 6 })
-                .attr('pointer-events', 'stroke')
-                .attr('data-design-element-selection-target', 'true');
-            return output;
-        }
-        if (shape instanceof Polyline2D) {
-            const output = shape.createSvgOutput(style);
-            output.path(shape.pathString)
-                .fill('none')
-                .stroke({ color: 'transparent', width: 6 })
-                .attr('pointer-events', 'stroke')
-                .attr('data-design-element-selection-target', 'true');
-            return output;
-        }
-        if (shape instanceof CubicBezier2D) {
-            const output = shape.createSvgOutput(style);
-            output.path(shape.pathString)
-                .fill('none')
-                .stroke({ color: 'transparent', width: 6 })
-                .attr('pointer-events', 'stroke')
-                .attr('data-design-element-selection-target', 'true');
-            return output;
-        }
-        if (shape instanceof Text2D) {
-            const textFormat = this.currentDesignFile?.textElementFontFormat;
-            return shape.createSvgOutput(textFormat
-                ? {
-                    ...style,
-                    lineColor: textFormat.color,
-                    fontFamily: textFormat.type,
-                    fontSize: textFormat.sizeMm
-                }
-                : style);
-        }
-        if (shape instanceof ShapeGroup2D) {
-            const output = SVG().group();
-            for (const child of shape.shapes.values()) {
-                output.add(this.createDesignShapeSvgOutput(child, style));
-            }
-            return output;
-        }
-        return shape.createSvgOutput(style);
+        return buildShapeSvgOutput(shape, style, this.currentDesignFile?.textElementFontFormat);
     }
+
 
     public addToolToLibrary(tool: DrawingTool): void {
         tool.designServices = this.designServices;
