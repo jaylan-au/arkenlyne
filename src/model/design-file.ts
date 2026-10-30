@@ -16,7 +16,7 @@ import {
     TransformOperationElement,
 } from "./model";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, CubicBezier2D, getArcWaveArcs, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import type { DesignElement, DesignElementJSON } from "./design-element";
 import { PatternPieceElement } from "./pattern-piece-model";
@@ -487,6 +487,7 @@ export class DesignFile {
                         throw new Error(`Missing pattern piece geometry element "${item.elementId}".`);
                     }
                     const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
+                        : getArcWaveArcs(sourceElement.outputShape) ? 'arc-wave'
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
                             : sourceElement.outputShape instanceof CubicBezier2D ? 'bezier'
                             : sourceElement.outputShape instanceof Polyline2D ? 'polyline'

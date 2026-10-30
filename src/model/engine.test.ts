@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { A4_VIEW_BOX, createShortDesignName, DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
+import { DrawnDesignElement, DrawingTool, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
+import { PatternPieceElement } from './pattern-piece-model';
 
 describe('PatternEngine viewport defaults', () => {
     it('centers the coordinate origin in the initial canvas view', () => {
@@ -1072,6 +1073,51 @@ describe('PatternEngine JSON persistence', () => {
         expect(restoredFile.getDesignParameters()[0].name).toBe('width');
         expect(engine.getToolLibrary()).toContain(tool);
         expect(tool.designServices).toBe(engine.designServices);
+    });
+
+    it('round-trips a pattern piece whose boundary uses an arc-wave', () => {
+        const designServices = new DesignServicesContainer();
+        const designBoard = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const designFile = new DesignFile({ designName: 'Wave', designServices, designBoards: [designBoard] });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        engine.primaryGroup = { clear: () => {} } as any;
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+        engine.loadTools();
+
+        const addElement = (tool: DrawingTool, id: string, inputParameters: any[]) => {
+            const element = new DrawnDesignElement({
+                id,
+                designBoard,
+                designServices,
+                drawingToolId: tool.id,
+                drawingTool: tool,
+                inputParameters
+            });
+            element.executeOrderedUpdate();
+            designFile.addDesignElement(element);
+            return element;
+        };
+        const pointTool = engine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute)!;
+        const waveTool = engine.getToolLibrary().find(tool => tool instanceof ToolArcWaveBetweenPoints)!;
+        const start = addElement(pointTool, 'wave-start', [{ id: 'X', value: 0 }, { id: 'Y', value: 0 }]);
+        const end = addElement(pointTool, 'wave-end', [{ id: 'X', value: 10 }, { id: 'Y', value: 0 }]);
+        const wave = addElement(waveTool, 'A-24', [
+            { id: 'Start', value: start },
+            { id: 'End', value: end },
+            { id: 'LineCrossingRatio', value: 0.5 },
+            { id: 'CrossingAngle', value: 45 }
+        ]);
+        const piece = designFile.addPatternPieceElement('Piece', designBoard);
+        piece.boundarySegments = [{ elementId: wave.id, kind: 'arc-wave', direction: 'forward', element: wave }];
+
+        const json = engine.saveDesignFileToJSON();
+        const restoredFile = engine.loadDesignFileFromJSON(json);
+        const restoredPiece = restoredFile.designElements.find(element => element.id === piece.id) as PatternPieceElement;
+
+        expect(restoredPiece.boundarySegments[0]).toMatchObject({ elementId: 'A-24', kind: 'arc-wave', direction: 'forward' });
     });
 
     it('retains the active design and services when loading malformed JSON fails', () => {
