@@ -1,8 +1,8 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
 import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, ToolInputParameterType, TransformOperationElement } from "./model";
 import { DrawingTool } from "./model";
-import { ToolTranslatedCopy } from "./tools";
 import { createDefaultDrawingTools } from "./tool-registry";
+import { createTransformedCopies } from "./engine/transform-copies";
 import { Arc2D, CubicBezier2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
@@ -18,15 +18,8 @@ export interface PatternEngineOptions {
     maxZoom?: number;
 }
 
-export interface ValueExpressionContext {
-    valueExpression: ValueExpression;
-    scope: Record<string, any>[];
-}
-
-export interface ExpressionBuilderContext {
-    scope: Record<string, any>[];
-    items: ExpressionScopeItem[];
-}
+export type { ValueExpressionContext, ExpressionBuilderContext } from "./engine/expression-context";
+import * as expressionContext from "./engine/expression-context";
 
 export const A4_VIEW_BOX = { x: -105, y: -148.5, width: 210, height: 297 };
 
@@ -1148,37 +1141,20 @@ export class PatternEngine {
         return true;
     }
 
-    public getValueExpressionContextForElementId(elementId: string): ValueExpressionContext | undefined {
-        const designElement = this.designServices.designElements.find(element => element.id === elementId);
-        if (!(designElement instanceof DesignParameterElement)) return undefined;
-
-        return {
-            valueExpression: designElement.valueExpression,
-            scope: this.designServices.getExpressionScopeForElementId(elementId)
-        };
+    public getValueExpressionContextForElementId(elementId: string): expressionContext.ValueExpressionContext | undefined {
+        return expressionContext.getValueExpressionContextForElementId(this.designServices, elementId);
     }
 
     public getExpressionScopeForElementId(elementId: string): Record<string, any>[] {
         return this.designServices.getExpressionScopeForElementId(elementId);
     }
 
-    public getExpressionBuilderContextForElementId(elementId: string): ExpressionBuilderContext | undefined {
-        const designElement = this.designServices.designElements.find(element => element.id === elementId);
-        if (!designElement) return undefined;
-        return {
-            scope: this.designServices.getExpressionScopeForElementId(elementId),
-            items: this.designServices.getExpressionItemsInScopeForElementId(elementId)
-        };
+    public getExpressionBuilderContextForElementId(elementId: string): expressionContext.ExpressionBuilderContext | undefined {
+        return expressionContext.getExpressionBuilderContextForElementId(this.designServices, elementId);
     }
 
-    public getExpressionBuilderContextForNewDesignParameter(): ExpressionBuilderContext {
-        const parameters = this.designServices.designElements.filter(
-            (element): element is DesignParameterElement => element instanceof DesignParameterElement
-        );
-        return {
-            scope: this.designServices.getExpressionScopeForElements(parameters),
-            items: this.designServices.getExpressionItemsForElements(parameters)
-        };
+    public getExpressionBuilderContextForNewDesignParameter(): expressionContext.ExpressionBuilderContext {
+        return expressionContext.getExpressionBuilderContextForNewDesignParameter(this.designServices);
     }
 
     public registerExpressionFunction(definition: ExpressionFunctionDefinition): void {
@@ -1386,80 +1362,7 @@ export class PatternEngine {
         parameters: Record<string, number>,
         referenceElements: DrawnDesignElement[] = []
     ): DrawnDesignElement[] {
-        if (!this.currentDesignFile || !this.currentDesignBoard) {
-            throw new Error("No current design board set.");
-        }
-        if (!Object.values(parameters).every(Number.isFinite)) {
-            throw new Error("Transform parameters must be finite numbers.");
-        }
-        const transformTool = this.designServices.toolLibrary.find(tool => tool.id === operationToolId);
-        if (!transformTool) throw new Error(`Transform tool "${operationToolId}" is not available.`);
-        const referenceParameterIds = transformTool.getToolParameters()
-            .filter(parameter => parameter.inputType === ToolInputParameterType.REFERENCEPOINT)
-            .map(parameter => parameter.id);
-        if (referenceElements.length !== referenceParameterIds.length) {
-            throw new Error(`Transform "${operationToolId}" requires ${referenceParameterIds.length} reference points.`);
-        }
-        if (operationToolId === "TROTATE" && referenceElements.length !== 1) {
-            throw new Error("Select one rotation center reference point.");
-        }
-        if (operationToolId === "TREFLECT" && referenceElements.length !== 2) {
-            throw new Error("Select two reference points to define the reflection line.");
-        }
-        if (!new Set(["TTRANSLATE", "TROTATE", "TREFLECT"]).has(operationToolId)) {
-            throw new Error(`Unsupported transform operation "${operationToolId}".`);
-        }
-
-        const eligibleSources = this.designServices.designElements.filter(element =>
-            element instanceof DrawnDesignElement &&
-            element.outputShape &&
-            element.hasReferencePoint() &&
-            (!element.designBoard || element.designBoard === this.currentDesignBoard)
-        );
-        const uniqueSources = [...new Map(sources.map(source => [source.id, source])).values()];
-        if (!uniqueSources.length || uniqueSources.some(source => !eligibleSources.includes(source))) {
-            throw new Error("Select design elements in scope that expose a reference point.");
-        }
-        const eligibleReferences = [...new Set(referenceElements)];
-        if (eligibleReferences.length !== referenceElements.length || eligibleReferences.some(reference =>
-            !eligibleSources.includes(reference)
-        )) {
-            throw new Error("Select valid reference points in scope for the transform operation.");
-        }
-        if (operationToolId === "TREFLECT") {
-            const [pointA, pointB] = eligibleReferences.map(element => element.getReferencePoint());
-            if (pointA.x === pointB.x && pointA.y === pointB.y) {
-                throw new Error("The reflection line requires two distinct reference points.");
-            }
-        }
-
-        let copyTool = this.designServices.toolLibrary.find(
-            tool => tool instanceof ToolTranslatedCopy
-        ) as ToolTranslatedCopy | undefined;
-        if (!copyTool) {
-            copyTool = new ToolTranslatedCopy("TTRANSLATED", { designServices: this.designServices });
-            this.addToolToLibrary(copyTool);
-        }
-
-        const operation = this.currentDesignFile.addTransformOperationElement(
-            operationToolId,
-            uniqueSources,
-            parameters,
-            this.currentDesignBoard,
-            eligibleReferences,
-            referenceParameterIds
-        );
-        const copies: DrawnDesignElement[] = [];
-        for (const source of uniqueSources) {
-            const copy = this.startNewDesignElement(copyTool, this.currentDesignBoard) as DrawnDesignElement;
-            copy.designStyle = source.designStyle;
-            copy.localStyle = new LineStyleDescriptor(source.localStyle);
-            copy.setInputParameterValue("Source", source, false);
-            copy.setInputParameterValue("Operation", operation, false);
-            this.applyDataChange(copy);
-            copies.push(copy);
-        }
-        return copies;
+        return createTransformedCopies(this, operationToolId, sources, parameters, referenceElements);
     }
 
     public loadTools(): void {
