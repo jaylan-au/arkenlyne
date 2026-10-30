@@ -1,0 +1,103 @@
+:root {
+    color-scheme: dark;
+    --design-area-background: #dce2dd;
+    --design-area-grid: rgba(76, 96, 87, 0.1);
+    --ui-shadow-rgb: 0, 0, 0;
+    --ui-shadow-strength: 1;
+    --ui-surface-base: #1a1a1a;
+    --ui-canvas-label: #172321;
+    --ui-surface: #1e2422;
+    --ui-surface-raised: #293331;
+    --ui-surface-hover: #35413d;
+    --ui-border: #394440;
+    --ui-text-primary: #dce5e2;
+    --ui-text-secondary: #aebcb9;
+    --ui-text-muted: #73817c;
+    --ui-accent: #6ed0bb;
+    --ui-success: #8cc7a1;
+    --ui-warning: #f2a27e;
+    --ui-danger: #ef9999;
+    --ui-info: #5a9fd4;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --design-area-background: #f4f6f4;
+    --design-area-grid: rgba(76, 96, 87, 0.07);
+    --theme-accent-rgb: 42, 162, 136;
+    --ui-shadow-rgb: 43, 67, 91;
+    --ui-shadow-strength: 1.28;
+    --ui-surface-base: #f4f5f5;
+    --ui-canvas-label: #3e4240;
+    --ui-surface: #e5e6e6;
+    --ui-surface-raised: #e5e6e6;
+    --ui-surface-hover: #cfd3d2;
+    --ui-border: #c3cfcb;
+    --ui-text-primary: #3e4240;
+    --ui-text-secondary: #767f7c;
+    --ui-text-muted: #7a7a7a;
+    --ui-accent: #2aa288;
+    --ui-success: #388050;
+    --ui-warning: #b66416;
+    --ui-danger: #b61616;
+    --ui-info: #1c77b0;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --design-area-background: #dce2dd;
+    --design-area-grid: rgba(76, 96, 87, 0.1);
+    --theme-accent-rgb: 110, 208, 187;
+    --ui-shadow-rgb: 0, 0, 0;
+    --ui-shadow-strength: 1;
+}
+
+:root[data-theme="solarized"] {
+    color-scheme: light;
+    --design-area-background: #fdf6e3;
+    --design-area-grid: rgba(101, 123, 131, 0.14);
+    --theme-accent-rgb: 42, 161, 152;
+    --ui-shadow-rgb: 71, 82, 99;
+    --ui-shadow-strength: 1.22;
+    --ui-surface-base: #fdf6e3;
+    --ui-canvas-label: #073642;
+    --ui-surface: #eee8d5;
+    --ui-surface-raised: #eee8d5;
+    --ui-surface-hover: #d6d0bd;
+    --ui-border: #c8c1ae;
+    --ui-text-primary: #073642;
+    --ui-text-secondary: #657b83;
+    --ui-text-muted: #657b83;
+    --ui-accent: #2aa198;
+    --ui-success: #859900;
+    --ui-warning: #cb4b16;
+    --ui-danger: #dc322f;
+    --ui-info: #268bd2;
+}
+
+:root[data-theme="solarized-dark"] {
+    color-scheme: dark;
+    --design-area-background: #eee8d5;
+    --design-area-grid: rgba(101, 123, 131, 0.18);
+    --theme-accent-rgb: 42, 161, 152;
+    --ui-shadow-rgb: 0, 0, 0;
+    --ui-shadow-strength: 1.22;
+    --ui-surface-base: #002b36;
+    --ui-canvas-label: #073642;
+    --ui-surface: #073642;
+    --ui-surface-raised: #164b56;
+    --ui-surface-hover: #164b56;
+    --ui-border: #586e75;
+    --ui-text-primary: #eee8d5;
+    --ui-text-secondary: #93a1a1;
+    --ui-text-muted: #586e75;
+    --ui-accent: #2aa198;
+    --ui-success: #859900;
+    --ui-warning: #cb4b16;
+    --ui-danger: #dc322f;
+    --ui-info: #268bd2;
+}
+
+/**
+ * Styles for the main app container and the render view.
+ */

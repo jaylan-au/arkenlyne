@@ -1261,11 +1261,19 @@ describe('PatternEngine reference-point label dragging', () => {
             renderedOffset = labelOffset;
             return {} as any;
         };
-        output.addLabelLeaderLine = () => { leaderMeasuredAfterAttach = outputAttached; };
+        let renderedLeaderLineWidth: number | undefined;
+        output.addLabelLeaderLine = (_output, lineWidth) => {
+            renderedLeaderLineWidth = lineWidth;
+            leaderMeasuredAfterAttach = outputAttached;
+        };
         point.outputShape = output;
 
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.designServices = new DesignServicesContainer({ designElements: [point] });
+        engine.currentDesignFile = new DesignFile({
+            designServices: engine.designServices,
+            referencePointLeaderLineWidth: 0.35
+        }, false);
         const group = {
             attr: () => group,
             opacity: () => group,
@@ -1283,6 +1291,7 @@ describe('PatternEngine reference-point label dragging', () => {
 
         expect(renderedOffset).toBe(offset);
         expect(leaderMeasuredAfterAttach).toBe(true);
+        expect(renderedLeaderLineWidth).toBe(0.35);
     });
 });
 

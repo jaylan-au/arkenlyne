@@ -1319,7 +1319,10 @@ export class PatternEngine {
                 }
                 const output = element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset);
                 elementGroup.add(output);
-                element.outputShape.addLabelLeaderLine(output);
+                element.outputShape.addLabelLeaderLine(
+                    output,
+                    this.currentDesignFile?.referencePointLeaderLineWidth
+                );
             } else {
                 elementGroup.add(this.createDesignShapeSvgOutput(element.outputShape, element.getEffectiveStyle()));
             }

@@ -1283,11 +1283,13 @@ describe('Design file reference-point marker settings', () => {
         }, false);
         file.referencePointMarkerSizeRatio = 2.25;
         file.referencePointMarkerStrokeWidth = 0.6;
+        file.referencePointLeaderLineWidth = 0.35;
 
         const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer());
 
         expect(restored.referencePointMarkerSizeRatio).toBe(2.25);
         expect(restored.referencePointMarkerStrokeWidth).toBe(0.6);
+        expect(restored.referencePointLeaderLineWidth).toBe(0.35);
     });
 });
 

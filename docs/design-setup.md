@@ -22,7 +22,8 @@ before creating a feature. Existing internal lines can be assigned another style
 **Typography** contains separate settings for **Element labels** and **Text elements**. Each has a
 typeface, text size in millimeters, and text color. Element-label settings affect labels shown with
 the design geometry. Text-element settings affect text created by a drawing tool and used in piece
-details or output.
+details or output. The **Reference-point markers** settings control marker diameter, outline width,
+and the width of the leader line between a moved point label and its point.
 
 ## Printed Output
 

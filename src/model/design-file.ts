@@ -68,6 +68,7 @@ export class DesignFile {
     textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
     referencePointMarkerSizeRatio = 1.5;
     referencePointMarkerStrokeWidth = 1;
+    referencePointLeaderLineWidth = 0.6;
     autoSaveIntervalMinutes = DEFAULT_AUTO_SAVE_INTERVAL_MINUTES;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
     assemblyInstructions: string[] = [];
@@ -110,6 +111,9 @@ export class DesignFile {
         }
         if (!Number.isFinite(this.referencePointMarkerStrokeWidth) || this.referencePointMarkerStrokeWidth <= 0) {
             this.referencePointMarkerStrokeWidth = 1;
+        }
+        if (!Number.isFinite(this.referencePointLeaderLineWidth) || this.referencePointLeaderLineWidth <= 0) {
+            this.referencePointLeaderLineWidth = 0.6;
         }
         if (!Number.isFinite(this.autoSaveIntervalMinutes) || this.autoSaveIntervalMinutes < 0 ||
             (this.autoSaveIntervalMinutes > 0 && this.autoSaveIntervalMinutes < MIN_AUTO_SAVE_INTERVAL_MINUTES)) {
@@ -300,6 +304,7 @@ export class DesignFile {
             textElementFontFormat: { ...this.textElementFontFormat },
             referencePointMarkerSizeRatio: this.referencePointMarkerSizeRatio,
             referencePointMarkerStrokeWidth: this.referencePointMarkerStrokeWidth,
+            referencePointLeaderLineWidth: this.referencePointLeaderLineWidth,
             autoSaveIntervalMinutes: this.autoSaveIntervalMinutes,
             printedOutputOptions: {
                 ...this.printedOutputOptions,
@@ -461,6 +466,7 @@ export class DesignFile {
             textElementFontFormat: data.textElementFontFormat,
             referencePointMarkerSizeRatio: data.referencePointMarkerSizeRatio,
             referencePointMarkerStrokeWidth: data.referencePointMarkerStrokeWidth,
+            referencePointLeaderLineWidth: data.referencePointLeaderLineWidth,
             autoSaveIntervalMinutes: data.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
             printedOutputOptions: data.printedOutputOptions,
             assemblyInstructions: data.assemblyInstructions,

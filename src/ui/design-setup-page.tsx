@@ -18,7 +18,7 @@ type StyleDraft = {
     originalName?: string;
     name: string;
     lineColor: string;
-    lineWidth: number;
+    lineWidth: string;
     dashStyle: string;
     savedName: string;
     savedLineColor: string;
@@ -74,6 +74,7 @@ export class DesignSetupPage extends Component<
         textElementFontFormat: FontFormatDraft;
         referencePointMarkerSizeRatio: string;
         referencePointMarkerStrokeWidth: string;
+        referencePointLeaderLineWidth: string;
         designName: string;
         autoSaveIntervalMinutes: string;
         printedOutputOptions: PrintedOutputDraft;
@@ -94,6 +95,7 @@ export class DesignSetupPage extends Component<
             ),
             referencePointMarkerSizeRatio: String(designFile?.referencePointMarkerSizeRatio ?? 1.5),
             referencePointMarkerStrokeWidth: String(designFile?.referencePointMarkerStrokeWidth ?? 1),
+            referencePointLeaderLineWidth: String(designFile?.referencePointLeaderLineWidth ?? 0.6),
             designName: designFile?.designName ?? '',
             autoSaveIntervalMinutes: String(designFile?.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES),
             printedOutputOptions: this.toPrintedOutputDraft(
@@ -283,7 +285,7 @@ export class DesignSetupPage extends Component<
     };
 
     private updateReferencePointMarkerSetting = (
-        field: 'referencePointMarkerSizeRatio' | 'referencePointMarkerStrokeWidth',
+        field: 'referencePointMarkerSizeRatio' | 'referencePointMarkerStrokeWidth' | 'referencePointLeaderLineWidth',
         value: string
     ) => {
         this.setState({ [field]: value } as Pick<typeof this.state, typeof field>);
@@ -296,7 +298,7 @@ export class DesignSetupPage extends Component<
     };
 
     private restoreReferencePointMarkerSetting = (
-        field: 'referencePointMarkerSizeRatio' | 'referencePointMarkerStrokeWidth'
+        field: 'referencePointMarkerSizeRatio' | 'referencePointMarkerStrokeWidth' | 'referencePointLeaderLineWidth'
     ) => {
         const value = this.props.patternEngine.currentDesignFile?.[field];
         if (value !== undefined) this.setState({ [field]: String(value) } as Pick<typeof this.state, typeof field>);
@@ -368,7 +370,7 @@ export class DesignSetupPage extends Component<
             originalName: style.styleName,
             name: style.styleName,
             lineColor: style.styleDescriptor.lineColor,
-            lineWidth: style.styleDescriptor.lineWidth,
+            lineWidth: String(style.styleDescriptor.lineWidth),
             dashStyle: style.styleDescriptor.dashStyle,
             savedName: style.styleName,
             savedLineColor: style.styleDescriptor.lineColor,
@@ -382,7 +384,7 @@ export class DesignSetupPage extends Component<
         return row.isNew ||
             row.name !== row.savedName ||
             row.lineColor !== row.savedLineColor ||
-            row.lineWidth !== row.savedLineWidth ||
+            Number(row.lineWidth) !== row.savedLineWidth ||
             row.dashStyle !== row.savedDashStyle;
     }
 
@@ -395,7 +397,7 @@ export class DesignSetupPage extends Component<
                 key: `new:${id}`,
                 name,
                 lineColor: descriptor.lineColor,
-                lineWidth: descriptor.lineWidth,
+                lineWidth: String(descriptor.lineWidth),
                 dashStyle: descriptor.dashStyle,
                 savedName: '',
                 savedLineColor: '',
@@ -423,7 +425,7 @@ export class DesignSetupPage extends Component<
                 originalName: style.styleName,
                 name: style.styleName,
                 lineColor: style.styleDescriptor.lineColor,
-                lineWidth: style.styleDescriptor.lineWidth,
+                lineWidth: String(style.styleDescriptor.lineWidth),
                 dashStyle: style.styleDescriptor.dashStyle,
                 savedName: style.styleName,
                 savedLineColor: style.styleDescriptor.lineColor,
@@ -442,7 +444,7 @@ export class DesignSetupPage extends Component<
                 row.name,
                 new LineStyleDescriptor({
                     lineColor: row.lineColor,
-                    lineWidth: row.lineWidth,
+                    lineWidth: Number(row.lineWidth),
                     dashStyle: row.dashStyle
                 }),
                 row.originalName
@@ -588,6 +590,21 @@ export class DesignSetupPage extends Component<
                                 onBlur={() => this.restoreReferencePointMarkerSetting('referencePointMarkerStrokeWidth')}
                             />
                         </label>
+                        <label class="design-font-field design-font-field-new-row">
+                            <span>Leader line width (mm)</span>
+                            <input
+                                type="number"
+                                min="0.1"
+                                step="any"
+                                value={this.state.referencePointLeaderLineWidth}
+                                aria-label="Reference-point label leader line width in millimeters"
+                                onInput={event => this.updateReferencePointMarkerSetting(
+                                    'referencePointLeaderLineWidth',
+                                    (event.currentTarget as HTMLInputElement).value
+                                )}
+                                onBlur={() => this.restoreReferencePointMarkerSetting('referencePointLeaderLineWidth')}
+                            />
+                        </label>
                     </div>
                     </section>
                 </details>
@@ -620,7 +637,7 @@ export class DesignSetupPage extends Component<
                                             <input
                                                 type="number"
                                                 min="0.1"
-                                                step="0.1"
+                                                step="any"
                                                 value={printedOutputOptions[field]}
                                                 aria-label={label}
                                                 onInput={event => this.updateCustomPageDimension(
@@ -771,10 +788,10 @@ export class DesignSetupPage extends Component<
                                             <input
                                                 type="number"
                                                 min="0.1"
-                                                step="0.1"
+                                                step="any"
                                                 value={row.lineWidth}
                                                 aria-label={`${row.name} line width`}
-                                                onInput={event => this.updateRow(row.key, 'lineWidth', Number((event.currentTarget as HTMLInputElement).value))}
+                                                onInput={event => this.updateRow(row.key, 'lineWidth', (event.currentTarget as HTMLInputElement).value)}
                                             />
                                         </td>
                                         <td>

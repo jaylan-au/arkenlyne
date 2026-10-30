@@ -592,7 +592,7 @@ export class ReferencePoint2D extends Shape2D {
         return output;
     }
 
-    public addLabelLeaderLine(output: G): void {
+    public addLabelLeaderLine(output: G, lineWidth = 0.6): void {
         if (!appConfig.features.draggableReferencePointLabels) return;
 
         try {
@@ -614,7 +614,7 @@ export class ReferencePoint2D extends Shape2D {
                 labelX + deltaX / distance * labelOverlap,
                 labelY + deltaY / distance * labelOverlap
             ).addClass("reference-point-leader")
-                .stroke({ color: this.labelColor ?? ReferencePoint2D.standardStyle.strokeColor, width: 0.6 })
+                .stroke({ color: this.labelColor ?? ReferencePoint2D.standardStyle.strokeColor, width: lineWidth })
                 .attr("pointer-events", "none");
             label.front();
         } catch {
