@@ -21,7 +21,7 @@ be exported or printed.
 
 1. Choose **Pick points / arcs**.
 2. Click point vertices and paths on the canvas in the order they should form the outline. An
-   arc-wave is treated as one path made from its two connected arcs. The ordered items appear in the
+   arc-wave is picked as a single path. The ordered items appear in the
    **Cut boundary** list as they are picked.
 3. Choose **Done** when the path is assembled. **Stop picking** or **Esc** ends canvas picking; it
    does not remove items already in the boundary.
@@ -34,7 +34,7 @@ point and path elements are added. Check their order in the boundary list and ad
 ### Change or Remove Boundary Items
 
 Use **Up** and **Down** on an item to change the path order. For an arc or path, **Reverse** changes
-its direction; reversing an arc-wave also reverses the order of its two arcs. This is useful when
+its direction. This is useful when
 the path endpoints do not meet the preceding or following segment in the expected direction. The
 status indicator updates as you edit.
 
@@ -51,7 +51,7 @@ the points and paths on **Design** first.
 2. Choose **Pick feature elements**, then click points and paths in path order.
 3. Choose **Done** to validate and add the path, or **Stop picking** / **Esc** to stop.
 4. Select an existing internal line to edit it. You can change its style, reorder its items, reverse
-   a path, or remove an item. Reversing an arc-wave also reverses the order of its arcs. Choose
+   a path, or remove an item. Choose
    **Remove** beside the line to remove the whole feature.
 
 Text labels and printed markers from the design can also be included as internal details. Add each

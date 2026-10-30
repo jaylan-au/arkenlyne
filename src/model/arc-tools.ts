@@ -1,5 +1,5 @@
 import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from "./model";
-import { Shape2D, ReferencePoint2D, Arc2D, ShapeGroup2D } from "./shapes";
+import { Shape2D, ReferencePoint2D, Arc2D, Polyline2D } from "./shapes";
 import { Point2D, GeometryUtils } from "./geometry";
 
 export class ToolArcFromCenterRadiusAngles extends DrawingTool {
@@ -285,10 +285,7 @@ export class ToolArcWaveBetweenPoints extends DrawingTool {
             secondEndAngle,
             angleSign > 0 ? 1 : -1
         );
-        const output = new ShapeGroup2D(new Map([
-            ["StartArc", firstArc],
-            ["EndArc", secondArc]
-        ]));
+        const output = new Polyline2D(startPoint, endPoint, [firstArc, secondArc]);
 
         designElement.setReferencePoint(endPoint);
         designElement.setOutputShape(output);

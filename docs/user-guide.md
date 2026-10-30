@@ -100,13 +100,13 @@ work on pieces.
 
 1. With the piece selected, choose **Pick points / arcs**.
 2. Click the boundary's point vertices and paths on the canvas in outline order. An arc-wave is
-	treated as one path made of two connected arcs. The picked items are listed in that same order.
+	picked as a single path. The picked items are listed in that same order.
 	Choose **Done** when finished; choose **Stop picking** or press
 	**Esc** to stop the selection.
 3. Alternatively, select geometry on the canvas first, then choose **Add canvas selection**.
 4. Read the boundary status and correct any reported gaps or ordering problems. Use **Up** and
-	**Down** to reorder items, **Reverse** to change a path's direction (for an arc-wave, this also
-	reverses its arc order), and **Remove** to take an item out of the boundary.
+	**Down** to reorder items, **Reverse** to change a path's direction, and **Remove** to take an
+	item out of the boundary.
 
 The boundary must form a valid closed outline to export. A valid piece can be downloaded as a
 full-size SVG with **Download full-size SVG**.

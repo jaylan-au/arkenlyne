@@ -6,7 +6,7 @@ import { ToolArcWaveBetweenPoints } from '../model/tools';
 import { PatternPiecesPage } from './pattern-pieces-page';
 
 describe('pattern piece internal-line picker', () => {
-    it('adds arc-wave output as a reversible path in boundaries and internal lines', () => {
+    it('adds arc-wave output as a reversible polyline path in boundaries and internal lines', () => {
         const wave = new DrawnDesignElement({ id: 'wave' });
         new ToolArcWaveBetweenPoints('TAWP').execute(wave, {
             Start: new ReferencePoint2D(new Point2D(0, 0), 'A'),
@@ -33,8 +33,8 @@ describe('pattern piece internal-line picker', () => {
 
         const boundaryItem = (page as any).createPathItem(wave, []);
         const featureItem = (page as any).createFeaturePathItem(wave, []);
-        expect(boundaryItem).toMatchObject({ kind: 'arc-wave', direction: 'forward' });
-        expect(featureItem).toMatchObject({ kind: 'arc-wave', direction: 'forward' });
+        expect(boundaryItem).toMatchObject({ kind: 'polyline', direction: 'forward' });
+        expect(featureItem).toMatchObject({ kind: 'polyline', direction: 'forward' });
 
         piece.setBoundarySegments([boundaryItem]);
         (page as any).reverseBoundarySegment(0);

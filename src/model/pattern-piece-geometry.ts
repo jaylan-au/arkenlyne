@@ -3,10 +3,10 @@ import {
     PatternPieceBoundaryDirection,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, CubicBezier2D, getArcWaveArcs, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 
 function isCurvePathKind(kind: PatternPiecePathItem['kind']): boolean {
-    return kind === 'arc' || kind === 'arc-wave' || kind === 'polyline' || kind === 'bezier';
+    return kind === 'arc' || kind === 'polyline' || kind === 'bezier';
 }
 
 export type PatternPieceBoundaryEndpoints = {
@@ -26,15 +26,6 @@ export function getPatternPieceBoundaryEndpoints(
     if (item.kind === 'point' && shape instanceof ReferencePoint2D) {
         const point = item.element!.getReferencePoint();
         return { start: point, end: point };
-    }
-    if (item.kind === 'arc-wave') {
-        const arcs = getArcWaveArcs(shape);
-        if (!arcs) return undefined;
-        const firstEndpoints = getArcEndpoints(arcs[0]);
-        const lastEndpoints = getArcEndpoints(arcs[1]);
-        return item.direction === 'forward'
-            ? { start: firstEndpoints.start, end: lastEndpoints.end }
-            : { start: lastEndpoints.end, end: firstEndpoints.start };
     }
     if (item.kind === 'polyline' && shape instanceof Polyline2D) {
         return item.direction === 'forward'
@@ -73,21 +64,6 @@ export function getPatternPieceBoundaryEndpoints(
     return item.direction === 'forward' ? { start, end } : { start: end, end: start };
 }
 
-function getArcEndpoints(arc: Arc2D): PatternPieceBoundaryEndpoints {
-    const startAngle = arc.startAngleD * Math.PI / 180;
-    const endAngle = arc.endAngleD * Math.PI / 180;
-    return {
-        start: new Point2D(
-            arc.center.x + arc.radius * Math.cos(startAngle),
-            arc.center.y + arc.radius * Math.sin(startAngle)
-        ),
-        end: new Point2D(
-            arc.center.x + arc.radius * Math.cos(endAngle),
-            arc.center.y + arc.radius * Math.sin(endAngle)
-        )
-    };
-}
-
 export function reversePatternPieceBoundarySegment(
     item: PatternPiecePathItem
 ): PatternPiecePathItem {
@@ -104,10 +80,9 @@ export function inferPatternPieceBoundaryDirection(
     tolerance = 1
 ): PatternPieceBoundaryDirection | undefined {
     if (!element || !(element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D ||
-        element.outputShape instanceof CubicBezier2D || getArcWaveArcs(element.outputShape))) return 'forward';
-    const kind = getArcWaveArcs(element.outputShape) ? 'arc-wave'
-        : element.outputShape instanceof CubicBezier2D ? 'bezier'
-            : element.outputShape instanceof Polyline2D ? 'polyline' : 'arc';
+        element.outputShape instanceof CubicBezier2D)) return 'forward';
+    const kind = element.outputShape instanceof CubicBezier2D ? 'bezier'
+        : element.outputShape instanceof Polyline2D ? 'polyline' : 'arc';
     const forward = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'forward', element });
     const reverse = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'reverse', element });
     if (!forward || !reverse) return undefined;

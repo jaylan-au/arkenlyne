@@ -77,7 +77,7 @@ function markerItem(id: string, text: string, position: Point2D): PatternPiecePa
 }
 
 describe('Pattern piece boundary geometry', () => {
-    it('uses an arc-wave as a reversible two-arc path for boundaries and internal lines', () => {
+    it('uses an arc-wave stored as a reversible polyline path for boundaries and internal lines', () => {
         const wave = new DrawnDesignElement({ id: 'arc-wave' });
         const start = new ReferencePoint2D(new Point2D(0, 0), 'wave-start');
         const end = new ReferencePoint2D(new Point2D(10, 0), 'wave-end');
@@ -89,7 +89,7 @@ describe('Pattern piece boundary geometry', () => {
         });
         const item: PatternPiecePathItem = {
             elementId: wave.id,
-            kind: 'arc-wave',
+            kind: 'polyline',
             direction: 'forward',
             element: wave
         };

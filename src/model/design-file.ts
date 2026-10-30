@@ -16,10 +16,10 @@ import {
     TransformOperationElement,
 } from "./model";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, CubicBezier2D, getArcWaveArcs, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import type { DesignElement, DesignElementJSON } from "./design-element";
-import { PatternPieceElement } from "./pattern-piece-model";
+import { normalizePatternPieceItemKind, PatternPieceElement } from "./pattern-piece-model";
 import type { PatternPiecePathItem } from "./pattern-piece-model";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
 
@@ -487,15 +487,15 @@ export class DesignFile {
                         throw new Error(`Missing pattern piece geometry element "${item.elementId}".`);
                     }
                     const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
-                        : getArcWaveArcs(sourceElement.outputShape) ? 'arc-wave'
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
                             : sourceElement.outputShape instanceof CubicBezier2D ? 'bezier'
                             : sourceElement.outputShape instanceof Polyline2D ? 'polyline'
                             : undefined;
-                    if ((!kind || kind !== item.kind) && !unavailableElementIds.has(sourceElement.id)) {
+                    const savedKind = normalizePatternPieceItemKind(item.kind);
+                    if ((!kind || kind !== savedKind) && !unavailableElementIds.has(sourceElement.id)) {
                         throw new Error(`Unsupported pattern piece geometry element "${item.elementId}".`);
                     }
-                    return { ...item, element: sourceElement };
+                    return { ...item, kind: savedKind, element: sourceElement };
                 });
                 restoredElement.boundarySegments = restorePathItems(restoredElement.boundarySegments);
                 restoredElement.features = restoredElement.features.map(feature => ({

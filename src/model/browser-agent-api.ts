@@ -14,7 +14,8 @@ import {
     TransformOperationElement
 } from './model';
 import { validatePatternPieceBoundary, validatePatternPieceFeaturePath } from './pattern-piece-geometry';
-import { Arc2D, CubicBezier2D, getArcWaveArcs, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { normalizePatternPieceItemKind } from './pattern-piece-model';
+import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 import { ValueExpression } from './value-expression';
 
 export const BROWSER_AGENT_API_VERSION = '1.0.0';
@@ -30,7 +31,7 @@ export type BrowserAgentResult<T> =
 
 type PathItemInput = {
     elementId: string;
-    kind: PatternPiecePathItem['kind'];
+    kind: PatternPiecePathItem['kind'] | 'arc-wave';
     direction?: PatternPiecePathItem['direction'];
 };
 
@@ -194,34 +195,34 @@ function normalizePathItems(engine: PatternEngine, items: PathItemInput[]): Patt
     if (!Array.isArray(items)) throw new Error('Path items must be an array.');
     return items.map((item, index) => {
         if (!item || typeof item.elementId !== 'string') throw new Error(`Path item ${index + 1} requires an elementId.`);
-        if (item.direction !== undefined && item.kind !== 'arc' && item.kind !== 'arc-wave' && item.kind !== 'polyline' && item.kind !== 'bezier') throw new Error(`Path item ${index + 1} can only set a direction for paths.`);
+        const kind = normalizePatternPieceItemKind(item.kind);
+        if (item.direction !== undefined && kind !== 'arc' && kind !== 'polyline' && kind !== 'bezier') throw new Error(`Path item ${index + 1} can only set a direction for paths.`);
         if (item.direction !== undefined && item.direction !== 'forward' && item.direction !== 'reverse') {
             throw new Error(`Path item ${index + 1} has an invalid direction.`);
         }
         const element = getDrawnElement(engine, item.elementId);
         const shape = element.outputShape;
-        const validKind = item.kind === 'point'
+        const validKind = kind === 'point'
             ? shape instanceof ReferencePoint2D
-            : item.kind === 'arc'
+            : kind === 'arc'
                 ? shape instanceof Arc2D
-                : item.kind === 'arc-wave'
-                    ? !!getArcWaveArcs(shape)
-                : item.kind === 'polyline'
+                : kind === 'polyline'
                     ? shape instanceof Polyline2D
-                        : item.kind === 'bezier'
-                            ? shape instanceof CubicBezier2D
-                : item.kind === 'text'
-                    ? shape instanceof Text2D
-                    : item.kind === 'marker' && isPrintedMarkerPointShape(shape);
+                    : kind === 'bezier'
+                        ? shape instanceof CubicBezier2D
+                        : kind === 'text'
+                            ? shape instanceof Text2D
+                            : kind === 'marker' && isPrintedMarkerPointShape(shape);
         if (!validKind) throw new Error(`Path item ${index + 1} kind does not match element "${item.elementId}".`);
         return {
             elementId: element.id,
-            kind: item.kind,
-            direction: item.kind === 'arc' || item.kind === 'arc-wave' || item.kind === 'polyline' || item.kind === 'bezier' ? item.direction ?? 'forward' : undefined,
+            kind,
+            direction: kind === 'arc' || kind === 'polyline' || kind === 'bezier' ? item.direction ?? 'forward' : undefined,
             element
         } as PatternPiecePathItem;
     });
 }
+
 
 function notifyChanged(): void {
     if (typeof window !== 'undefined') window.dispatchEvent(new Event(BROWSER_AGENT_API_CHANGE_EVENT));

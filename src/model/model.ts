@@ -448,9 +448,7 @@ export class DummyFallbackDrawingTool extends DrawingTool {
                                 ? shape.start
                                 : shape instanceof CubicBezier2D
                                     ? shape.start
-                            : shape instanceof ShapeGroup2D
-                                ? [...shape.shapes.values()].find(child => child instanceof Arc2D)?.center
-                                : undefined;
+                                    : undefined;
                 designElement.setReferencePoint(referencePoint ?? new Point2D());
             }
             return designElement.outputShape;

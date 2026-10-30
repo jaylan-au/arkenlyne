@@ -15,7 +15,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from '../model/pattern-piece-geometry';
-import { Arc2D, CubicBezier2D, getArcWaveArcs, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
+import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
 
 type FeaturePickingState = {
@@ -41,14 +41,13 @@ const DEFAULT_INTERNAL_LINE_STYLE = new DesignStyle({
 });
 
 function getPathItemLabel(kind: PatternPiecePathItem['kind']): string {
-    if (kind === 'arc-wave') return 'Arc wave';
     if (kind === 'bezier') return 'Bézier';
     if (kind === 'polyline') return 'Path';
     return 'Arc';
 }
 
 function isReversiblePathItem(kind: PatternPiecePathItem['kind']): boolean {
-    return kind === 'arc' || kind === 'arc-wave' || kind === 'polyline' || kind === 'bezier';
+    return kind === 'arc' || kind === 'polyline' || kind === 'bezier';
 }
 
 export class PatternPiecesPage extends Component<
@@ -230,8 +229,7 @@ export class PatternPiecesPage extends Component<
                 (!element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard) &&
                 element.hasReferencePoint() &&
                 (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D ||
-                    element.outputShape instanceof Polyline2D || element.outputShape instanceof CubicBezier2D ||
-                    getArcWaveArcs(element.outputShape))
+                    element.outputShape instanceof Polyline2D || element.outputShape instanceof CubicBezier2D)
         );
     }
 
@@ -245,7 +243,6 @@ export class PatternPiecesPage extends Component<
                     element.outputShape instanceof Arc2D ||
                     element.outputShape instanceof Polyline2D ||
                     element.outputShape instanceof CubicBezier2D ||
-                    getArcWaveArcs(element.outputShape) ||
                     element.outputShape instanceof Text2D ||
                     isPrintedMarkerPointShape(element.outputShape))
         );
@@ -254,7 +251,6 @@ export class PatternPiecesPage extends Component<
     private createPathItem(element: DrawnDesignElement, pathItems: PatternPiecePathItem[]): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
-                : getArcWaveArcs(element.outputShape) ? 'arc-wave'
                 : element.outputShape instanceof CubicBezier2D ? 'bezier'
                 : element.outputShape instanceof Polyline2D ? 'polyline'
                 : undefined;
@@ -262,7 +258,7 @@ export class PatternPiecesPage extends Component<
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
-        const direction = (kind === 'arc' || kind === 'arc-wave' || kind === 'polyline' || kind === 'bezier') && previous
+        const direction = (kind === 'arc' || kind === 'polyline' || kind === 'bezier') && previous
             ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
             : 'forward';
         return { elementId: element.id, kind, direction, element };
@@ -274,7 +270,6 @@ export class PatternPiecesPage extends Component<
     ): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
-                : getArcWaveArcs(element.outputShape) ? 'arc-wave'
                 : element.outputShape instanceof CubicBezier2D ? 'bezier'
                 : element.outputShape instanceof Polyline2D ? 'polyline'
                 : element.outputShape instanceof Text2D ? 'text'
@@ -286,7 +281,7 @@ export class PatternPiecesPage extends Component<
         const previous = pathItems.length
             ? getPatternPieceBoundaryEndpoints(pathItems[pathItems.length - 1])?.end
             : undefined;
-        const direction = (kind === 'arc' || kind === 'arc-wave' || kind === 'polyline' || kind === 'bezier') && previous
+        const direction = (kind === 'arc' || kind === 'polyline' || kind === 'bezier') && previous
             ? inferPatternPieceBoundaryDirection(previous, element) ?? 'forward'
             : 'forward';
         return { elementId: element.id, kind, direction, element };

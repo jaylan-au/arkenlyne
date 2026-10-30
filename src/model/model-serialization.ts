@@ -1,7 +1,7 @@
 import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, CubicBezier2D, getArcEndpoints, Line2D, Polyline2D, ReferencePoint2D, Shape2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
@@ -102,12 +102,6 @@ export function serializeOutputShape(shape: Shape2D | undefined): Record<string,
             rotationPivot: shape.rotationPivot && { x: shape.rotationPivot.x, y: shape.rotationPivot.y }
         };
     }
-    if (shape instanceof ShapeGroup2D) {
-        const arcs = [...shape.shapes.entries()].filter(([, child]) => child instanceof Arc2D);
-        return arcs.length
-            ? { type: 'Group', shapes: Object.fromEntries(arcs.map(([key, child]) => [key, serializeOutputShape(child)])) }
-            : undefined;
-    }
     return undefined;
 }
 
@@ -162,12 +156,12 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         }
     }
     if (data?.type === 'Group' && data.shapes && typeof data.shapes === 'object') {
-        const shapes = new Map<string, Shape2D>();
-        for (const [key, childData] of Object.entries(data.shapes)) {
-            const child = restoreOutputShape(childData);
-            if (child instanceof Arc2D) shapes.set(key, child);
+        // Legacy arc-wave output stored as two named arcs; it is now a single polyline path.
+        const startArc = restoreOutputShape(data.shapes.StartArc);
+        const endArc = restoreOutputShape(data.shapes.EndArc);
+        if (startArc instanceof Arc2D && endArc instanceof Arc2D) {
+            return new Polyline2D(getArcEndpoints(startArc).start, getArcEndpoints(endArc).end, [startArc, endArc]);
         }
-        if (shapes.size) return new ShapeGroup2D(shapes);
     }
     return undefined;
 }

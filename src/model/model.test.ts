@@ -3,7 +3,7 @@ import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, Desi
 import { ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
-import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D } from './shapes';
+import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D } from './shapes';
 import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
 import { restoreOutputShape, serializeOutputShape } from './model-serialization';
 
@@ -227,14 +227,16 @@ describe('DrawnDesignElement input updates', () => {
             End: end,
             LineCrossingRatio: 0.25,
             CrossingAngle: 45
-        }) as ShapeGroup2D;
-        const [startArc, endArc] = [...output.shapes.values()] as Arc2D[];
+        }) as Polyline2D;
+        const [startArc, endArc] = output.segments as Arc2D[];
         const arcPoint = (arc: Arc2D, angleD: number) => new Point2D(
             arc.center.x + arc.radius * Math.cos(angleD * Math.PI / 180),
             arc.center.y + arc.radius * Math.sin(angleD * Math.PI / 180)
         );
 
-        expect(output.shapes.size).toBe(2);
+        expect(output.segments.length).toBe(2);
+        expect(output.start).toEqual(start.point);
+        expect(output.end).toEqual(end.point);
         expect(arcPoint(startArc, startArc.startAngleD).x).toBeCloseTo(start.point.x);
         expect(arcPoint(startArc, startArc.startAngleD).y).toBeCloseTo(start.point.y);
         expect(arcPoint(startArc, startArc.endAngleD).x).toBeCloseTo(2.5);
@@ -266,8 +268,8 @@ describe('DrawnDesignElement input updates', () => {
             End: end,
             LineCrossingRatio: 0.25,
             CrossingAngle: crossingAngle
-        }) as ShapeGroup2D;
-        const [startArc, endArc] = [...output.shapes.values()] as Arc2D[];
+        }) as Polyline2D;
+        const [startArc, endArc] = output.segments as Arc2D[];
         const crossingPoint = new Point2D(
             startPoint.x + (endPoint.x - startPoint.x) * 0.25,
             startPoint.y + (endPoint.y - startPoint.y) * 0.25
@@ -307,15 +309,15 @@ describe('DrawnDesignElement input updates', () => {
             End: end,
             LineCrossingRatio: 0.5,
             CrossingAngle: 45
-        }) as ShapeGroup2D;
+        }) as Polyline2D;
         const reversed = tool.execute(new DrawnDesignElement({ id: 'reversed-wave' }), {
             Start: end,
             End: start,
             LineCrossingRatio: 0.5,
             CrossingAngle: 45
-        }) as ShapeGroup2D;
-        const [forwardStartArc, forwardEndArc] = [...forward.shapes.values()] as Arc2D[];
-        const [reversedStartArc, reversedEndArc] = [...reversed.shapes.values()] as Arc2D[];
+        }) as Polyline2D;
+        const [forwardStartArc, forwardEndArc] = forward.segments as Arc2D[];
+        const [reversedStartArc, reversedEndArc] = reversed.segments as Arc2D[];
 
         expect(reversedStartArc.center.x).toBeCloseTo(forwardEndArc.center.x);
         expect(reversedStartArc.center.y).toBeCloseTo(-forwardEndArc.center.y);

@@ -4,7 +4,7 @@ import { DrawnDesignElement, DrawingTool, DesignBoard, DesignFile, DesignParamet
 import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
-import { Arc2D, Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { PatternPieceElement } from './pattern-piece-model';
@@ -1117,7 +1117,97 @@ describe('PatternEngine JSON persistence', () => {
         const restoredFile = engine.loadDesignFileFromJSON(json);
         const restoredPiece = restoredFile.designElements.find(element => element.id === piece.id) as PatternPieceElement;
 
-        expect(restoredPiece.boundarySegments[0]).toMatchObject({ elementId: 'A-24', kind: 'arc-wave', direction: 'forward' });
+        expect(restoredPiece.boundarySegments[0]).toMatchObject({ elementId: 'A-24', kind: 'polyline', direction: 'forward' });
+    });
+
+    it('round-trips arc, bezier, offset polyline, and arc-wave path pieces', () => {
+        const designServices = new DesignServicesContainer();
+        const designBoard = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const designFile = new DesignFile({ designName: 'Paths', designServices, designBoards: [designBoard] });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        engine.primaryGroup = { clear: () => {} } as any;
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+        engine.loadTools();
+
+        const addElement = (tool: DrawingTool, id: string, inputParameters: any[]) => {
+            const element = new DrawnDesignElement({
+                id,
+                designBoard,
+                designServices,
+                drawingToolId: tool.id,
+                drawingTool: tool,
+                inputParameters
+            });
+            element.executeOrderedUpdate();
+            designFile.addDesignElement(element);
+            return element;
+        };
+        const findTool = <T extends DrawingTool>(type: new (...args: any[]) => T) =>
+            engine.getToolLibrary().find((tool): tool is T => tool instanceof type)!;
+        const pointTool = findTool(ToolPointAbsolute);
+        const point = (id: string, x: number, y: number) =>
+            addElement(pointTool, id, [{ id: 'X', value: x }, { id: 'Y', value: y }]);
+
+        const arcStart = point('arc-start', 0, 0);
+        const arcThrough = point('arc-through', 5, 5);
+        const arcEnd = point('arc-end', 10, 0);
+        const arc = addElement(findTool(ToolArcFrom3Points), 'A-arc', [
+            { id: 'PointA', value: arcStart },
+            { id: 'PointB', value: arcThrough },
+            { id: 'PointC', value: arcEnd }
+        ]);
+
+        const bezierPoints = [point('bz-0', 0, 20), point('bz-1', 3, 30), point('bz-2', 7, 30), point('bz-3', 10, 20)];
+        const bezier = addElement(findTool(ToolCubicBezier), 'A-bezier', [
+            { id: 'Start', value: bezierPoints[0] },
+            { id: 'Control1', value: bezierPoints[1] },
+            { id: 'Control2', value: bezierPoints[2] },
+            { id: 'End', value: bezierPoints[3] }
+        ]);
+
+        const waveStart = point('wave-start', 0, 40);
+        const waveEnd = point('wave-end', 10, 40);
+        const wave = addElement(findTool(ToolArcWaveBetweenPoints), 'A-24', [
+            { id: 'Start', value: waveStart },
+            { id: 'End', value: waveEnd },
+            { id: 'LineCrossingRatio', value: 0.5 },
+            { id: 'CrossingAngle', value: 45 }
+        ]);
+
+        const offset = addElement(findTool(ToolOffsetPolyLine), 'A-offset', [
+            { id: 'Sources', value: [arc] },
+            { id: 'Centroid', value: waveStart },
+            { id: 'Offset', value: 2 },
+            { id: 'StartOffset', value: 0 },
+            { id: 'EndOffset', value: 0 },
+            { id: 'CornerRadius', value: 0 },
+            { id: 'Closed', value: false }
+        ]);
+
+        const pieces = [
+            { name: 'Arc piece', element: arc, kind: 'arc' },
+            { name: 'Bezier piece', element: bezier, kind: 'bezier' },
+            { name: 'Wave piece', element: wave, kind: 'polyline' },
+            { name: 'Offset piece', element: offset, kind: 'polyline' }
+        ].map(({ name, element, kind }) => {
+            const piece = designFile.addPatternPieceElement(name, designBoard);
+            piece.boundarySegments = [{ elementId: element.id, kind: kind as any, direction: 'forward', element }];
+            return { piece, kind };
+        });
+
+        const json = engine.saveDesignFileToJSON();
+        const restoredFile = engine.loadDesignFileFromJSON(json);
+
+        for (const { piece, kind } of pieces) {
+            const restoredPiece = restoredFile.designElements.find(element => element.id === piece.id) as PatternPieceElement;
+            expect(restoredPiece.boundarySegments[0], piece.name).toMatchObject({ kind, direction: 'forward' });
+            expect(restoredPiece.boundarySegments[0].element, piece.name).toBeDefined();
+        }
+        const restoredWave = restoredFile.designElements.find(element => element.id === 'A-24') as DrawnDesignElement;
+        expect(restoredWave.outputShape).toBeInstanceOf(Polyline2D);
     });
 
     it('retains the active design and services when loading malformed JSON fails', () => {

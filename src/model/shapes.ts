@@ -436,11 +436,19 @@ export class Arc2D extends Shape2D {
     }
 }
 
-export function getArcWaveArcs(shape: Shape2D | undefined): [Arc2D, Arc2D] | undefined {
-    if (!(shape instanceof ShapeGroup2D) || shape.shapes.size !== 2) return undefined;
-    const startArc = shape.shapes.get("StartArc");
-    const endArc = shape.shapes.get("EndArc");
-    return startArc instanceof Arc2D && endArc instanceof Arc2D ? [startArc, endArc] : undefined;
+export function getArcEndpoints(arc: Arc2D): { start: Point2D; end: Point2D } {
+    const startAngle = arc.startAngleD * Math.PI / 180;
+    const endAngle = arc.endAngleD * Math.PI / 180;
+    return {
+        start: new Point2D(
+            arc.center.x + arc.radius * Math.cos(startAngle),
+            arc.center.y + arc.radius * Math.sin(startAngle)
+        ),
+        end: new Point2D(
+            arc.center.x + arc.radius * Math.cos(endAngle),
+            arc.center.y + arc.radius * Math.sin(endAngle)
+        )
+    };
 }
 
 export class Text2D extends Shape2D {
