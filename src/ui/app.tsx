@@ -2,10 +2,10 @@ import { Component } from 'preact';
 import Router, { Link, route } from 'preact-router';
 
 import { appConfig } from '../app-config';
-import { MIN_AUTO_SAVE_INTERVAL_MINUTES } from '../model/design-file';
 import { createShortDesignName, PatternEngine } from '../model/engine';
 import { ToastNotification, ModalDialog, type ToastType } from './ui-components';
 import { DesignParametersPage } from './design-parameters-page';
+import { AutosaveScheduler } from './app-support/autosave-scheduler';
 import { DesignSetupPage, syncElementLabelCss } from './design-setup-page';
 import { applyUiTheme, loadUiTheme, type UiTheme } from './theme';
 import { PatternPiecesPage } from './pattern-pieces-page';
@@ -67,8 +67,7 @@ export class App extends Component<
     private browserAgentApi: ReturnType<typeof createBrowserAgentApi>;
     private toolCreationController: ToolCreationController;
     private autosaveStore = new DesignAutosaveStore();
-    private autosaveTimer?: ReturnType<typeof setTimeout>;
-    private autosaveGeneration = 0;
+    private autosaveScheduler: AutosaveScheduler;
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
@@ -103,6 +102,13 @@ export class App extends Component<
             onError: message => this.showToast(message, 'error')
         });
         this.setupEventListeners();
+        this.autosaveScheduler = new AutosaveScheduler({
+            getDesignFile: () => this.props.patternEngine.currentDesignFile,
+            isEnabled: () => this.state.deviceAutosaveEnabled,
+            serializeDesign: () => this.props.patternEngine.saveDesignFileToJSON(),
+            store: this.autosaveStore,
+            showToast: (message, type) => this.showToast(message, type)
+        });
     }
 
     setupEventListeners() {
@@ -370,43 +376,7 @@ export class App extends Component<
     };
 
     private resetAutosaveTimer() {
-        this.autosaveGeneration++;
-        const generation = this.autosaveGeneration;
-        if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
-        this.autosaveTimer = undefined;
-
-        const designFile = this.props.patternEngine.currentDesignFile;
-        const intervalMinutes = designFile?.autoSaveIntervalMinutes ?? 0;
-        if (!designFile || !this.state.deviceAutosaveEnabled || intervalMinutes < MIN_AUTO_SAVE_INTERVAL_MINUTES || !Number.isFinite(intervalMinutes)) return;
-
-        void this.autosaveStore.checkAvailable().catch(() => {
-            this.showToast('Browser storage is unavailable or access was denied. Autosave was skipped.', 'error');
-        });
-        this.scheduleAutosave(generation, intervalMinutes);
-    }
-
-    private scheduleAutosave(generation: number, intervalMinutes: number) {
-        this.autosaveTimer = setTimeout(async () => {
-            if (generation !== this.autosaveGeneration) return;
-            const designFile = this.props.patternEngine.currentDesignFile;
-            if (!designFile) return;
-            try {
-                await this.autosaveStore.checkAvailable();
-            } catch {
-                this.showToast('Browser storage is unavailable or access was denied. Autosave was skipped.', 'error');
-                if (generation === this.autosaveGeneration) this.scheduleAutosave(generation, intervalMinutes);
-                return;
-            }
-            if (generation !== this.autosaveGeneration || designFile !== this.props.patternEngine.currentDesignFile) return;
-            try {
-                const json = this.props.patternEngine.saveDesignFileToJSON();
-                await this.autosaveStore.save(designFile.designName, json);
-                this.showToast(`Auto-saved ${designFile.designName}.`, 'success');
-            } catch (error) {
-                this.showToast(error instanceof Error ? `Autosave failed: ${error.message}` : 'Autosave failed.', 'error');
-            }
-            if (generation === this.autosaveGeneration) this.scheduleAutosave(generation, intervalMinutes);
-        }, Math.min(intervalMinutes * 60_000, 2_147_000_000));
+        this.autosaveScheduler.reset();
     }
 
     private setDeviceAutosaveEnabled = (deviceAutosaveEnabled: boolean) => {
@@ -548,8 +518,7 @@ export class App extends Component<
 
     componentWillUnmount() {
         if (this.toastTimeout) clearTimeout(this.toastTimeout);
-        this.autosaveGeneration++;
-        if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
+        this.autosaveScheduler.cancel();
         window.removeEventListener('keydown', this.handleWindowKeyDown);
         window.removeEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         if (window.patternCad === this.browserAgentApi) delete window.patternCad;
