@@ -10,8 +10,7 @@ export abstract class DesignElement {
     /**
      * The order in which this design element should be updated relative to other elements.
      * Lower values indicate earlier updates, while higher values indicate later updates.
-     * 
-     * TODO This is only for saving and re-importing design elements in the correct order.
+     * Used for saving and re-importing design elements in the correct order.
      */
     updateOrderIndex!: number;
     constructor(init?: Partial<DesignElement>) {

@@ -34,8 +34,6 @@ export class DesignBoard {
     constructor(init?: Partial<DesignBoard>) {
         Object.assign(this, init);
         this.idGenerator = new IdGenerator(this.idPrefix);
-       
-        // TODO initialise the idGenerator with the correct nextId (based on the existing design elements)
     }
 
     public getNextElementId(): string {
@@ -200,12 +198,10 @@ export class DesignFile {
         let prefix = this.boardPrefixGenerator.generatePrefix();
         const newBoard = new DesignBoard({ boardName: name, idPrefix: prefix });
         this.addDesignBoard(newBoard);
-        // TODO Add a Absolute point to serve as an initial reference point 
         let tpaTool = this.designServices.toolLibrary.find(tool => tool.id === 'TPA');
         if (tpaTool) {
             this.addNewDrawnDesignElement(tpaTool, newBoard);
         } else {
-            console.log(this.designServices);
             throw new Error("TPA tool not found in the tool library.");
         }
         return newBoard;
@@ -246,7 +242,6 @@ export class DesignFile {
         return parameter;
     }
 
-    //TODO Add in function to add/remove/create design elements
     public addNewDrawnDesignElement(withDrawingTool: DrawingTool, onBoard: DesignBoard): DesignElement { 
         // TODO consider if this needs to be done in the design file instead
         const designElement = withDrawingTool.createNewDesignElement(onBoard);

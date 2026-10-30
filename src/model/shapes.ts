@@ -370,8 +370,6 @@ export class Arc2D extends Shape2D {
     }
 
     public getBoundingBox(): BoundingBox2D {
-        // TODO Calculate the actual bounding box for the arc, considering the start and end angles.
-        // For now, return the bounding box of the full circle as a placeholder
         return GeometryUtils.calculateArcBoundingBox(
             this.center,
             this.radius,

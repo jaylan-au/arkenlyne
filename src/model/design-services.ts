@@ -171,11 +171,9 @@ export class DesignElementGraph {
 
 /**
  * Resolves the available scope for a given design element within the design environment.
- * 
- * TODO Implement the ScopeResolver class to handle the resolution of variable scopes within the design environment.
- * 
+ *
  * TODO Somehow this needs to see the list of all design parameters and design elements and boards to resolve scope
- * 
+ *
  */
 export class ScopeResolver {
     designElements: DesignElement[];
@@ -254,7 +252,6 @@ export class DesignServicesContainer {
     expressionFunctionRegistry: ExpressionFunctionRegistry;
 
     //TODO Add a mathjs reference here so we only create it once and reuse it throughout the design environment.
-    //TODO add the event emitter here for handling updates etc
     emitter: ReturnType<typeof mitt<DesignServicesEvents>> = mitt<DesignServicesEvents>();
 
     constructor(init?: Partial<DesignServicesContainer>) {

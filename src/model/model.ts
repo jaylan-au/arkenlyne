@@ -136,11 +136,9 @@ export class IdGenerator {
         this.calculateNextId(existingIds);
     }
 
-    //TODO Come back here and update the function signature once the DesignElement object is created
     public updateNextIdFromElement(designElement: DesignElement): void {
         const id = designElement.id;
         if (!id) return;
-        //TODO Come back and check here once the DesignElement objcet is created and Update here if the id format changes
         const numericId = parseInt(id.replace(`${this.idPrefix}-`, ""), 10);
         if (!isNaN(numericId) && numericId >= this.currentId) {
             this.currentId = numericId + 1;
@@ -391,7 +389,6 @@ export abstract class DrawingTool {
     }
 
     public createNewDesignElement(onBoard: DesignBoard): DrawnDesignElement {
-        // TODO Implement the creation of a new drawn design element based on the current drawing tool and its input parameters.
         const newElement = new DrawnDesignElement();
         newElement.designBoard = onBoard;
         newElement.id = onBoard.getNextElementId();
@@ -526,10 +523,6 @@ export class DrawnDesignElement extends DesignElement {
         });
 
         //NB Output shapes are not immediately calculated upon construction, they should be computed based on the drawing tool and input parameters when needed.
-
-        // TODO Initialize the output shape based on the drawing tool and input parameters if possible (using the tool)
-
-        // TODO Calculate the reference point based on the drawing tool and input parameters.
     }
 
     public setReferencePoint(point: Point2D) {
