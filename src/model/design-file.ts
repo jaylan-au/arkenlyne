@@ -22,9 +22,18 @@ import type { DesignElement, DesignElementJSON } from "./design-element";
 import { normalizePatternPieceItemKind, PatternPieceElement } from "./pattern-piece-model";
 import type { PatternPiecePathItem } from "./pattern-piece-model";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
+import { assertValidDesignFileData } from "./design-file-validation";
 
 export const DEFAULT_AUTO_SAVE_INTERVAL_MINUTES = 10;
 export const MIN_AUTO_SAVE_INTERVAL_MINUTES = 5;
+
+function parseDesignFileJSON(json: string): unknown {
+    try {
+        return JSON.parse(json);
+    } catch {
+        throw new Error('Invalid design file. The file is not valid JSON.');
+    }
+}
 
 export class DesignBoard {
     boardName!: string;
@@ -323,7 +332,8 @@ export class DesignFile {
         json: string | Record<string, any>,
         designServices: DesignServicesContainer
     ): DesignFile {
-        const data = typeof json === 'string' ? JSON.parse(json) : json;
+        const data: any = typeof json === 'string' ? parseDesignFileJSON(json) : json;
+        assertValidDesignFileData(data);
         const designBoards: DesignBoard[] = (data.designBoards ?? []).map((board: any) => DesignBoard.fromJSONForLoad(board));
         const boardsById = new Map<string, DesignBoard>(designBoards.map(board => [board.idPrefix, board]));
         const layers: DesignLayer[] = (data.layers ?? []).map((layer: any) => new DesignLayer(layer));
