@@ -6,6 +6,7 @@ import { ReferencePoint2D } from '../../model/shapes';
 import { ToolTranslatedCopy } from '../../model/tools';
 import { ModalDialog } from './modal-dialog';
 import { ExpressionBuilderModal } from './expression-builder-modal';
+import { ColorSwatchPicker } from './color-swatch-picker';
 
 /**
  * PropertyInspector component displays properties of the currently selected drawn design element,
@@ -500,14 +501,13 @@ export class PropertyInspector extends Component<{
                         </select>
                         {!selectedElement.designStyle && (
                             <>
-                                <label class="param-label" for="local-style-color">Line color</label>
-                                <input
-                                    id="local-style-color"
-                                    type="color"
-                                    value={localStyle.lineColor.slice(0, 7)}
-                                    onInput={event => this.props.onStyleChange?.(
+                                <span class="param-label" id="local-style-color-label">Line color</span>
+                                <ColorSwatchPicker
+                                    label="Line color"
+                                    value={localStyle.lineColor}
+                                    onChange={lineColor => this.props.onStyleChange?.(
                                         undefined,
-                                        new LineStyleDescriptor({ ...localStyle, lineColor: (event.currentTarget as HTMLInputElement).value })
+                                        new LineStyleDescriptor({ ...localStyle, lineColor })
                                     )}
                                 />
                                 <label class="param-label" for="local-style-width">Line width</label>

@@ -9,7 +9,8 @@ design.
 The **Design styles** table defines reusable line appearance. Choose **Add design style**, then set:
 
 - **Style name**: a descriptive name used by selectors elsewhere in the app.
-- **Line color**: the stroke color.
+- **Line color**: the stroke color. Choose a swatch from the palette, or use the custom colour
+  control to pick any other color.
 - **Line width**: the stroke width.
 - **Dash pattern**: a dash sequence, or leave it blank for a solid line.
 

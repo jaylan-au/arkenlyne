@@ -12,6 +12,7 @@ import {
 import { PatternEngine } from '../model/engine';
 import { DEFAULT_AUTO_SAVE_INTERVAL_MINUTES, MIN_AUTO_SAVE_INTERVAL_MINUTES } from '../model/design-file';
 import type { UiTheme } from './theme';
+import { ColorSwatchPicker } from './components/color-swatch-picker';
 
 type StyleDraft = {
     key: string;
@@ -350,15 +351,14 @@ export class DesignSetupPage extends Component<
                             }}
                         />
                     </label>
-                    <label class="design-font-field">
+                    <div class="design-font-field">
                         <span>Text color</span>
-                        <input
-                            type="color"
+                        <ColorSwatchPicker
+                            label={`${title} text color`}
                             value={format.color}
-                            aria-label={`${title} text color`}
-                            onInput={event => this.updateFontFormat(formatKey, 'color', (event.currentTarget as HTMLInputElement).value)}
+                            onChange={color => this.updateFontFormat(formatKey, 'color', color)}
                         />
-                    </label>
+                    </div>
                 </div>
             </div>
         );
@@ -777,11 +777,10 @@ export class DesignSetupPage extends Component<
                                             {row.error && <div class="parameter-row-error">{row.error}</div>}
                                         </td>
                                         <td>
-                                            <input
-                                                type="color"
-                                                value={row.lineColor.slice(0, 7)}
-                                                aria-label={`${row.name} line color`}
-                                                onInput={event => this.updateRow(row.key, 'lineColor', (event.currentTarget as HTMLInputElement).value)}
+                                            <ColorSwatchPicker
+                                                label={`${row.name} line color`}
+                                                value={row.lineColor}
+                                                onChange={color => this.updateRow(row.key, 'lineColor', color)}
                                             />
                                         </td>
                                         <td>
