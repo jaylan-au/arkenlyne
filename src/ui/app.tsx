@@ -20,29 +20,10 @@ import { ToolTranslatedCopy } from '../model/tools';
 import { ToolCreationController, type ToolCreationSession } from './tool-creation';
 import { BROWSER_AGENT_API_CHANGE_EVENT, createBrowserAgentApi, shouldEnableBrowserAgentApi } from '../model/browser-agent-api';
 import { DesignAutosaveStore, type AutosaveEntry } from '../services/design-autosave-store';
+import { loadAutosavePreference, saveAutosavePreference } from './app-support/autosave-preference';
+import { downloadDesignFile, getFilenameWithoutExtension } from './app-support/design-file-download';
 
-const AUTOSAVE_PREFERENCE_KEY = 'pattern-cad-autosave-enabled';
-
-export function loadAutosavePreference(): boolean {
-    try {
-        return localStorage.getItem(AUTOSAVE_PREFERENCE_KEY) === 'true';
-    } catch {
-        return false;
-    }
-}
-
-function saveAutosavePreference(enabled: boolean): boolean {
-    try {
-        localStorage.setItem(AUTOSAVE_PREFERENCE_KEY, String(enabled));
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-function getFilenameWithoutExtension(filename: string): string {
-    return filename.replace(/\.[^.]*$/, '').trim();
-}
+export { loadAutosavePreference } from './app-support/autosave-preference';
 
 declare global {
     interface Window {
@@ -381,16 +362,7 @@ export class App extends Component<
     handleFileDownload = () => {
         try {
             const json = this.props.patternEngine.saveDesignFileToJSON();
-            const filename = (this.props.patternEngine.currentDesignFile?.designName || 'pattern-design')
-                .replace(/[^a-z0-9_-]+/gi, '-') + '.json';
-            const downloadUrl = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-            const link = document.createElement('a');
-            link.href = downloadUrl;
-            link.download = filename;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            URL.revokeObjectURL(downloadUrl);
+            downloadDesignFile(json, this.props.patternEngine.currentDesignFile?.designName);
             this.setState({ isFileMenuOpen: false });
         } catch (error) {
             this.showToast(error instanceof Error ? error.message : 'Could not save the design file.', 'error');
