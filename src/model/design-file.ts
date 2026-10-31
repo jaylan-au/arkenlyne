@@ -261,7 +261,7 @@ export class DesignFile {
     public addTransformOperationElement(
         operationToolId: string,
         sourceElements: DrawnDesignElement[],
-        parameters: Record<string, number>,
+        parameters: Record<string, number | boolean | string | ValueExpression>,
         onBoard: DesignBoard,
         referenceElements: DrawnDesignElement[] = [],
         referenceElementParameterIds: string[] = []

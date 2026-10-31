@@ -1,12 +1,12 @@
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '../model/engine';
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, DesignStyle, ToolInputParameterType } from '../model/model';
 import { ReferencePoint2D } from '../model/shapes';
-import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateCopy } from '../model/tools';
+import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateAndRotate, ToolTranslateCopy } from '../model/tools';
 
 export type ToolCreationSession = {
     tool: DrawingTool;
     referenceParameters: DrawingToolParameter[];
-    referenceSelections: DesignAreaSelection[];
+    referenceSelections: (DesignAreaSelection | undefined)[];
     singleElementParameters: DrawingToolParameter[];
     singleElementSelections: DrawnDesignElement[];
     singleElementSelectionIndex: number;
@@ -17,8 +17,9 @@ export type ToolCreationSession = {
     creationValues?: Record<string, any>;
 };
 
-export function isAggregateTransformTool(tool: DrawingTool): tool is ToolTranslateCopy | ToolRotateCopy | ToolReflectCopy {
-    return tool instanceof ToolTranslateCopy || tool instanceof ToolRotateCopy || tool instanceof ToolReflectCopy;
+export function isAggregateTransformTool(tool: DrawingTool): tool is ToolTranslateCopy | ToolRotateCopy | ToolTranslateAndRotate | ToolReflectCopy {
+    return tool instanceof ToolTranslateCopy || tool instanceof ToolRotateCopy ||
+        tool instanceof ToolTranslateAndRotate || tool instanceof ToolReflectCopy;
 }
 
 type ToolCreationCallbacks = {
@@ -44,7 +45,10 @@ export class ToolCreationController {
             parameter => parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
         );
         const creationValueParameters = isAggregateTransformTool(tool)
-            ? tool.getToolParameters().filter(parameter => parameter.inputType === ToolInputParameterType.NUMBER)
+            ? tool.getToolParameters().filter(parameter =>
+                parameter.inputType === ToolInputParameterType.NUMBER ||
+                parameter.inputType === ToolInputParameterType.BOOLEAN
+            )
             : undefined;
         const creationValues = creationValueParameters
             ? Object.fromEntries(creationValueParameters.map(parameter => [parameter.id, parameter.defaultValue ?? '']))
@@ -87,7 +91,8 @@ export class ToolCreationController {
     private beginNextReferenceSelection = () => {
         const session = this.callbacks.getSession();
         if (!session) return;
-        const requiresReferencePoint = session.tool instanceof ToolRotateCopy || session.tool instanceof ToolReflectCopy;
+        const requiresReferencePoint = session.tool instanceof ToolRotateCopy ||
+            session.tool instanceof ToolTranslateAndRotate || session.tool instanceof ToolReflectCopy;
         this.engine.beginDesignAreaSelection(
             requiresReferencePoint ? DesignAreaSelectMode.REFERENCE_POINT : DesignAreaSelectMode.REFERENCE_POINT_OR_LOCATION,
             this.handleReferencePointSelected
@@ -98,6 +103,20 @@ export class ToolCreationController {
         const session = this.callbacks.getSession();
         if (!session) return;
         const updatedSession = { ...session, referenceSelections: [...session.referenceSelections, selection] };
+        this.continueAfterReferenceSelection(updatedSession);
+    };
+
+    skipOptionalReferenceSelection = () => {
+        const session = this.callbacks.getSession();
+        const parameter = session?.referenceParameters[session.referenceSelections.length];
+        if (!session || !parameter || parameter.required) return;
+        this.engine.cancelDesignAreaSelection();
+        const updatedSession = { ...session, referenceSelections: [...session.referenceSelections, undefined] };
+        this.continueAfterReferenceSelection(updatedSession);
+    };
+
+    private continueAfterReferenceSelection = (updatedSession: ToolCreationSession) => {
+        const session = updatedSession;
         if (updatedSession.referenceSelections.length === session.referenceParameters.length) {
             if (session.singleElementParameters.length) {
                 this.callbacks.setSession(updatedSession, this.beginNextSingleElementSelection);
@@ -195,6 +214,8 @@ export class ToolCreationController {
     private createElement = (session: ToolCreationSession) => {
         try {
             const referenceValues = session.referenceSelections.map(selection => {
+                if (!selection) return undefined;
+                if (selection instanceof DrawnDesignElement) return selection;
                 if (selection instanceof ReferencePoint2D) {
                     const owner = this.engine.designServices.designElements.find(
                         element => element instanceof DrawnDesignElement &&
@@ -223,7 +244,9 @@ export class ToolCreationController {
                 const parameters = Object.fromEntries(
                     (session.creationValueParameters ?? []).map(parameter => [
                         parameter.id,
-                        Number(session.creationValues?.[parameter.id])
+                        parameter.inputType === ToolInputParameterType.BOOLEAN
+                            ? session.creationValues?.[parameter.id] === true
+                            : session.creationValues?.[parameter.id]
                     ])
                 );
                 const controlElements = referenceValues.filter(

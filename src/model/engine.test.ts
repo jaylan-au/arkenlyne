@@ -55,7 +55,7 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TREFLECT', 'TPA', 'TPAC', 'TTAP', 'TPMP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TA3P', 'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT', 'TPA', 'TPAC', 'TTAP', 'TPMP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TACRA', 'TA3P', 'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL'
         ]);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TCB')).toBeInstanceOf(ToolCubicBezier);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TA3P')).toBeInstanceOf(ToolArcFrom3Points);
@@ -833,6 +833,190 @@ describe('PatternEngine design element clicks', () => {
         ) as TransformOperationElement;
         expect(restoredReflection.referenceElementParameterIds).toEqual(['LinePointA', 'LinePointB']);
         expect(restoredReflection.referenceElements.map(element => element.id)).toEqual([linePointA.id, linePointB.id]);
+    });
+
+    it('translates then rotates copies around the translated reference point or source centroid', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const designFile = new DesignFile({ designServices: engine.designServices, designBoards: [board] });
+        engine.currentDesignFile = designFile;
+        engine.currentDesignBoard = board;
+        (engine as any).renderedElementGroups = new Map();
+        engine.applyDataChange = (updatedElement: any) => {
+            for (const element of engine.designServices.getOrderedUpdateListForElement(updatedElement)) {
+                element.executeOrderedUpdate(false);
+            }
+        };
+        const addPoint = (id: string, x: number, y: number) => {
+            const pointTool = engine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute)!;
+            const element = new DrawnDesignElement({
+                id,
+                designBoard: board,
+                designServices: engine.designServices,
+                drawingToolId: pointTool.id,
+                drawingTool: pointTool,
+                inputParameters: [{ id: 'X', value: x }, { id: 'Y', value: y }]
+            });
+            element.executeOrderedUpdate();
+            designFile.addDesignElement(element);
+            return element;
+        };
+        const first = addPoint('source-a', 0, 0);
+        const second = addPoint('source-b', 2, 0);
+
+        const [firstCopy, secondCopy] = engine.createTransformedCopies(
+            'TTRANSLATEANDROTATE',
+            [first, second],
+            {
+                Distance: 5,
+                TranslationAngle: 0,
+                RotationAngle: 90
+            }
+        );
+        expect(firstCopy.getReferencePoint().x).toBeCloseTo(6);
+        expect(firstCopy.getReferencePoint().y).toBeCloseTo(-1);
+        expect(secondCopy.getReferencePoint().x).toBeCloseTo(6);
+        expect(secondCopy.getReferencePoint().y).toBeCloseTo(1);
+
+        const operation = engine.designServices.designElements.find(
+            element => element instanceof TransformOperationElement &&
+                element.operationToolId === 'TTRANSLATEANDROTATE'
+        ) as TransformOperationElement;
+        expect(operation.referenceElements).toEqual([]);
+        expect(engine.designServices.designElementGraph.getDependencies(operation.id)).toEqual([first, second]);
+        second.setInputParameterValue('X', 4, false);
+        engine.applyDataChange(second);
+        expect(firstCopy.getReferencePoint().x).toBeCloseTo(7);
+        expect(firstCopy.getReferencePoint().y).toBeCloseTo(-2);
+        expect(secondCopy.getReferencePoint().x).toBeCloseTo(7);
+        expect(secondCopy.getReferencePoint().y).toBeCloseTo(2);
+
+        const center = addPoint('rotation-center', 0, 0);
+        const [customCenterCopy] = engine.createTransformedCopies(
+            'TTRANSLATEANDROTATE',
+            [first],
+            {
+                Distance: 5,
+                TranslationAngle: 0,
+                RotationAngle: 90,
+                TranslateRotationReferencePoint: false
+            },
+            [center]
+        );
+        expect(customCenterCopy.getReferencePoint().x).toBeCloseTo(0);
+        expect(customCenterCopy.getReferencePoint().y).toBeCloseTo(5);
+        const customOperation = engine.designServices.designElements.find(
+            element => element instanceof TransformOperationElement &&
+                element.operationToolId === 'TTRANSLATEANDROTATE' &&
+                element.referenceElements.includes(center)
+        ) as TransformOperationElement;
+        expect(customOperation.referenceElementParameterIds).toEqual(['Center']);
+        expect(engine.designServices.designElementGraph.getDependencies(customOperation.id)).toContain(center);
+
+        customOperation.setParameterValue('TranslateRotationReferencePoint', true);
+        engine.applyDataChange(customOperation);
+        expect(customCenterCopy.getReferencePoint().x).toBeCloseTo(5);
+        expect(customCenterCopy.getReferencePoint().y).toBeCloseTo(0);
+        customOperation.removeReferenceElement('Center');
+        engine.applyDataChange(customOperation);
+        expect(customOperation.referenceElements).toEqual([]);
+        expect(engine.designServices.designElementGraph.getDependencies(customOperation.id)).toEqual([first]);
+    });
+
+    it('accepts decimal and expression values for associative transform parameters', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const designFile = new DesignFile({ designServices: engine.designServices, designBoards: [board] });
+        engine.currentDesignFile = designFile;
+        engine.currentDesignBoard = board;
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+        engine.applyDataChange = (updatedElement: any) => {
+            for (const element of engine.designServices.getOrderedUpdateListForElement(updatedElement)) {
+                element.executeOrderedUpdate(false);
+            }
+        };
+        const rotationAngle = engine.saveDesignParameterElement('1', 'rotationAngle', '', '45.6');
+        const translationDistance = engine.saveDesignParameterElement('2', 'translationDistance', '', '2.5');
+        const addPoint = (id: string, x: number, y: number) => {
+            const pointTool = engine.getToolLibrary().find(tool => tool instanceof ToolPointAbsolute)!;
+            const element = new DrawnDesignElement({
+                id,
+                designBoard: board,
+                designServices: engine.designServices,
+                drawingToolId: pointTool.id,
+                drawingTool: pointTool,
+                inputParameters: [{ id: 'X', value: x }, { id: 'Y', value: y }]
+            });
+            element.executeOrderedUpdate();
+            designFile.addDesignElement(element);
+            return element;
+        };
+        const source = addPoint('source', 1, 0);
+        const center = addPoint('center', 0, 0);
+
+        const [rotated] = engine.createTransformedCopies(
+            'TROTATE', [source], { Angle: '=params.rotationAngle' }, [center]
+        );
+        expect(rotated.getReferencePoint().x).toBeCloseTo(Math.cos(45.6 * Math.PI / 180));
+        expect(rotated.getReferencePoint().y).toBeCloseTo(Math.sin(45.6 * Math.PI / 180));
+        const rotationOperation = engine.designServices.designElements.find(
+            element => element instanceof TransformOperationElement &&
+                element.operationToolId === 'TROTATE'
+        ) as TransformOperationElement;
+        expect(rotationOperation.parameters.Angle).toBeInstanceOf(ValueExpression);
+        expect(engine.designServices.designElementGraph.getDependencies(rotationOperation.id)).toContain(rotationAngle);
+
+        const [translated] = engine.createTransformedCopies(
+            'TTRANSLATE', [source], { DeltaX: '=params.translationDistance', DeltaY: 0 }
+        );
+        expect(translated.getReferencePoint().x).toBeCloseTo(3.5);
+        const translationOperation = engine.designServices.designElements.find(
+            element => element instanceof TransformOperationElement &&
+                element.operationToolId === 'TTRANSLATE'
+        ) as TransformOperationElement;
+        translationOperation.setParameterValue('DeltaX', '-');
+        expect(translationOperation.parameters.DeltaX).toBe('-');
+        translationOperation.setParameterValue('DeltaX', '-45.6');
+        engine.applyDataChange(translationOperation);
+        expect(translated.getReferencePoint().x).toBeCloseTo(-44.6);
+
+        const [combined] = engine.createTransformedCopies(
+            'TTRANSLATEANDROTATE',
+            [source],
+            {
+                Distance: '=params.translationDistance',
+                TranslationAngle: 0,
+                RotationAngle: '=params.rotationAngle',
+                TranslateRotationReferencePoint: false
+            },
+            [center]
+        );
+        expect(combined.getReferencePoint().x).toBeCloseTo(3.5 * Math.cos(45.6 * Math.PI / 180));
+        expect(combined.getReferencePoint().y).toBeCloseTo(3.5 * Math.sin(45.6 * Math.PI / 180));
+
+        engine.saveDesignParameterElement(rotationAngle.id, 'rotationAngle', '', '90');
+        expect(rotated.getReferencePoint().x).toBeCloseTo(0);
+        expect(rotated.getReferencePoint().y).toBeCloseTo(1);
+        expect(combined.getReferencePoint().x).toBeCloseTo(0);
+        expect(combined.getReferencePoint().y).toBeCloseTo(3.5);
+
+        const restoredEngine = Object.create(PatternEngine.prototype) as PatternEngine;
+        restoredEngine.designServices = new DesignServicesContainer();
+        restoredEngine.loadTools();
+        const restoredFile = DesignFile.fromJSONForLoad(
+            JSON.parse(designFile.toJSONForSave()),
+            restoredEngine.designServices
+        );
+        const restoredOperation = restoredFile.designElements.find(
+            element => element instanceof TransformOperationElement &&
+                element.operationToolId === 'TROTATE'
+        ) as TransformOperationElement;
+        expect(restoredOperation.parameters.Angle).toBeInstanceOf(ValueExpression);
     });
 });
 

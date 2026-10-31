@@ -690,6 +690,10 @@ export class PatternEngine {
                         if (valueExpression.renameParameterReference(parameter!.name, name)) input.value = valueExpression;
                     }
                 }
+            } else if (dependant instanceof TransformOperationElement) {
+                for (const value of Object.values(dependant.parameters)) {
+                    if (value instanceof ValueExpression) value.renameParameterReference(parameter!.name, name);
+                }
             }
         }
 
@@ -710,6 +714,8 @@ export class PatternEngine {
                 )) graph.addDependency(dependant.id, dependency);
             } else if (dependant instanceof DrawnDesignElement) {
                 dependant.updateInputParameters();
+            } else if (dependant instanceof TransformOperationElement) {
+                dependant.executeOrderedUpdate();
             }
         }
 
@@ -1230,7 +1236,7 @@ export class PatternEngine {
     public createTransformedCopies(
         operationToolId: string,
         sources: DrawnDesignElement[],
-        parameters: Record<string, number>,
+        parameters: Record<string, number | boolean | string | ValueExpression>,
         referenceElements: DrawnDesignElement[] = []
     ): DrawnDesignElement[] {
         return createTransformedCopies(this, operationToolId, sources, parameters, referenceElements);

@@ -13,7 +13,7 @@ import { PatternPrintPage } from './pattern-print-page';
 import { AssemblyInstructionsPage } from './assembly-instructions-page';
 import { SplashScreen } from './splash-screen';
 import { DesignWorkspace } from './design-workspace';
-import { DrawnDesignElement, DrawingTool, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../model/model';
+import { DrawnDesignElement, DrawingTool, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import { ToolTranslatedCopy } from '../model/tools';
@@ -153,6 +153,8 @@ export class App extends Component<
     handleCreationParameterChange = (paramId: string, value: any) =>
         this.toolCreationController.updateCreationParameter(paramId, value);
 
+    handleSkipOptionalReference = () => this.toolCreationController.skipOptionalReferenceSelection();
+
     handleWindowKeyDown = (event: KeyboardEvent) => {
         const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
         const isSaveShortcut = event.key.toLowerCase() === 's' && !event.altKey && !event.shiftKey &&
@@ -236,11 +238,21 @@ export class App extends Component<
         if (selectedElement) {
             if (selectedElement.drawingTool instanceof ToolTranslatedCopy) {
                 const operation = selectedElement.inputParameters.find(input => input.id === 'Operation')?.value;
+                const operationParameter = operation instanceof TransformOperationElement
+                    ? selectedElement.designServices?.toolLibrary
+                        .find(tool => tool.id === operation.operationToolId)
+                        ?.getToolParameters()
+                        .find(parameter => parameter.id === paramId)
+                    : undefined;
                 if (operation instanceof TransformOperationElement && (
                     paramId in operation.parameters || operation.referenceElementParameterIds.includes(paramId)
+                    || operationParameter?.inputType === ToolInputParameterType.REFERENCEPOINT
                 )) {
                     try {
-                        if (operation.referenceElementParameterIds.includes(paramId)) {
+                        if (operationParameter?.inputType === ToolInputParameterType.REFERENCEPOINT) {
+                            if (value === undefined || value === null || value === '') {
+                                operation.removeReferenceElement(paramId);
+                            } else {
                             const referenceElement = value instanceof DrawnDesignElement
                                 ? value
                                 : selectedElement.designServices?.designElements.find(element =>
@@ -251,6 +263,7 @@ export class App extends Component<
                                 throw new Error('Select a valid reference point.');
                             }
                             operation.setReferenceElement(paramId, referenceElement);
+                            }
                         } else {
                             operation.setParameterValue(paramId, value);
                         }
@@ -705,6 +718,7 @@ export class App extends Component<
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
                             onCreationParameterChange={this.handleCreationParameterChange}
+                            onSkipOptionalReference={this.handleSkipOptionalReference}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onZoomToFit={() => patternEngine.zoomToFitAll()}
@@ -730,6 +744,7 @@ export class App extends Component<
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
                             onCreationParameterChange={this.handleCreationParameterChange}
+                            onSkipOptionalReference={this.handleSkipOptionalReference}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
                             onZoomToFit={() => patternEngine.zoomToFitAll()}
@@ -856,4 +871,3 @@ export class App extends Component<
         );
     }
 }
-

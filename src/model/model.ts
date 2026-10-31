@@ -753,7 +753,7 @@ export class TransformOperationElement extends DesignElement {
     referenceElements: DrawnDesignElement[] = [];
     referenceElementIds: string[] = [];
     referenceElementParameterIds: string[] = [];
-    parameters: Record<string, number> = {};
+    parameters: Record<string, number | boolean | string | ValueExpression> = {};
 
     constructor(init?: Partial<TransformOperationElement>) {
         super(init);
@@ -778,30 +778,118 @@ export class TransformOperationElement extends DesignElement {
     }
 
     public setReferenceElement(parameterId: string, element: DrawnDesignElement): void {
-        const index = this.referenceElementParameterIds.indexOf(parameterId);
-        if (index < 0) throw new Error(`Unknown transform reference parameter "${parameterId}".`);
+        const referenceParameterIds = this.designServices?.toolLibrary
+            .find(tool => tool.id === this.operationToolId)
+            ?.getToolParameters()
+            .filter(parameter => parameter.inputType === ToolInputParameterType.REFERENCEPOINT)
+            .map(parameter => parameter.id) ?? this.referenceElementParameterIds;
+        if (!referenceParameterIds.includes(parameterId)) {
+            throw new Error(`Unknown transform reference parameter "${parameterId}".`);
+        }
         if (!element.hasReferencePoint()) throw new Error("The selected element has no reference point.");
         if (!this.designServices?.getElementsInScopeForElementId(this.id).includes(element)) {
             throw new Error("Transform reference points must be earlier elements in scope.");
         }
-        this.referenceElements[index] = element;
-        this.referenceElementIds[index] = element.id;
+        const references = new Map(this.referenceElementParameterIds.map((id, index) => [id, this.referenceElements[index]]));
+        references.set(parameterId, element);
+        const orderedEntries = referenceParameterIds
+            .filter(id => references.has(id))
+            .map(id => [id, references.get(id)!] as const);
+        this.setReferenceElements(
+            orderedEntries.map(([, reference]) => reference),
+            orderedEntries.map(([id]) => id)
+        );
     }
 
-    public setParameterValue(parameterId: string, value: number | string): void {
+    public removeReferenceElement(parameterId: string): void {
+        const toolParameter = this.designServices?.toolLibrary
+            .find(tool => tool.id === this.operationToolId)
+            ?.getToolParameters()
+            .find(parameter => parameter.id === parameterId &&
+                parameter.inputType === ToolInputParameterType.REFERENCEPOINT);
+        if (!toolParameter) throw new Error(`Unknown transform reference parameter "${parameterId}".`);
+        if (toolParameter.required) throw new Error(`Transform reference "${parameterId}" is required.`);
+        const index = this.referenceElementParameterIds.indexOf(parameterId);
+        if (index < 0) return;
+        const references = [...this.referenceElements];
+        const parameterIds = [...this.referenceElementParameterIds];
+        references.splice(index, 1);
+        parameterIds.splice(index, 1);
+        this.setReferenceElements(references, parameterIds);
+    }
+
+    public setParameterValue(parameterId: string, value: number | boolean | string | ValueExpression): void {
         if (!(parameterId in this.parameters)) throw new Error(`Unknown transform parameter "${parameterId}".`);
-        const numericValue = typeof value === 'number' ? value : Number(value);
-        if (!Number.isFinite(numericValue)) throw new Error(`${parameterId} must be a finite number.`);
-        this.parameters[parameterId] = numericValue;
+        const toolParameter = this.designServices?.toolLibrary
+            .find(tool => tool.id === this.operationToolId)
+            ?.getToolParameters()
+            .find(parameter => parameter.id === parameterId);
+        if (toolParameter?.inputType === ToolInputParameterType.BOOLEAN) {
+            if (typeof value !== 'boolean') throw new Error(`${parameterId} must be a boolean.`);
+            this.parameters[parameterId] = value;
+            return;
+        }
+        if (value instanceof ValueExpression || (typeof value === 'string' && ValueExpression.isExpressionString(value))) {
+            if (toolParameter?.inputType !== ToolInputParameterType.NUMBER || !toolParameter.acceptsExpression) {
+                throw new Error(`${parameterId} does not accept expressions.`);
+            }
+            const expression = value instanceof ValueExpression
+                ? value
+                : ValueExpression.fromInputString(value, { designServices: this.designServices });
+            expression.designServices = this.designServices;
+            this.parameters[parameterId] = expression;
+            return;
+        }
+        if (typeof value === 'number') {
+            if (!Number.isFinite(value)) throw new Error(`${parameterId} must be a finite number.`);
+            this.parameters[parameterId] = value;
+            return;
+        }
+        if (typeof value === 'string') {
+            const numericValue = value.trim() === '' ? Number.NaN : Number(value);
+            this.parameters[parameterId] = Number.isFinite(numericValue) ? numericValue : value;
+            return;
+        }
+        throw new Error(`${parameterId} must be a finite number.`);
+    }
+
+    public getResolvedParameterValue(parameterId: string): number | boolean {
+        const value = this.parameters[parameterId];
+        if (value instanceof ValueExpression) {
+            const resolved = value.evaluate(this.designServices?.getExpressionScopeForElementId(this.id) ?? []);
+            if (typeof resolved !== 'number' || !Number.isFinite(resolved)) {
+                throw new Error(value.errorMessage || `Transform parameter "${parameterId}" must resolve to a finite number.`);
+            }
+            return resolved;
+        }
+        if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (typeof value === 'string' && value.trim() !== '') {
+            const numericValue = Number(value);
+            if (Number.isFinite(numericValue)) return numericValue;
+        }
+        if (typeof value === 'boolean') return value;
+        throw new Error(`Transform parameter "${parameterId}" must be a finite number or boolean.`);
     }
 
     public executeOrderedUpdate(_sendEvents: boolean = false): void {
         const graph = this.designServices?.designElementGraph;
         if (!graph) return;
         graph.clearDependencies(this.id);
-        const dependencies = new Map<string, DrawnDesignElement>();
+        const dependencies = new Map<string, DesignElement>();
         for (const source of [...this.sourceElements, ...this.referenceElements]) {
             if (this.designServices.designElements.includes(source)) dependencies.set(source.id, source);
+        }
+        const expressionScope = this.designServices.getExpressionScopeForElementId(this.id);
+        for (const value of Object.values(this.parameters)) {
+            if (!(value instanceof ValueExpression)) continue;
+            value.designServices = this.designServices;
+            value.evaluate(expressionScope);
+            for (const dependency of this.designServices.getExpressionDependenciesForElementId(
+                this.id,
+                value.dependsOnElements()
+            )) {
+                dependencies.set(dependency.id, dependency);
+            }
         }
         for (const source of dependencies.values()) {
             graph.addDependency(this.id, source);

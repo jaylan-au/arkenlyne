@@ -63,6 +63,8 @@ window.patternCad.transforms.create("TTRANSLATE", ["A-2"], {
 });
 ```
 
+`TTRANSLATEANDROTATE` accepts `Distance`, `TranslationAngle`, `RotationAngle`, and `TranslateRotationReferencePoint`; the optional reference element selects `Center`. If omitted, the source elements' reference-point centroid is used as the rotation center. Numeric transform parameters accept decimal values or expression strings prefixed with `=`, such as `"Angle": "=params.rotationAngle"`.
+
 Pattern pieces can be created, listed, updated, and deleted with `pieces.create(name, boardId?)`, `pieces.list()`, `pieces.update(id, changes)`, and `pieces.delete(id)`. Updates can replace piece fields, ordered `boundarySegments`, or `features`. Each path item has an `elementId`, a `kind` (`point`, `arc`, `text`, or `marker`), and optionally an arc `direction` (`forward` or `reverse`). Boundary and feature paths are validated using the same geometry rules as the UI.
 
 Non-print settings are managed through `settings.saveStyle`, `settings.deleteStyle`, and `settings.updateFontFormat`. Font format kinds are `elementLabel` and `textElement`. Printing, print-output configuration, PDF generation, and print layout are not part of this API.

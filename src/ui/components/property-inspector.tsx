@@ -42,6 +42,17 @@ export class PropertyInspector extends Component<{
         this.props.onParameterChange?.(paramId, value);
     };
 
+    private handleParameterChangeAndCommit = (paramId: string, value: any) => {
+        this.handleParameterInput(paramId, value);
+        this.handleParameterCommit();
+    };
+
+    private handleParameterKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        this.handleParameterCommit();
+    };
+
     handleParameterCommit = () => {
         this.props.onParameterCommit?.();
     };
@@ -163,6 +174,7 @@ export class PropertyInspector extends Component<{
                                 aria-invalid={!!error}
                                 onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
                                 onBlur={this.handleParameterCommit}
+                                onKeyDown={this.handleParameterKeyDown}
                                 placeholder={param.description || 'Enter number or expression'}
                             />
                             {error ? this.renderErrorIcon(error) : expression && (
@@ -192,6 +204,7 @@ export class PropertyInspector extends Component<{
                             aria-invalid={!!error}
                             onInput={(e) => this.handleParameterInput(param.id, (e.target as HTMLInputElement).value)}
                             onBlur={this.handleParameterCommit}
+                            onKeyDown={this.handleParameterKeyDown}
                             placeholder={param.description || 'Enter text'}
                         />
                         {error && this.renderErrorIcon(error)}
@@ -204,7 +217,10 @@ export class PropertyInspector extends Component<{
                             type="checkbox"
                             checked={value === true}
                             aria-label={param.name}
-                            onChange={event => this.handleParameterInput(param.id, (event.currentTarget as HTMLInputElement).checked)}
+                            onChange={event => this.handleParameterChangeAndCommit(
+                                param.id,
+                                (event.currentTarget as HTMLInputElement).checked
+                            )}
                             onBlur={this.handleParameterCommit}
                         />
                         {error && this.renderErrorIcon(error)}
@@ -217,7 +233,7 @@ export class PropertyInspector extends Component<{
                             value={value}
                             class={error ? 'input-error' : ''}
                             aria-invalid={!!error}
-                            onChange={(e) => this.handleParameterInput(param.id, (e.target as HTMLSelectElement).value)}
+                            onChange={(e) => this.handleParameterChangeAndCommit(param.id, (e.target as HTMLSelectElement).value)}
                             onBlur={this.handleParameterCommit}
                         >
                             <option value="">Select an option</option>
@@ -253,6 +269,21 @@ export class PropertyInspector extends Component<{
                                 <span>{currentReferencePointOwner?.name || currentReferencePointOwner?.id || 'Select reference point'}</span>
                             </summary>
                             <div class="reference-point-picker-options" role="listbox" aria-label={`${param.name} reference points`}>
+                                {!param.required && (
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        aria-selected={!currentReferencePointOwner}
+                                        onClick={event => {
+                                            const picker = (event.currentTarget as HTMLElement).closest('details');
+                                            if (picker) picker.open = false;
+                                            this.handleParameterInput(param.id, undefined);
+                                            this.handleParameterCommit();
+                                        }}
+                                    >
+                                        Use source centroid
+                                    </button>
+                                )}
                                 {referencePoints.length === 0 ? (
                                     <div class="reference-point-picker-empty">No reference points in scope</div>
                                 ) : referencePoints.map(owner => (

@@ -26,6 +26,7 @@ import {
     ToolTextAtPoint,
     ToolPrintedMarkerPoint,
     ToolTranslateCopy,
+    ToolTranslateAndRotate,
     ToolTranslatedCopy
 } from "./tools";
 
@@ -35,6 +36,7 @@ export function createDefaultDrawingTools(): DrawingTool[] {
         new ToolTranslatedCopy("TTRANSLATED"),
         new ToolTranslateCopy("TTRANSLATE"),
         new ToolRotateCopy("TROTATE"),
+        new ToolTranslateAndRotate("TTRANSLATEANDROTATE"),
         new ToolReflectCopy("TREFLECT"),
         new ToolPointAbsolute('TPA'),
         new ToolPointAtCentroid('TPAC'),

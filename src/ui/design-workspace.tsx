@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { PatternEngine } from '../model/engine';
-import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor } from '../model/model';
+import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor, ToolInputParameterType } from '../model/model';
 import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton } from './ui-components';
 import { DesignControlToolbar } from './design-control-toolbar';
 import type { ToolCreationSession } from './tool-creation';
@@ -23,6 +23,7 @@ export type DesignWorkspaceProps = {
     onParameterCommit: () => void;
     onDesignElementsSelect: (paramId: string, value: any, append?: boolean) => void;
     onCreationParameterChange: (paramId: string, value: any) => void;
+    onSkipOptionalReference: () => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
     onZoomToFit: () => void;
@@ -119,7 +120,13 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                 <div id="floating-tool-palette-content" class="floating-tool-palette-content">
                     {nextReferenceParameter && (
                         <div class="tool-creation-prompt" role="status">
-                            Select {nextReferenceParameter.name} from a reference point, or hold Shift and click a canvas location. Press Esc to cancel.
+                            Select {nextReferenceParameter.name} from a reference point.
+                            {!nextReferenceParameter.required && (
+                                <button type="button" onClick={props.onSkipOptionalReference}>
+                                    Use source centroid
+                                </button>
+                            )}
+                            Press Esc to cancel.
                         </div>
                     )}
                     {nextDesignElementsParameter && (
@@ -127,15 +134,26 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                             {creationSession?.creationValueParameters?.map(parameter => (
                                 <label class="tool-creation-value" key={parameter.id}>
                                     <span>{parameter.name}</span>
-                                    <input
-                                        type="number"
-                                        value={creationSession.creationValues?.[parameter.id] ?? ''}
-                                        step="any"
-                                        onInput={event => props.onCreationParameterChange(
-                                            parameter.id,
-                                            (event.currentTarget as HTMLInputElement).value
-                                        )}
-                                    />
+                                    {parameter.inputType === ToolInputParameterType.BOOLEAN ? (
+                                        <input
+                                            type="checkbox"
+                                            checked={creationSession.creationValues?.[parameter.id] === true}
+                                            onChange={event => props.onCreationParameterChange(
+                                                parameter.id,
+                                                (event.currentTarget as HTMLInputElement).checked
+                                            )}
+                                        />
+                                    ) : (
+                                        <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={creationSession.creationValues?.[parameter.id] ?? ''}
+                                            onInput={event => props.onCreationParameterChange(
+                                                parameter.id,
+                                                (event.currentTarget as HTMLInputElement).value
+                                            )}
+                                        />
+                                    )}
                                 </label>
                             ))}
                             Select {nextDesignElementsParameter.name} by clicking or dragging over design elements. Press Enter to finish, or Esc to cancel.

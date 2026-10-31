@@ -78,12 +78,7 @@ export class ToolPointAtCentroid extends DrawingTool {
             throw new Error("At least one design element with a finite reference point is required.");
         }
 
-        const centroid = elements.reduce((sum: Point2D, element: DrawnDesignElement) => {
-            const referencePoint = element.getReferencePoint();
-            return new Point2D(sum.x + referencePoint.x, sum.y + referencePoint.y);
-        }, new Point2D(0, 0));
-        centroid.x /= elements.length;
-        centroid.y /= elements.length;
+        const centroid = GeometryUtils.centroid(elements.map(element => element.getReferencePoint()));
 
         const output = new ReferencePoint2D(centroid, designElement.id);
         designElement.setReferencePoint(centroid);

@@ -200,6 +200,17 @@ export class ArcTypeR2D {
 export class GeometryUtils {
     private static readonly INTERSECTION_TOLERANCE = 1e-9;
 
+    public static centroid(points: readonly Point2D[]): Point2D {
+        if (points.length === 0 || !points.every(point => Number.isFinite(point.x) && Number.isFinite(point.y))) {
+            throw new Error("A centroid requires at least one finite point.");
+        }
+        const sum = points.reduce(
+            (total, point) => new Point2D(total.x + point.x, total.y + point.y),
+            new Point2D()
+        );
+        return new Point2D(sum.x / points.length, sum.y / points.length);
+    }
+
     public static normalizeDegrees(angle: number): number {
         return ((angle % 360) + 360) % 360;
     }

@@ -3,6 +3,7 @@ import {
     LineStyleDescriptor, ToolInputParameterType
 } from "../model";
 import { ToolTranslatedCopy } from "../tools";
+import { ValueExpression } from "../value-expression";
 
 export interface TransformCopiesHost {
     designServices: DesignServicesContainer;
@@ -17,22 +18,68 @@ export function createTransformedCopies(
     host: TransformCopiesHost,
     operationToolId: string,
     sources: DrawnDesignElement[],
-    parameters: Record<string, number>,
+    parameters: Record<string, number | boolean | string | ValueExpression>,
     referenceElements: DrawnDesignElement[] = []
 ): DrawnDesignElement[] {
     if (!host.currentDesignFile || !host.currentDesignBoard) {
         throw new Error("No current design board set.");
     }
-    if (!Object.values(parameters).every(Number.isFinite)) {
-        throw new Error("Transform parameters must be finite numbers.");
-    }
     const transformTool = host.designServices.toolLibrary.find(tool => tool.id === operationToolId);
     if (!transformTool) throw new Error(`Transform tool "${operationToolId}" is not available.`);
-    const referenceParameterIds = transformTool.getToolParameters()
+    const parameterDefinitions = transformTool.getToolParameters();
+    const defaultParameters = Object.fromEntries(
+        parameterDefinitions
+            .filter(parameter =>
+                (parameter.inputType === ToolInputParameterType.NUMBER ||
+                    parameter.inputType === ToolInputParameterType.BOOLEAN) &&
+                parameter.defaultValue !== undefined
+            )
+            .map(parameter => [parameter.id, parameter.defaultValue])
+    );
+    const suppliedParameters = { ...defaultParameters, ...parameters };
+    const effectiveParameters: Record<string, number | boolean | ValueExpression> = {};
+    for (const [parameterId, value] of Object.entries(suppliedParameters)) {
+        const definition = parameterDefinitions.find(parameter => parameter.id === parameterId);
+        if (definition?.inputType === ToolInputParameterType.BOOLEAN) {
+            if (typeof value !== "boolean") throw new Error(`Transform parameter "${parameterId}" must be a boolean.`);
+            effectiveParameters[parameterId] = value;
+            continue;
+        }
+        if (definition?.inputType === ToolInputParameterType.NUMBER) {
+            if (value instanceof ValueExpression) {
+                if (!definition.acceptsExpression) throw new Error(`Transform parameter "${parameterId}" does not accept expressions.`);
+                value.designServices = host.designServices;
+                effectiveParameters[parameterId] = value;
+                continue;
+            }
+            if (typeof value === "string" && ValueExpression.isExpressionString(value)) {
+                if (!definition.acceptsExpression) throw new Error(`Transform parameter "${parameterId}" does not accept expressions.`);
+                effectiveParameters[parameterId] = ValueExpression.fromInputString(value, {
+                    designServices: host.designServices
+                });
+                continue;
+            }
+            const numericValue = typeof value === "number"
+                ? value
+                : typeof value === "string" && value.trim() !== ""
+                    ? Number(value)
+                    : Number.NaN;
+            if (!Number.isFinite(numericValue)) {
+                throw new Error(`Transform parameter "${parameterId}" must be a finite number or expression.`);
+            }
+            effectiveParameters[parameterId] = numericValue;
+            continue;
+        }
+        if (typeof value !== "boolean" && (typeof value !== "number" || !Number.isFinite(value))) {
+            throw new Error("Transform parameters must be finite numbers, booleans, or expressions.");
+        }
+        effectiveParameters[parameterId] = value;
+    }
+    const referenceParameters = transformTool.getToolParameters()
         .filter(parameter => parameter.inputType === ToolInputParameterType.REFERENCEPOINT)
-        .map(parameter => parameter.id);
-    if (referenceElements.length !== referenceParameterIds.length) {
-        throw new Error(`Transform "${operationToolId}" requires ${referenceParameterIds.length} reference points.`);
+    const requiredReferenceCount = referenceParameters.filter(parameter => parameter.required).length;
+    if (referenceElements.length < requiredReferenceCount || referenceElements.length > referenceParameters.length) {
+        throw new Error(`Transform "${operationToolId}" requires between ${requiredReferenceCount} and ${referenceParameters.length} reference points.`);
     }
     if (operationToolId === "TROTATE" && referenceElements.length !== 1) {
         throw new Error("Select one rotation center reference point.");
@@ -40,7 +87,7 @@ export function createTransformedCopies(
     if (operationToolId === "TREFLECT" && referenceElements.length !== 2) {
         throw new Error("Select two reference points to define the reflection line.");
     }
-    if (!new Set(["TTRANSLATE", "TROTATE", "TREFLECT"]).has(operationToolId)) {
+    if (!new Set(["TTRANSLATE", "TROTATE", "TTRANSLATEANDROTATE", "TREFLECT"]).has(operationToolId)) {
         throw new Error(`Unsupported transform operation "${operationToolId}".`);
     }
 
@@ -78,10 +125,10 @@ export function createTransformedCopies(
     const operation = host.currentDesignFile.addTransformOperationElement(
         operationToolId,
         uniqueSources,
-        parameters,
+        effectiveParameters,
         host.currentDesignBoard,
         eligibleReferences,
-        referenceParameterIds
+        referenceParameters.slice(0, eligibleReferences.length).map(parameter => parameter.id)
     );
     const copies: DrawnDesignElement[] = [];
     for (const source of uniqueSources) {

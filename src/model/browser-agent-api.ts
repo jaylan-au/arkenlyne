@@ -277,7 +277,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
             create: (toolId: string, inputs: Record<string, unknown>, options: { name?: string; boardId?: string } = {}) => withChange(() => {
                 const tool = engine.getToolLibrary().find(item => item.id === toolId);
                 if (!tool) throw new Error(`Tool "${toolId}" was not found.`);
-                if (['TTRANSLATE', 'TROTATE', 'TREFLECT', 'TTRANSLATED'].includes(toolId)) {
+                if (['TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT', 'TTRANSLATED'].includes(toolId)) {
                     throw new Error('Use transforms.create for translate, rotate, and reflect operations.');
                 }
                 const file = engine.currentDesignFile;
@@ -340,7 +340,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
             })
         },
         transforms: {
-            create: (operationToolId: string, sourceElementIds: string[], parameters: Record<string, number>, referenceElementIds: string[] = []) => withChange(() => {
+            create: (operationToolId: string, sourceElementIds: string[], parameters: Record<string, number | boolean | string>, referenceElementIds: string[] = []) => withChange(() => {
                 const sources = sourceElementIds.map(id => getDrawnElement(engine, id));
                 const references = referenceElementIds.map(id => getDrawnElement(engine, id));
                 return engine.createTransformedCopies(operationToolId, sources, parameters, references).map(describeElement);

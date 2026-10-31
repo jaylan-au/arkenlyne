@@ -23,6 +23,7 @@ import arcBetweenPointsHeightIcon from '../../assets/icon-arc-between-points-hei
 import arcWaveBetweenPointsIcon from '../../assets/icon-arc-wave-between-points.svg';
 import arcFilletBetweenLinesIcon from '../../assets/icon-arc-fillet-between-lines.svg';
 import translateCopyIcon from '../../assets/icon-translate-copy.svg';
+import translateAndRotateIcon from '../../assets/icon-translate-and-rotate.svg';
 import rotateCopyIcon from '../../assets/icon-rotate-copy.svg';
 import reflectCopyIcon from '../../assets/icon-reflect-copy.svg';
 import printedMarkerPointIcon from '../../assets/icon-printed-marker-point.svg';
@@ -51,6 +52,7 @@ const toolIcons: Record<string, string> = {
     'icon-arc-wave-between-points': arcWaveBetweenPointsIcon,
     'icon-arc-fillet-between-lines': arcFilletBetweenLinesIcon,
     'icon-translate-copy': translateCopyIcon,
+    'icon-translate-and-rotate': translateAndRotateIcon,
     'icon-rotate-copy': rotateCopyIcon,
     'icon-reflect-copy': reflectCopyIcon,
     'icon-printed-marker-point': printedMarkerPointIcon,

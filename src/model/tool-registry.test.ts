@@ -4,7 +4,7 @@ import { createDefaultDrawingTools } from "./tool-registry";
 describe("createDefaultDrawingTools", () => {
     it("registers the built-in tool IDs in library order", () => {
         expect(createDefaultDrawingTools().map(tool => tool.id)).toEqual([
-            "TTRANSLATED", "TTRANSLATE", "TROTATE", "TREFLECT",
+            "TTRANSLATED", "TTRANSLATE", "TROTATE", "TTRANSLATEANDROTATE", "TREFLECT",
             "TPA", "TPAC", "TTAP", "TPMP", "TPDXY", "TPAAD", "TPTAE", "TPDAL", "TPFOL",
             "TPB", "TPAADFL", "TPIXY", "TPIOL", "TPAI", "TPLAI",
             "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL"
