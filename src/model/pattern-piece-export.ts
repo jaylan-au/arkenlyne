@@ -6,7 +6,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { Arc2D, CubicBezier2D, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, isBezierPathShape, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from "./shapes";
 
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
@@ -100,7 +100,7 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
             currentPoint = polyline.end;
             continue;
         }
-        if (shape instanceof CubicBezier2D) {
+        if (isBezierPathShape(shape)) {
             const curve = item.direction === 'reverse' ? shape.reversed() : shape;
             if (distanceBetweenPoints(currentPoint, curve.start) > 1e-8) {
                 path += ` L ${format(curve.start.x)} ${format(curve.start.y)}`;
@@ -231,7 +231,7 @@ function collectPiecePoints(piece: PatternPieceElement, textFontSizeMm: number):
             points.push(bounds.min, bounds.max);
             continue;
         }
-        if (shape instanceof CubicBezier2D) {
+        if (isBezierPathShape(shape)) {
             const bounds = shape.getBoundingBox();
             points.push(bounds.min, bounds.max);
             continue;

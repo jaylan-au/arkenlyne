@@ -16,7 +16,7 @@ import {
     TransformOperationElement,
 } from "./model";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, isBezierPathShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import type { DesignElement, DesignElementJSON } from "./design-element";
 import { normalizePatternPieceItemKind, PatternPieceElement } from "./pattern-piece-model";
@@ -498,7 +498,7 @@ export class DesignFile {
                     }
                     const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
-                            : sourceElement.outputShape instanceof CubicBezier2D ? 'bezier'
+                            : isBezierPathShape(sourceElement.outputShape) ? 'bezier'
                             : sourceElement.outputShape instanceof Polyline2D ? 'polyline'
                             : undefined;
                     const savedKind = normalizePatternPieceItemKind(item.kind);

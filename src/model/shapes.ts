@@ -246,6 +246,86 @@ export class CubicBezier2D extends Shape2D {
 }
 
 
+export class CatmullRomSpline2D extends Shape2D {
+    points: Point2D[];
+    tension: number;
+    segments: CubicBezier2D[];
+    start: Point2D;
+    end: Point2D;
+    pathString: string;
+
+    constructor(points: Point2D[], tension: number) {
+        super();
+        if (points.length < 2) throw new Error("A Catmull-Rom spline requires at least two points.");
+        this.points = points.map(point => Point2D.fromPoint2D(point));
+        this.tension = tension;
+        this.segments = this.createSegments();
+        this.start = this.points[0];
+        this.end = this.points[this.points.length - 1];
+        this.pathString = this.createPathString();
+    }
+
+    // Control points sit at tension/3 of the neighbour difference; tension 0.5 is the standard Catmull-Rom curve.
+    private createSegments(): CubicBezier2D[] {
+        const points = this.points;
+        const lastIndex = points.length - 1;
+        const scale = this.tension / 3;
+        return points.slice(0, -1).map((p1, index) => {
+            const p0 = points[Math.max(index - 1, 0)];
+            const p2 = points[index + 1];
+            const p3 = points[Math.min(index + 2, lastIndex)];
+            return new CubicBezier2D(
+                p1,
+                new Point2D(p1.x + (p2.x - p0.x) * scale, p1.y + (p2.y - p0.y) * scale),
+                new Point2D(p2.x - (p3.x - p1.x) * scale, p2.y - (p3.y - p1.y) * scale),
+                p2
+            );
+        });
+    }
+
+    private createPathString(): string {
+        const format = (value: number) => Number(value.toFixed(6)).toString();
+        const formatPoint = (point: Point2D) => `${format(point.x)} ${format(point.y)}`;
+        return `M ${formatPoint(this.start)}` + this.segments.map(segment =>
+            ` C ${formatPoint(segment.control1)} ${formatPoint(segment.control2)} ${formatPoint(segment.end)}`
+        ).join('');
+    }
+
+    public getBoundingBox(): BoundingBox2D {
+        const boxes = this.segments.map(segment => segment.getBoundingBox());
+        return new BoundingBox2D(
+            new Point2D(Math.min(...boxes.map(box => box.min.x)), Math.min(...boxes.map(box => box.min.y))),
+            new Point2D(Math.max(...boxes.map(box => box.max.x)), Math.max(...boxes.map(box => box.max.y)))
+        );
+    }
+
+    public createSvgOutput(style?: ShapeOutputStyle): G {
+        const output = SVG().group();
+        const path = output.path(this.pathString)
+            .fill("none")
+            .stroke({ color: style?.lineColor ?? "#000000", width: style?.lineWidth ?? 1 });
+        if (style?.dashStyle) path.attr("stroke-dasharray", style.dashStyle);
+        return output;
+    }
+
+    public reversed(): CatmullRomSpline2D {
+        return new CatmullRomSpline2D([...this.points].reverse(), this.tension);
+    }
+
+    public transformed(transform: Transform2D): CatmullRomSpline2D {
+        assertRigidTransform(transform);
+        return new CatmullRomSpline2D(
+            this.points.map(point => transform.applyToPoint(point)),
+            this.tension
+        );
+    }
+}
+
+/** True for path shapes that behave as the Bézier path kind (single cubic or Catmull-Rom spline). */
+export function isBezierPathShape(shape: unknown): shape is CubicBezier2D | CatmullRomSpline2D {
+    return shape instanceof CubicBezier2D || shape instanceof CatmullRomSpline2D;
+}
+
 /**
  * Represents a group of 2D shapes that can be treated as a single shape.
  * Not for users

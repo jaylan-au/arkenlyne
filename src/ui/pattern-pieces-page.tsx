@@ -15,7 +15,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from '../model/pattern-piece-geometry';
-import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
+import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
 
 type FeaturePickingState = {
@@ -229,7 +229,7 @@ export class PatternPiecesPage extends Component<
                 (!element.designBoard || element.designBoard === this.props.patternEngine.currentDesignBoard) &&
                 element.hasReferencePoint() &&
                 (element.outputShape instanceof ReferencePoint2D || element.outputShape instanceof Arc2D ||
-                    element.outputShape instanceof Polyline2D || element.outputShape instanceof CubicBezier2D)
+                    element.outputShape instanceof Polyline2D || isBezierPathShape(element.outputShape))
         );
     }
 
@@ -242,7 +242,7 @@ export class PatternPiecesPage extends Component<
                 (element.outputShape instanceof ReferencePoint2D ||
                     element.outputShape instanceof Arc2D ||
                     element.outputShape instanceof Polyline2D ||
-                    element.outputShape instanceof CubicBezier2D ||
+                    isBezierPathShape(element.outputShape) ||
                     element.outputShape instanceof Text2D ||
                     isPrintedMarkerPointShape(element.outputShape))
         );
@@ -251,7 +251,7 @@ export class PatternPiecesPage extends Component<
     private createPathItem(element: DrawnDesignElement, pathItems: PatternPiecePathItem[]): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
-                : element.outputShape instanceof CubicBezier2D ? 'bezier'
+                : isBezierPathShape(element.outputShape) ? 'bezier'
                 : element.outputShape instanceof Polyline2D ? 'polyline'
                 : undefined;
         if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
@@ -270,7 +270,7 @@ export class PatternPiecesPage extends Component<
     ): PatternPiecePathItem | undefined {
         const kind = element.outputShape instanceof ReferencePoint2D ? 'point'
             : element.outputShape instanceof Arc2D ? 'arc'
-                : element.outputShape instanceof CubicBezier2D ? 'bezier'
+                : isBezierPathShape(element.outputShape) ? 'bezier'
                 : element.outputShape instanceof Polyline2D ? 'polyline'
                 : element.outputShape instanceof Text2D ? 'text'
                     : isPrintedMarkerPointShape(element.outputShape) ? 'marker'

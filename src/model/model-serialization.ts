@@ -1,7 +1,7 @@
 import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, CubicBezier2D, getArcEndpoints, Line2D, Polyline2D, ReferencePoint2D, Shape2D, Text2D } from "./shapes";
+import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, getArcEndpoints, Line2D, Polyline2D, ReferencePoint2D, Shape2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
@@ -79,6 +79,13 @@ export function serializeOutputShape(shape: Shape2D | undefined): Record<string,
             end: { x: shape.end.x, y: shape.end.y }
         };
     }
+    if (shape instanceof CatmullRomSpline2D) {
+        return {
+            type: 'CatmullRomSpline',
+            points: shape.points.map(point => ({ x: point.x, y: point.y })),
+            tension: shape.tension
+        };
+    }
     if (shape instanceof Circle2D) {
         return { type: 'Circle', center: { x: shape.center.x, y: shape.center.y }, radius: shape.radius };
     }
@@ -116,6 +123,10 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         const control2 = point(data.control2);
         const end = point(data.end);
         if (start && control1 && control2 && end) return new CubicBezier2D(start, control1, control2, end);
+    }
+    if (data?.type === 'CatmullRomSpline' && Array.isArray(data.points) && Number.isFinite(data.tension) && data.tension >= 0) {
+        const points = data.points.map(point);
+        if (points.length >= 2 && points.every(Boolean)) return new CatmullRomSpline2D(points, data.tension);
     }
     if (data?.type === 'Arc' && center && Number.isFinite(data.radius) &&
         Number.isFinite(data.startAngleD) && Number.isFinite(data.endAngleD)) {

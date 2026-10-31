@@ -3,7 +3,7 @@ import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import type { DrawnDesignElement } from "./model";
 import { BoundingBox2D, Point2D } from "./geometry";
-import { Arc2D, CubicBezier2D, getShapeBoundingBox, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, getShapeBoundingBox, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from "./shapes";
 
 export type PatternPieceBoundaryDirection = 'forward' | 'reverse';
 
@@ -85,7 +85,7 @@ export class PatternPieceElement extends DesignElement {
                     return undefined;
                 }
                 bounds.push(polylineBounds);
-            } else if (item.kind === 'bezier' && shape instanceof CubicBezier2D) {
+            } else if (item.kind === 'bezier' && isBezierPathShape(shape)) {
                 const curveBounds = shape.getBoundingBox();
                 if (![curveBounds.min.x, curveBounds.min.y, curveBounds.max.x, curveBounds.max.y].every(Number.isFinite)) {
                     return undefined;

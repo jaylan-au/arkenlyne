@@ -1,6 +1,6 @@
 import { SVG, type G } from "@svgdotjs/svg.js";
 import { DesignFile, LineStyleDescriptor } from "../model";
-import { Arc2D, CubicBezier2D, Polyline2D, Shape2D, ShapeGroup2D, Text2D } from "../shapes";
+import { Arc2D, isBezierPathShape, Polyline2D, Shape2D, ShapeGroup2D, Text2D } from "../shapes";
 
 export function buildShapeSvgOutput(
     shape: Shape2D,
@@ -25,7 +25,7 @@ export function buildShapeSvgOutput(
             .attr('data-design-element-selection-target', 'true');
         return output;
     }
-    if (shape instanceof CubicBezier2D) {
+    if (isBezierPathShape(shape)) {
         const output = shape.createSvgOutput(style);
         output.path(shape.pathString)
             .fill('none')

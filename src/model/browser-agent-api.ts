@@ -15,7 +15,7 @@ import {
 } from './model';
 import { validatePatternPieceBoundary, validatePatternPieceFeaturePath } from './pattern-piece-geometry';
 import { normalizePatternPieceItemKind } from './pattern-piece-model';
-import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 import { ValueExpression } from './value-expression';
 
 export const BROWSER_AGENT_API_VERSION = '1.0.0';
@@ -209,7 +209,7 @@ function normalizePathItems(engine: PatternEngine, items: PathItemInput[]): Patt
                 : kind === 'polyline'
                     ? shape instanceof Polyline2D
                     : kind === 'bezier'
-                        ? shape instanceof CubicBezier2D
+                        ? isBezierPathShape(shape)
                         : kind === 'text'
                             ? shape instanceof Text2D
                             : kind === 'marker' && isPrintedMarkerPointShape(shape);

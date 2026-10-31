@@ -7,7 +7,7 @@ describe("createDefaultDrawingTools", () => {
             "TTRANSLATED", "TTRANSLATE", "TROTATE", "TREFLECT",
             "TPA", "TPAC", "TTAP", "TPMP", "TPDXY", "TPAAD", "TPTAE", "TPDAL", "TPFOL",
             "TPB", "TPAADFL", "TPIXY", "TPIOL", "TPAI", "TPLAI",
-            "TACRA", "TA3P", "TCB", "TOPL", "TABPWH", "TAWP", "TFBL"
+            "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL"
         ]);
     });
 });

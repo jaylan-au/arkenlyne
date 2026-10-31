@@ -17,6 +17,7 @@ import pointTangentToArcEndIcon from '../../assets/icon-point-tangent-arc-end.sv
 import arcCenterRadiusAnglesIcon from '../../assets/icon-arc-center-radius-angles.svg';
 import arcFrom3PointsIcon from '../../assets/icon-arc-from-3-points.svg';
 import cubicBezierIcon from '../../assets/icon-cubic-bezier.svg';
+import catmullRomSplineIcon from '../../assets/icon-catmull-rom-spline.svg';
 import offsetPolylineIcon from '../../assets/icon-offset-polyline.svg';
 import arcBetweenPointsHeightIcon from '../../assets/icon-arc-between-points-height.svg';
 import arcWaveBetweenPointsIcon from '../../assets/icon-arc-wave-between-points.svg';
@@ -44,6 +45,7 @@ const toolIcons: Record<string, string> = {
     'icon-arc-center-radius-angles': arcCenterRadiusAnglesIcon,
     'icon-arc-from-3-points': arcFrom3PointsIcon,
     'icon-cubic-bezier': cubicBezierIcon,
+    'icon-catmull-rom-spline': catmullRomSplineIcon,
     'icon-offset-polyline': offsetPolylineIcon,
     'icon-arc-between-points-height': arcBetweenPointsHeightIcon,
     'icon-arc-wave-between-points': arcWaveBetweenPointsIcon,

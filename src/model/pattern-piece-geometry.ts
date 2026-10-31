@@ -3,7 +3,7 @@ import {
     PatternPieceBoundaryDirection,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, CubicBezier2D, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 
 function isCurvePathKind(kind: PatternPiecePathItem['kind']): boolean {
     return kind === 'arc' || kind === 'polyline' || kind === 'bezier';
@@ -32,7 +32,7 @@ export function getPatternPieceBoundaryEndpoints(
             ? { start: shape.start, end: shape.end }
             : { start: shape.end, end: shape.start };
     }
-    if (item.kind === 'bezier' && shape instanceof CubicBezier2D) {
+    if (item.kind === 'bezier' && isBezierPathShape(shape)) {
         return item.direction === 'forward'
             ? { start: shape.start, end: shape.end }
             : { start: shape.end, end: shape.start };
@@ -80,8 +80,8 @@ export function inferPatternPieceBoundaryDirection(
     tolerance = 1
 ): PatternPieceBoundaryDirection | undefined {
     if (!element || !(element.outputShape instanceof Arc2D || element.outputShape instanceof Polyline2D ||
-        element.outputShape instanceof CubicBezier2D)) return 'forward';
-    const kind = element.outputShape instanceof CubicBezier2D ? 'bezier'
+        isBezierPathShape(element.outputShape))) return 'forward';
+    const kind = isBezierPathShape(element.outputShape) ? 'bezier'
         : element.outputShape instanceof Polyline2D ? 'polyline' : 'arc';
     const forward = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'forward', element });
     const reverse = getPatternPieceBoundaryEndpoints({ elementId: element.id, kind, direction: 'reverse', element });
