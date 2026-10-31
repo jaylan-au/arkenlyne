@@ -296,8 +296,26 @@ export class DesignFile {
     }
 
     public toJSONDataForSave(): Record<string, any> {
+        const usedToolIds = new Set<string>();
+        for (const element of this.designElements) {
+            if (element instanceof DrawnDesignElement) {
+                usedToolIds.add(element.drawingToolId);
+            } else if (element instanceof TransformOperationElement) {
+                usedToolIds.add(element.operationToolId);
+            }
+        }
+
+        const toolVersions: Record<string, number> = {};
+        for (const toolId of usedToolIds) {
+            const tool = this.designServices.toolLibrary.find(candidate => candidate.id === toolId);
+            if (tool && !tool.isMissingTool) {
+                toolVersions[toolId] = tool.version;
+            }
+        }
+
         return {
             formatVersion: 1,
+            toolVersions,
             designName: this.designName,
             layers: this.layers.map(layer => ({ layerName: layer.layerName, visible: layer.visible })),
             styles: this.styles.map(style => ({

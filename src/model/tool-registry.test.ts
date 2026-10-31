@@ -10,4 +10,8 @@ describe("createDefaultDrawingTools", () => {
             "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL"
         ]);
     });
+
+    it("assigns every built-in tool a positive version number", () => {
+        expect(createDefaultDrawingTools().every(tool => Number.isInteger(tool.version) && tool.version > 0)).toBe(true);
+    });
 });

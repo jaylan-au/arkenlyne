@@ -824,10 +824,19 @@ describe('PatternEngine design element clicks', () => {
         expect(savedDesign.designElements.map((element: any) => element.id)).toContain(alternateCenter.id);
         expect(savedDesign.designElements.find((element: any) => element.id === rotationOperation.id).referenceElementIds)
             .toContain(alternateCenter.id);
+        const usedToolIds = [...new Set<string>(savedDesign.designElements.flatMap((element: any) => {
+            if (element.type === 'drawn-design-element') return [element.drawingToolId];
+            if (element.type === 'transform-operation-element') return [element.operationToolId];
+            return [];
+        }))].sort();
+        expect(savedDesign.toolVersions).toEqual(Object.fromEntries(usedToolIds.map(toolId => [toolId, 1])));
+        savedDesign.toolVersions = Object.fromEntries(usedToolIds.map(toolId => [toolId, 999]));
         const restoredFile = DesignFile.fromJSONForLoad(
             savedDesign,
             restoredEngine.designServices
         );
+        expect(restoredFile.toJSONDataForSave().toolVersions)
+            .toEqual(Object.fromEntries(usedToolIds.map(toolId => [toolId, 1])));
         const restoredReflection = restoredFile.designElements.find(
             element => element instanceof TransformOperationElement && element.operationToolId === 'TREFLECT'
         ) as TransformOperationElement;

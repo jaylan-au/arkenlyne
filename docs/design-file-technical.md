@@ -16,6 +16,7 @@ The current writer emits `formatVersion: 1`. The top-level JSON object contains:
 | `printedOutputOptions` | Page size, margins, tiling, packing, and print options. |
 | `designBoards` | Board names and ID prefixes. |
 | `designElements` | Ordered design parameters, drawn elements, transforms, and pattern pieces. |
+| `toolVersions` | Numeric versions of registered drawing and transform tools used by the design. This diagnostic metadata is ignored when loading. |
 
 Each design element has a `type`, `id`, `name`, `description`, and `orderInDesign`. Elements on a
 board also store its `boardId`. The element type determines its other fields:

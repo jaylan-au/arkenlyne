@@ -260,6 +260,7 @@ export class DrawingToolParameter {
  */
 export abstract class DrawingTool {
     id: string;
+    version = 1;
     name!: string;
     description!: string;
     icon!: string;
