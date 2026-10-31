@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "secrets:scan": "gitleaks detect --source . --redact --config .gitleaks.toml",
     "dev": "vite",
     "build": "vite build && npm run docs:build",
     "docs:generate": "node scripts/generate-docs.mjs",

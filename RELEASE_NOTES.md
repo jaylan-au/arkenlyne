@@ -1,12 +1,14 @@
 # Release Notes
 
-## Unreleased
+## 1.0.0 - 2026-11-01
 
 ### Added
 
+- Added application-wide error handling with a recovery screen that preserves access to browser autosaves.
 - Added Translate And Rotate, with polar translation, optional rotation center, source-centroid fallback, and an option to translate the center.
 - Added expression and decimal support for associative transform parameters, including dependency-driven updates.
 - Added numeric versions to tools and save-time `toolVersions` metadata for tools used in a design; loading does not use this metadata.
+- Added a redacted Gitleaks scan for the working tree and Git history.
 
 ### Changed
 
