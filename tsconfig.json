@@ -17,5 +17,18 @@
       "@/*": ["./src/*"]      
 		}
 	},
-	"include": ["node_modules/vite/client.d.ts", "**/*", "src", "test"]
+	"include": [
+		"node_modules/vite/client.d.ts",
+		"src/**/*",
+		"test/**/*",
+		"vite.config.ts",
+		"docs/.vitepress/theme/**/*.ts"
+	],
+	"exclude": [
+		"dist",
+		"build",
+		"docs/.vitepress/cache",
+		"docs/.vitepress/dist",
+		"scripts"
+	]
 }
