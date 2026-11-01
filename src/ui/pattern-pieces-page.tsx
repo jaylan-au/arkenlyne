@@ -222,6 +222,31 @@ export class PatternPiecesPage extends Component<
         this.refresh();
     };
 
+    private updateSeamAllowanceEnabled = (enabled: boolean) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.seamAllowanceEnabled = enabled;
+        if (enabled && !this.getAvailableFeatureStyles().some(style => style.styleName === piece.seamAllowanceStyleName)) {
+            piece.seamAllowanceStyleName = this.getAvailableFeatureStyles()[0].styleName;
+        }
+        this.refresh();
+    };
+
+    private updateSeamAllowanceMeasurement = (field: 'seamAllowanceMm' | 'seamAllowanceCornerRadiusMm', value: string) => {
+        const piece = this.getSelectedPiece();
+        const measurement = Number(value);
+        if (!piece || !value.trim() || !Number.isFinite(measurement) || measurement < 0) return;
+        piece[field] = measurement;
+        this.refresh();
+    };
+
+    private updateSeamAllowanceStyle = (styleName: string) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.seamAllowanceStyleName = styleName;
+        this.refresh();
+    };
+
     private getEligibleGeometry(): DrawnDesignElement[] {
         return (this.props.patternEngine.currentDesignFile?.designElements ?? []).filter(
             (element): element is DrawnDesignElement =>
@@ -536,6 +561,10 @@ export class PatternPiecesPage extends Component<
         const validation = piece
             ? validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps)
             : undefined;
+        const seamAllowanceResult = piece?.getSeamAllowanceResult();
+        const selectedSeamAllowanceStyleName = piece && featureStyles.some(
+            style => style.styleName === piece.seamAllowanceStyleName
+        ) ? piece.seamAllowanceStyleName : featureStyles[0].styleName;
         const selectedItems = new Set(this.state.selectedItemIds);
         const pending = this.state.featurePicking;
         return (
@@ -659,6 +688,57 @@ export class PatternPiecesPage extends Component<
                                 {validation?.valid ? 'Closed boundary' : validation?.errors.map(error => <span key={error}>{error}</span>)}
                             </div>
                         </section>
+                        <section class="pattern-piece-section" aria-label="Seam allowance">
+                            <div class="pattern-piece-section-heading">
+                                <h2>Seam allowance</h2>
+                            </div>
+                            <label class="pattern-piece-visibility">
+                                <input
+                                    type="checkbox"
+                                    checked={piece.seamAllowanceEnabled}
+                                    onChange={event => this.updateSeamAllowanceEnabled((event.currentTarget as HTMLInputElement).checked)}
+                                />
+                                <span>Enable seam allowance</span>
+                            </label>
+                            {piece.seamAllowanceEnabled && (
+                                <>
+                                    <label class="pattern-piece-field">
+                                        <span>Allowance (mm)</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="any"
+                                            value={piece.seamAllowanceMm}
+                                            onInput={event => this.updateSeamAllowanceMeasurement('seamAllowanceMm', (event.currentTarget as HTMLInputElement).value)}
+                                        />
+                                    </label>
+                                    <label class="pattern-piece-field">
+                                        <span>Corner radius (mm)</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="any"
+                                            value={piece.seamAllowanceCornerRadiusMm}
+                                            onInput={event => this.updateSeamAllowanceMeasurement('seamAllowanceCornerRadiusMm', (event.currentTarget as HTMLInputElement).value)}
+                                        />
+                                    </label>
+                                    <label class="pattern-piece-field">
+                                        <span>Line style</span>
+                                        <select
+                                            value={selectedSeamAllowanceStyleName}
+                                            aria-label="Seam allowance line style"
+                                            onChange={event => this.updateSeamAllowanceStyle((event.currentTarget as HTMLSelectElement).value)}
+                                        >
+                                            {featureStyles.map(style => <option key={style.styleName} value={style.styleName}>{style.styleName}</option>)}
+                                        </select>
+                                    </label>
+                                    <p class="pattern-piece-prompt">The source boundary remains the seamline; the outward outline is the cutting line. A zero allowance leaves the boundary unchanged.</p>
+                                    {seamAllowanceResult?.error && (
+                                        <div class="pattern-boundary-status has-errors" role="alert">{seamAllowanceResult.error}</div>
+                                    )}
+                                </>
+                            )}
+                        </section>
                         <section class="pattern-piece-section">
                             <div class="pattern-piece-section-heading">
                                 <button type="button" class="pattern-piece-section-title" aria-expanded={!!this.state.selectedFeatureId} onClick={() => this.refresh({ selectedFeatureId: undefined })}>Internal lines</button>
@@ -724,7 +804,7 @@ export class PatternPiecesPage extends Component<
                             ) : <p class="pattern-piece-empty">No piece-specific lines.</p>}
                         </section>
                         {this.state.message && <p class="pattern-piece-message" role="status">{this.state.message}</p>}
-                        <button type="button" class="pattern-export-button" disabled={!validation?.valid} onClick={this.downloadSvg}>Download full-size SVG</button>
+                        <button type="button" class="pattern-export-button" disabled={!validation?.valid || !!seamAllowanceResult?.error} onClick={this.downloadSvg}>Download full-size SVG</button>
                     </div>
                 )}
             </main>

@@ -91,6 +91,10 @@ function describeElement(element: DesignElement): Record<string, unknown> {
             includeInPrint: element.includeInPrint,
             translationX: element.translationX,
             translationY: element.translationY,
+            seamAllowanceEnabled: element.seamAllowanceEnabled,
+            seamAllowanceMm: element.seamAllowanceMm,
+            seamAllowanceCornerRadiusMm: element.seamAllowanceCornerRadiusMm,
+            seamAllowanceStyleName: element.seamAllowanceStyleName,
             boundarySegments: toJsonValue(element.boundarySegments),
             features: toJsonValue(element.features)
         };
@@ -362,7 +366,11 @@ export function createBrowserAgentApi(engine: PatternEngine) {
             update: (id: string, changes: Record<string, unknown>) => withChange(() => {
                 const element = getElement(engine, id);
                 if (!(element instanceof PatternPieceElement)) throw new Error(`Element "${id}" is not a pattern piece.`);
-                const allowed = new Set(['name', 'quantity', 'visible', 'includeInPrint', 'translationX', 'translationY', 'boundarySegments', 'features']);
+                const allowed = new Set([
+                    'name', 'quantity', 'visible', 'includeInPrint', 'translationX', 'translationY',
+                    'seamAllowanceEnabled', 'seamAllowanceMm', 'seamAllowanceCornerRadiusMm',
+                    'seamAllowanceStyleName', 'boundarySegments', 'features'
+                ]);
                 for (const key of Object.keys(changes)) if (!allowed.has(key)) throw new Error(`Pattern piece field "${key}" cannot be updated through this API.`);
                 const updates: Partial<PatternPieceElement> = {};
                 if (changes.name !== undefined) {
@@ -385,6 +393,24 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                     if (changes[key] !== undefined) {
                         if (typeof changes[key] !== 'number' || !Number.isFinite(changes[key])) throw new Error(`Piece ${key} must be a finite number.`);
                         updates[key] = changes[key] as number;
+                    }
+                    if (changes.seamAllowanceEnabled !== undefined) {
+                        if (typeof changes.seamAllowanceEnabled !== 'boolean') throw new Error('Piece seam allowance enabled must be a boolean.');
+                        updates.seamAllowanceEnabled = changes.seamAllowanceEnabled;
+                    }
+                    for (const key of ['seamAllowanceMm', 'seamAllowanceCornerRadiusMm'] as const) {
+                        if (changes[key] !== undefined) {
+                            if (typeof changes[key] !== 'number' || !Number.isFinite(changes[key]) || changes[key] < 0) {
+                                throw new Error(`Piece ${key} must be a finite, nonnegative measurement.`);
+                            }
+                            updates[key] = changes[key] as number;
+                        }
+                    }
+                    if (changes.seamAllowanceStyleName !== undefined) {
+                        if (typeof changes.seamAllowanceStyleName !== 'string') {
+                            throw new Error('Piece seam allowance style name must be a string.');
+                        }
+                        updates.seamAllowanceStyleName = changes.seamAllowanceStyleName;
                     }
                 }
                 const allowGaps = engine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? true;

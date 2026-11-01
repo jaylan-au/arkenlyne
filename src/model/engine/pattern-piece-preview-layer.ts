@@ -69,13 +69,20 @@ export class PatternPiecePreviewLayer {
                 .attr('transform', `translate(${piece.translationX} ${piece.translationY})`)
                 .attr('cursor', 'move');
             if (paths.boundary) {
-                group.path(paths.boundary)
+                const seamAllowanceStyle = paths.seamAllowanceStyle;
+                const boundary = group.path(paths.boundary).fill('none').stroke({
+                    color: piece.id === selectedPieceId ? '#f2a27e' : seamAllowanceStyle?.lineColor ?? '#6ed0bb',
+                    width: piece.id === selectedPieceId ? 1 : seamAllowanceStyle?.lineWidth ?? 0.7,
+                    linejoin: 'round'
+                });
+                const dash = piece.id === selectedPieceId ? undefined : seamAllowanceStyle?.dashStyle;
+                if (dash) boundary.attr('stroke-dasharray', dash);
+            }
+            if (paths.seamLine) {
+                const seamLine = group.path(paths.seamLine)
                     .fill('none')
-                    .stroke({
-                        color: piece.id === selectedPieceId ? '#f2a27e' : '#6ed0bb',
-                        width: piece.id === selectedPieceId ? 1 : 0.7,
-                        linejoin: 'round'
-                    });
+                    .stroke({ color: '#172321', width: 0.25, linejoin: 'round' });
+                seamLine.attr('stroke-dasharray', '2 2');
             }
             for (const feature of paths.features) {
                 const featureGroup = group.group()

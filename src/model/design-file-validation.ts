@@ -122,6 +122,18 @@ function checkElement(
         if (checkArray(element.boundarySegments, `${path}.boundarySegments`, false, add)) {
             checkPathItems(element.boundarySegments, `${path}.boundarySegments`, add, references);
         }
+        if (element.seamAllowanceEnabled !== undefined && typeof element.seamAllowanceEnabled !== 'boolean') {
+            add(`${path}.seamAllowanceEnabled`, 'Must be a boolean.');
+        }
+        for (const field of ['seamAllowanceMm', 'seamAllowanceCornerRadiusMm'] as const) {
+            if (element[field] !== undefined &&
+                (typeof element[field] !== 'number' || !Number.isFinite(element[field]) || element[field] < 0)) {
+                add(`${path}.${field}`, 'Must be a finite, nonnegative measurement.');
+            }
+        }
+        if (element.seamAllowanceStyleName !== undefined && typeof element.seamAllowanceStyleName !== 'string') {
+            add(`${path}.seamAllowanceStyleName`, 'Must be a string.');
+        }
         if (checkArray(element.features, `${path}.features`, false, add)) {
             element.features.forEach((feature: unknown, index: number) => {
                 const featurePath = `${path}.features[${index}]`;

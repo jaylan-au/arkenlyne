@@ -19,6 +19,7 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@svgdotjs/svg.js": "^3.2.8",
+    "clipper-lib": "^6.4.2",
     "jspdf": "^4.2.1",
     "mathjs": "^15.2.0",
     "mitt": "^3.0.1",
@@ -27,6 +28,7 @@
     "svg2pdf.js": "^2.8.1"
   },
   "devDependencies": {
+    "@types/clipper-lib": "^6.4.0",
     "@preact/preset-vite": "^2.9.3",
     "fake-indexeddb": "^6.2.5",
     "sass-embedded": "^1.104.1",

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added optional pattern-piece seam allowances with outward cut outlines, configurable corner rounding, named line styles, and print-layout bounds support.
 - Added the Line Segment drawing tool for creating a line path between two reference points.
 - Added application-wide error handling with a recovery screen that preserves access to browser autosaves.
 - Added Translate And Rotate, with polar translation, optional rotation center, source-centroid fallback, and an option to translate the center.

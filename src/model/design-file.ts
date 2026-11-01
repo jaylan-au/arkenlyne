@@ -417,6 +417,10 @@ export class DesignFile {
                     includeInPrint: element.includeInPrint ?? true,
                     translationX: element.translationX ?? 0,
                     translationY: element.translationY ?? 0,
+                    seamAllowanceEnabled: element.seamAllowanceEnabled ?? false,
+                    seamAllowanceMm: element.seamAllowanceMm ?? 0,
+                    seamAllowanceCornerRadiusMm: element.seamAllowanceCornerRadiusMm ?? 0,
+                    seamAllowanceStyleName: element.seamAllowanceStyleName ?? 'Black',
                     features: (element.features ?? []).map((feature: any) => ({
                         id: feature.id,
                         role: feature.role,

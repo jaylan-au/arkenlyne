@@ -77,6 +77,35 @@ describe('browser agent API opt-in', () => {
         expect(piece.quantity).toBe(1);
     });
 
+    it('exposes and updates seam allowance settings on pattern pieces', () => {
+        const piece = new PatternPieceElement({ id: 'A-1', name: 'Piece' });
+        const engine = {
+            currentDesignFile: {
+                designElements: [piece],
+                printedOutputOptions: { allowLargePatternPieceGaps: false }
+            }
+        } as unknown as PatternEngine;
+        const api = createBrowserAgentApi(engine);
+
+        const result = api.pieces.update(piece.id, {
+            seamAllowanceEnabled: true,
+            seamAllowanceMm: 8,
+            seamAllowanceCornerRadiusMm: 2,
+            seamAllowanceStyleName: 'Dashed'
+        });
+
+        expect(result).toMatchObject({
+            ok: true,
+            value: {
+                seamAllowanceEnabled: true,
+                seamAllowanceMm: 8,
+                seamAllowanceCornerRadiusMm: 2,
+                seamAllowanceStyleName: 'Dashed'
+            }
+        });
+        expect(piece.getSeamAllowanceResult().error).toBe('The cut boundary cannot produce a closed seam allowance.');
+    });
+
     it('accepts Bézier paths for piece boundaries and internal features', () => {
         const start = new DrawnDesignElement({ id: 'start', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'start') });
         const end = new DrawnDesignElement({ id: 'end', outputShape: new ReferencePoint2D(new Point2D(10, 0), 'end') });

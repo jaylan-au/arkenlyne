@@ -18,8 +18,8 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
-import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
+import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
@@ -369,7 +369,177 @@ describe('Pattern piece fold and stitch path validation', () => {
     });
 });
 
+describe('Pattern piece seam allowance', () => {
+    const squareBoundary = (prefix: string, size = 10) => [
+        pointItem(`${prefix}-a`, new Point2D(0, 0)),
+        pointItem(`${prefix}-b`, new Point2D(size, 0)),
+        pointItem(`${prefix}-c`, new Point2D(size, size)),
+        pointItem(`${prefix}-d`, new Point2D(0, size))
+    ];
+
+    it('defaults off and skips generation when disabled or the allowance is zero', () => {
+        const boundarySegments = squareBoundary('square');
+        const piece = new PatternPieceElement({ id: 'piece', boundarySegments });
+        const originalBounds = piece.getBoundingBox()!;
+
+        expect(piece.seamAllowanceEnabled).toBe(false);
+        expect(piece.seamAllowanceMm).toBe(0);
+        expect(piece.getSeamAllowanceResult()).toEqual({ outlines: [] });
+
+        piece.seamAllowanceEnabled = true;
+        piece.seamAllowanceMm = 0;
+        expect(piece.getSeamAllowanceResult()).toEqual({ outlines: [] });
+        expect(piece.getBoundingBox()).toEqual(originalBounds);
+    });
+
+    it('creates an outward cut outline, applies rounding, styles it, and expands bounds', () => {
+        const style = new DesignStyle({
+            styleName: 'Allowance dashed',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#123456', lineWidth: 0.6, dashStyle: '2 1' })
+        });
+        const piece = new PatternPieceElement({
+            id: 'piece',
+            name: 'Allowance test',
+            boundarySegments: squareBoundary('square'),
+            seamAllowanceEnabled: true,
+            seamAllowanceMm: 2,
+            seamAllowanceCornerRadiusMm: 1,
+            seamAllowanceStyleName: style.styleName
+        });
+
+        const result = piece.getSeamAllowanceResult();
+        const bounds = piece.getBoundingBox()!;
+        const paths = getPatternPiecePreviewPaths(piece, [style]);
+        const boundarySvg = renderPatternPieceBoundarySvg(paths);
+
+        expect(result.error).toBeUndefined();
+        expect(result.outlines).toHaveLength(1);
+        expect(result.outlines[0].segments.length).toBeGreaterThan(4);
+        expect(bounds.min.x).toBeCloseTo(-2, 2);
+        expect(bounds.min.y).toBeCloseTo(-2, 2);
+        expect(bounds.max.x).toBeCloseTo(12, 2);
+        expect(bounds.max.y).toBeCloseTo(12, 2);
+        expect(paths.seamLine).toBeDefined();
+        expect(paths.seamAllowanceStyle).toBe(style.styleDescriptor);
+        expect(boundarySvg).toContain('data-role="cut"');
+        expect(boundarySvg).toContain('data-role="seamline"');
+        expect(boundarySvg).toContain('stroke="#123456"');
+        expect(boundarySvg).toContain('stroke-dasharray="2 1"');
+        expect(exportPatternPieceSvg(piece, false, [style])).toContain('data-role="seamline"');
+    });
+
+    it('resolves a concave offset that closes a narrow notch', () => {
+        const coordinates = [
+            [0, 0], [20, 0], [20, 20], [12, 20],
+            [12, 4], [8, 4], [8, 20], [0, 20]
+        ];
+        const piece = new PatternPieceElement({
+            id: 'notched',
+            boundarySegments: coordinates.map(([x, y], index) =>
+                pointItem(`notched-${index}`, new Point2D(x, y))
+            ),
+            seamAllowanceEnabled: true,
+            seamAllowanceMm: 3
+        });
+
+        const result = piece.getSeamAllowanceResult();
+
+        expect(result.error).toBeUndefined();
+        expect(result.outlines).toHaveLength(1);
+        expect(result.outlines[0].getBoundingBox().min.x).toBeCloseTo(-3, 2);
+        expect(result.outlines[0].getBoundingBox().max.x).toBeCloseTo(23, 2);
+    });
+
+    it('offsets polyline, arc, cubic Bézier, and Catmull-Rom boundary segments', () => {
+        const firstPoint = pointItem('curve-start', new Point2D(0, 0));
+        const secondPoint = pointItem('curve-corner', new Point2D(10, 0));
+        const endPoint = pointItem('curve-end', new Point2D(10, 10));
+        const lastPoint = pointItem('curve-last', new Point2D(0, 10));
+        const polyline = polylineItem('polyline-side', new Polyline2D(
+            new Point2D(0, 0),
+            new Point2D(10, 0),
+            [new Line2D(new Point2D(0, 0), new Point2D(10, 0))]
+        ));
+        const arc = arcItem('arc-side', new Arc2D(new Point2D(5, 5), Math.SQRT1_2 * 10, -45, 45));
+        const bezier = bezierItem('bezier-side', new CubicBezier2D(
+            new Point2D(10, 0),
+            new Point2D(14, 0),
+            new Point2D(14, 10),
+            new Point2D(10, 10)
+        ));
+        const splineElement = new DrawnDesignElement({
+            id: 'spline-side',
+            outputShape: new CatmullRomSpline2D([
+                new Point2D(10, 0), new Point2D(14, 0), new Point2D(14, 10), new Point2D(10, 10)
+            ], 0.5)
+        });
+        const splineItem: PatternPiecePathItem = {
+            elementId: splineElement.id,
+            kind: 'bezier',
+            direction: 'forward',
+            element: splineElement
+        };
+        const boundaries = [
+            [firstPoint, polyline, arc, lastPoint],
+            [firstPoint, secondPoint, bezier, lastPoint],
+            [firstPoint, secondPoint, splineItem, lastPoint]
+        ];
+
+        for (const boundarySegments of boundaries) {
+            const piece = new PatternPieceElement({
+                id: 'curved-piece',
+                boundarySegments,
+                seamAllowanceEnabled: true,
+                seamAllowanceMm: 1
+            });
+            expect(piece.getSeamAllowanceResult().error).toBeUndefined();
+            expect(piece.getSeamAllowanceResult().outlines.length).toBeGreaterThan(0);
+        }
+    });
+});
+
 describe('PatternPieceElement persistence', () => {
+    it('defaults legacy pieces to seam allowance off and persists enabled settings', () => {
+        const services = new DesignServicesContainer();
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const piece = file.addPatternPieceElement('Piece', board);
+        const json = file.toJSONDataForSave() as any;
+        const savedPiece = json.designElements.find((element: any) => element.id === piece.id);
+        delete savedPiece.seamAllowanceEnabled;
+        delete savedPiece.seamAllowanceMm;
+        delete savedPiece.seamAllowanceCornerRadiusMm;
+        delete savedPiece.seamAllowanceStyleName;
+
+        const restored = DesignFile.fromJSONForLoad(json, new DesignServicesContainer());
+        const restoredPiece = restored.designElements.find(element =>
+            element instanceof PatternPieceElement
+        ) as PatternPieceElement;
+
+        expect(restoredPiece.seamAllowanceEnabled).toBe(false);
+        expect(restoredPiece.seamAllowanceMm).toBe(0);
+        expect(restoredPiece.seamAllowanceCornerRadiusMm).toBe(0);
+
+        restoredPiece.seamAllowanceEnabled = true;
+        restoredPiece.seamAllowanceMm = 8;
+        restoredPiece.seamAllowanceCornerRadiusMm = 2;
+        restoredPiece.seamAllowanceStyleName = 'Dashed';
+        const roundTripped = DesignFile.fromJSONForLoad(
+            restored.toJSONForSave(),
+            new DesignServicesContainer()
+        );
+        const roundTrippedPiece = roundTripped.designElements.find(element =>
+            element instanceof PatternPieceElement
+        ) as PatternPieceElement;
+
+        expect(roundTrippedPiece).toMatchObject({
+            seamAllowanceEnabled: true,
+            seamAllowanceMm: 8,
+            seamAllowanceCornerRadiusMm: 2,
+            seamAllowanceStyleName: 'Dashed'
+        });
+    });
+
     it('restores line-segment output as a polyline path', () => {
         const pointTool = new ToolPointAbsolute('TPA');
         const lineTool = new ToolLineSegment('TLSEG');

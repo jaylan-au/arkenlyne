@@ -32,6 +32,16 @@ export type PatternPieceFeaturePreview = {
     | { kind: 'text' | 'marker'; element: DrawnDesignElement }
 );
 
+export type PatternPiecePreviewPaths = {
+    boundary: string;
+    seamLine?: string;
+    seamAllowanceStyle?: LineStyleDescriptor;
+    seamAllowanceStyleName?: string;
+    seamAllowanceOutlines?: Polyline2D[];
+    seamAllowanceError?: string;
+    features: PatternPieceFeaturePreview[];
+};
+
 function format(value: number): string {
     return Number(value.toFixed(4)).toString();
 }
@@ -136,12 +146,25 @@ function getFeatureStyle(feature: PatternPieceFeature, styles: DesignStyle[]): L
     return feature.role ? LEGACY_FEATURE_STYLES[feature.role] : DEFAULT_INTERNAL_LINE_STYLE;
 }
 
-export function getPatternPiecePreviewPaths(piece: PatternPieceElement, styles: DesignStyle[] = []): {
-    boundary: string;
-    features: PatternPieceFeaturePreview[];
-} {
+export function getPatternPiecePreviewPaths(
+    piece: PatternPieceElement,
+    styles: DesignStyle[] = []
+): PatternPiecePreviewPaths {
+    const seamAllowance = piece.getSeamAllowanceResult();
+    const boundary = piece.boundarySegments.length ? getPathData(piece.boundarySegments, true) : '';
+    const seamAllowanceEnabled = piece.seamAllowanceEnabled && piece.seamAllowanceMm > 0;
+    const seamAllowanceStyle = seamAllowanceEnabled && !seamAllowance.error
+        ? styles.find(style => style.styleName === piece.seamAllowanceStyleName)?.styleDescriptor ?? DEFAULT_INTERNAL_LINE_STYLE
+        : undefined;
     return {
-        boundary: piece.boundarySegments.length ? getPathData(piece.boundarySegments, true) : '',
+        boundary: seamAllowanceEnabled && !seamAllowance.error
+            ? seamAllowance.outlines.map(outline => outline.pathString).join(' ')
+            : boundary,
+        seamLine: seamAllowanceEnabled && !seamAllowance.error ? boundary : undefined,
+        seamAllowanceStyle,
+        seamAllowanceStyleName: seamAllowanceEnabled ? piece.seamAllowanceStyleName : undefined,
+        seamAllowanceOutlines: seamAllowanceEnabled && !seamAllowance.error ? seamAllowance.outlines : undefined,
+        seamAllowanceError: seamAllowance.error,
         features: piece.features
             .filter(feature => feature.pathItems.length > 0)
             .map(feature => {
@@ -165,6 +188,22 @@ export function getPatternPiecePreviewPaths(piece: PatternPieceElement, styles: 
                 };
             })
     };
+}
+
+export function renderPatternPieceBoundarySvg(paths: PatternPiecePreviewPaths): string {
+    if (!paths.seamAllowanceStyle) {
+        return `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
+    }
+    const style = paths.seamAllowanceStyle;
+    const dashAttribute = style.dashStyle ? ` stroke-dasharray="${escapeXml(style.dashStyle)}"` : '';
+    const styleAttribute = paths.seamAllowanceStyleName
+        ? ` data-style="${escapeXml(paths.seamAllowanceStyleName)}"`
+        : '';
+    const cutLine = `<path data-role="cut"${styleAttribute} d="${paths.boundary}" fill="none" stroke="${escapeXml(style.lineColor)}" stroke-width="${format(style.lineWidth)}" stroke-linejoin="round"${dashAttribute}/>`;
+    const seamLine = paths.seamLine
+        ? `<path data-role="seamline" d="${paths.seamLine}" fill="none" stroke="#172321" stroke-width="0.25" stroke-dasharray="2 2" stroke-linejoin="round"/>`
+        : '';
+    return `${cutLine}${seamLine}`;
 }
 
 function renderText(text: Text2D, textFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'>): string {
@@ -211,8 +250,16 @@ function angleIsOnArc(angle: number, start: number, direction: number, sweep: nu
     return progress <= sweep + 1e-8;
 }
 
-function collectPiecePoints(piece: PatternPieceElement, textFontSizeMm: number): Point2D[] {
+function collectPiecePoints(
+    piece: PatternPieceElement,
+    textFontSizeMm: number,
+    seamAllowanceOutlines: Polyline2D[] = []
+): Point2D[] {
     const points: Point2D[] = [];
+    for (const outline of seamAllowanceOutlines) {
+        const bounds = outline.getBoundingBox();
+        points.push(bounds.min, bounds.max);
+    }
     for (const item of [
         ...piece.boundarySegments,
         ...piece.features.flatMap(feature => feature.pathItems ?? [])
@@ -268,7 +315,9 @@ export function exportPatternPieceSvg(
         throw new Error('Piece quantity must be a positive whole number.');
     }
 
-    const points = collectPiecePoints(piece, textElementFontFormat.sizeMm);
+    const previewPaths = getPatternPiecePreviewPaths(piece, styles);
+    if (previewPaths.seamAllowanceError) throw new Error(previewPaths.seamAllowanceError);
+    const points = collectPiecePoints(piece, textElementFontFormat.sizeMm, previewPaths.seamAllowanceOutlines);
     if (!points.length) throw new Error('The piece has no printable geometry.');
     const minX = Math.min(...points.map(point => point.x));
     const minY = Math.min(...points.map(point => point.y));
@@ -282,13 +331,13 @@ export function exportPatternPieceSvg(
     );
     const drawingHeight = MARGIN_MM * 2 + pieceHeight;
     const outputHeight = drawingHeight + 8;
-    const path = getPathData(piece.boundarySegments, true);
+    const boundarySvg = renderPatternPieceBoundarySvg(previewPaths);
     const copies = Array.from({ length: piece.quantity }, (_, index) => {
         const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;
         const offsetY = MARGIN_MM - minY;
-        return `<g transform="translate(${format(offsetX)} ${format(offsetY)})" data-copy="${index + 1}"><path d="${path}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/></g>`;
+        return `<g transform="translate(${format(offsetX)} ${format(offsetY)})" data-copy="${index + 1}">${boundarySvg}</g>`;
     }).join('');
-    const previewFeatures = getPatternPiecePreviewPaths(piece, styles).features;
+    const previewFeatures = previewPaths.features;
     const featureLines = previewFeatures.map(feature => {
             const copiesForFeature = Array.from({ length: piece.quantity }, (_, index) => {
                 const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;

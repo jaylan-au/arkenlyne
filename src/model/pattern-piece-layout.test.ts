@@ -61,6 +61,33 @@ function sourceJsonPieceFixture(): PatternPieceElement[] {
 }
 
 describe('Pattern piece print layout', () => {
+    it('includes an enabled seam allowance in packed piece bounds', () => {
+        const style = new DesignStyle({
+            styleName: 'Allowance',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#123456', lineWidth: 0.5 })
+        });
+        const piece = rectanglePiece('allowance', 20, 30);
+        piece.seamAllowanceEnabled = true;
+        piece.seamAllowanceMm = 4;
+        piece.seamAllowanceStyleName = style.styleName;
+
+        const bounds = piece.getBoundingBox()!;
+        const layout = buildPatternPiecePrintLayout([piece], new PrintedOutputOptions());
+        const placement = layout.placements[0];
+        const printSvg = exportPatternPrintLayoutSvg([piece], layout, [style]);
+
+        expect(layout.invalidPieces).toEqual([]);
+        expect(bounds.min.x).toBeCloseTo(-4);
+        expect(bounds.min.y).toBeCloseTo(-4);
+        expect(bounds.max.x).toBeCloseTo(24);
+        expect(bounds.max.y).toBeCloseTo(34);
+        expect(placement.boundsMinX).toBeCloseTo(-4);
+        expect(placement.boundsMinY).toBeCloseTo(-4);
+        expect([placement.width, placement.height].sort((a, b) => a - b).map(Math.round)).toEqual([28, 38]);
+        expect(printSvg).toContain('data-role="seamline"');
+        expect(printSvg).toContain('stroke="#123456"');
+    });
+
     it('keeps the supplied shared-chain pieces apart in packed print placement', () => {
         const pieces = sourceJsonPieceFixture();
         const firstBounds = pieces[0].getBoundingBox()!;

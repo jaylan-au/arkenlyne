@@ -32,6 +32,25 @@ describe('validateDesignFileData', () => {
         expect(validateDesignFileData(validFile())).toEqual([]);
     });
 
+    it('accepts legacy pieces without seam allowance fields and validates optional settings', () => {
+        const data = validFile();
+        const piece = data.designElements[1] as any;
+        piece.seamAllowanceEnabled = true;
+        piece.seamAllowanceMm = 8;
+        piece.seamAllowanceCornerRadiusMm = 2;
+        piece.seamAllowanceStyleName = 'Black';
+        expect(validateDesignFileData(data)).toEqual([]);
+
+        piece.seamAllowanceMm = -1;
+        piece.seamAllowanceCornerRadiusMm = Infinity;
+        piece.seamAllowanceEnabled = 'true';
+        expect(pathsOf(data)).toEqual([
+            'designElements[1].seamAllowanceEnabled',
+            'designElements[1].seamAllowanceMm',
+            'designElements[1].seamAllowanceCornerRadiusMm'
+        ]);
+    });
+
     it('accepts files without formatVersion (legacy format)', () => {
         const { formatVersion, ...legacy } = validFile();
         expect(validateDesignFileData(legacy)).toEqual([]);

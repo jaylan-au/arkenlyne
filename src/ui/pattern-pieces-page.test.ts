@@ -1,11 +1,42 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Point2D } from '../model/geometry';
-import { PatternPieceElement, DrawnDesignElement } from '../model/model';
+import { DesignStyle, LineStyleDescriptor, PatternPieceElement, DrawnDesignElement } from '../model/model';
 import { Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
 import { ToolArcWaveBetweenPoints, ToolLineSegment } from '../model/tools';
 import { PatternPiecesPage } from './pattern-pieces-page';
 
 describe('pattern piece internal-line picker', () => {
+    it('keeps seam allowance off by default and allows the zero value to skip generation', () => {
+        const style = new DesignStyle({
+            styleName: 'Stitching',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#123456' })
+        });
+        const piece = new PatternPieceElement({ id: 'piece-1' });
+        const patternEngine = {
+            currentDesignBoard: undefined,
+            currentDesignFile: {
+                designElements: [piece],
+                getStyles: () => [style]
+            }
+        };
+        const page = new PatternPiecesPage({ patternEngine } as never);
+        page.state = { ...page.state, selectedPieceId: piece.id };
+        page.setState = ((update: any) => {
+            page.state = {
+                ...page.state,
+                ...(typeof update === 'function' ? update(page.state, page.props) : update)
+            };
+        }) as typeof page.setState;
+
+        expect(piece.seamAllowanceEnabled).toBe(false);
+        (page as any).updateSeamAllowanceEnabled(true);
+        (page as any).updateSeamAllowanceMeasurement('seamAllowanceMm', '0');
+
+        expect(piece.seamAllowanceEnabled).toBe(true);
+        expect(piece.seamAllowanceStyleName).toBe('Stitching');
+        expect(piece.getSeamAllowanceResult()).toEqual({ outlines: [] });
+    });
+
     it('selects line segments as reversible boundary and internal paths', () => {
         const start = new DrawnDesignElement({ id: 'line-start' });
         start.setReferencePoint(new Point2D(0, 0));

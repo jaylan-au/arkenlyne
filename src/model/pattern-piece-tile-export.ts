@@ -1,5 +1,5 @@
 import { DesignStyle, FontFaceProperties, PatternPieceElement, PrintedOutputOptions } from './model';
-import { getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
+import { getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
 import {
     PatternPrintLayout,
     PRINT_PAGE_CALIBRATION_GUTTER_MM
@@ -50,7 +50,8 @@ function renderPlacedPiece(
     textElementFontFormat?: FontFaceProperties
 ): string {
     const paths = getPatternPiecePreviewPaths(piece, styles);
-    const boundary = `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
+    if (paths.seamAllowanceError) throw new Error(paths.seamAllowanceError);
+    const boundary = renderPatternPieceBoundarySvg(paths);
     const features = paths.features.map(feature => {
         return renderPatternPieceFeatureSvg(feature, textElementFontFormat);
     }).join('');

@@ -42,6 +42,18 @@ Choose **Remove** to remove an item from this piece's boundary. This does not de
 element from the design. To delete a source element, return to **Design**; elements used by other
 elements may not be deletable until those dependencies are removed.
 
+## Add a Seam Allowance
+
+Seam allowance is optional and is off by default, including for pieces loaded from older design
+files. Enable it in the piece editor to create an outward cutting outline around the existing
+boundary; the original boundary remains visible and prints as the seamline. An allowance of `0 mm`
+also skips offset generation.
+
+Enter the allowance distance and an optional corner radius. A zero corner radius keeps sharp
+corners; a positive radius rounds offset corners, limited by the adjacent edge lengths. Choose a
+line style from the shared design styles to apply to the offset cutting outline. Self-intersections
+created by the offset are resolved before the outline is previewed, exported, or packed for print.
+
 ## Add Internal Lines and Details
 
 Internal lines are paths printed inside the cut outline. They can reuse existing geometry, so create

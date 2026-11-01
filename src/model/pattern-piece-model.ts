@@ -4,6 +4,8 @@ import type { DesignServicesContainer } from "./design-services";
 import type { DrawnDesignElement } from "./model";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { Arc2D, getShapeBoundingBox, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from "./shapes";
+import { createPatternPieceSeamAllowance } from "./pattern-piece-seam-allowance";
+import type { PatternPieceSeamAllowanceResult } from "./pattern-piece-seam-allowance";
 
 export type PatternPieceBoundaryDirection = 'forward' | 'reverse';
 
@@ -36,6 +38,10 @@ export class PatternPieceElement extends DesignElement {
     translationX = 0;
     translationY = 0;
     features: PatternPieceFeature[] = [];
+    seamAllowanceEnabled = false;
+    seamAllowanceMm = 0;
+    seamAllowanceCornerRadiusMm = 0;
+    seamAllowanceStyleName = 'Black';
 
     constructor(init?: Partial<PatternPieceElement>) {
         super(init);
@@ -46,6 +52,10 @@ export class PatternPieceElement extends DesignElement {
         this.translationX = init?.translationX ?? 0;
         this.translationY = init?.translationY ?? 0;
         this.features = init?.features ?? [];
+        this.seamAllowanceEnabled = init?.seamAllowanceEnabled ?? false;
+        this.seamAllowanceMm = init?.seamAllowanceMm ?? 0;
+        this.seamAllowanceCornerRadiusMm = init?.seamAllowanceCornerRadiusMm ?? 0;
+        this.seamAllowanceStyleName = init?.seamAllowanceStyleName ?? 'Black';
     }
 
     public setBoundarySegments(segments: PatternPiecePathItem[]): void {
@@ -56,6 +66,15 @@ export class PatternPieceElement extends DesignElement {
         this.features = this.features.map(feature => feature.id === featureId
             ? { ...feature, pathItems: pathItems.map(item => ({ ...item })) }
             : feature
+        );
+    }
+
+    public getSeamAllowanceResult(): PatternPieceSeamAllowanceResult {
+        if (!this.seamAllowanceEnabled || this.seamAllowanceMm === 0) return { outlines: [] };
+        return createPatternPieceSeamAllowance(
+            this.boundarySegments,
+            this.seamAllowanceMm,
+            this.seamAllowanceCornerRadiusMm
         );
     }
 
@@ -100,6 +119,10 @@ export class PatternPieceElement extends DesignElement {
             }
         }
 
+        const seamAllowance = this.getSeamAllowanceResult();
+        if (seamAllowance.error) return undefined;
+        bounds.push(...seamAllowance.outlines.map(outline => outline.getBoundingBox()));
+
         return new BoundingBox2D(
             new Point2D(Math.min(...bounds.map(box => box.min.x)), Math.min(...bounds.map(box => box.min.y))),
             new Point2D(Math.max(...bounds.map(box => box.max.x)), Math.max(...bounds.map(box => box.max.y)))
@@ -136,6 +159,10 @@ export class PatternPieceElement extends DesignElement {
             includeInPrint: this.includeInPrint,
             translationX: this.translationX,
             translationY: this.translationY,
+            seamAllowanceEnabled: this.seamAllowanceEnabled,
+            seamAllowanceMm: this.seamAllowanceMm,
+            seamAllowanceCornerRadiusMm: this.seamAllowanceCornerRadiusMm,
+            seamAllowanceStyleName: this.seamAllowanceStyleName,
             features: this.features.map(feature => ({
                 id: feature.id,
                 role: feature.role,

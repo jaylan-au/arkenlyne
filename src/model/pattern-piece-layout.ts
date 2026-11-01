@@ -429,6 +429,8 @@ export function buildPatternPiecePrintLayout(
                 validatePatternPieceFeaturePath(feature.pathItems, 1, options.allowLargePatternPieceGaps).errors
             )
         ];
+        const seamAllowance = piece.getSeamAllowanceResult();
+        if (seamAllowance.error) errors.push(seamAllowance.error);
         const bounds = piece.getBoundingBox(textFontSizeMm);
         if (!bounds) errors.push('Piece has no usable geometry bounds.');
         if (options.printPieceCopies && (!Number.isInteger(piece.quantity) || piece.quantity < 1)) {
