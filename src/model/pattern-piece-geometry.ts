@@ -5,7 +5,7 @@ import {
 } from './model';
 import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 
-function isCurvePathKind(kind: PatternPiecePathItem['kind']): boolean {
+function isPathKind(kind: PatternPiecePathItem['kind']): boolean {
     return kind === 'arc' || kind === 'polyline' || kind === 'bezier';
 }
 
@@ -105,35 +105,36 @@ export function validatePatternPieceBoundary(
 
     const seen = new Set<string>();
     let pointCount = 0;
-    let curveCount = 0;
+    let pathCount = 0;
     items.forEach((item, index) => {
         if (seen.has(item.elementId)) errors.push(`Boundary item ${index + 1} is duplicated.`);
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
-        if (isCurvePathKind(item.kind)) curveCount++;
+        if (isPathKind(item.kind)) pathCount++;
         if (!getPatternPieceBoundaryEndpoints(item)) {
             errors.push(`Boundary item ${index + 1} must reference a point or path design element.`);
         }
     });
-    if (pointCount < 2) errors.push('A cut boundary needs at least two reference-point vertices.');
-    if (pointCount < 3 && curveCount === 0) errors.push('A cut boundary needs at least three point vertices or a curve.');
+    if (pointCount + pathCount < 3) {
+        errors.push(pointCount < 2 && pathCount < 2
+            ? 'A cut boundary needs at least two reference-point vertices or connected path segments.'
+            : 'A cut boundary needs at least three point vertices or path segments.');
+    }
     if (errors.length) return { valid: false, errors };
 
-    if (items[0].kind !== 'point') {
-        return { valid: false, errors: ['Start the cut boundary with a reference-point vertex.'] };
-    }
-    let current = getPatternPieceBoundaryEndpoints(items[0])!.end;
-    for (let index = 1; index < items.length; index++) {
+    const firstEndpoints = getPatternPieceBoundaryEndpoints(items[0])!;
+    let current = firstEndpoints.start;
+    for (let index = 0; index < items.length; index++) {
         const item = items[index];
         const endpoints = getPatternPieceBoundaryEndpoints(item)!;
-        if (isCurvePathKind(item.kind)) {
+        if (isPathKind(item.kind)) {
             const gap = distanceBetweenPoints(current, endpoints.start);
             if (gap > tolerance && !allowGaps) {
                 errors.push(`Path ${item.element?.name ?? item.elementId} does not meet the previous boundary item (${gap.toFixed(2)} mm gap).`);
             }
             current = endpoints.end;
         } else {
-            if (isCurvePathKind(items[index - 1].kind)) {
+            if (index > 0 && isPathKind(items[index - 1].kind)) {
                 const gap = distanceBetweenPoints(current, endpoints.start);
                 if (gap > tolerance && !allowGaps) {
                     errors.push(`Path ${items[index - 1].element?.name ?? items[index - 1].elementId} does not meet point ${item.element?.name ?? item.elementId} (${gap.toFixed(2)} mm gap).`);
@@ -143,8 +144,8 @@ export function validatePatternPieceBoundary(
         }
     }
 
-    if (isCurvePathKind(items[items.length - 1].kind)) {
-        const closingGap = distanceBetweenPoints(current, getPatternPieceBoundaryEndpoints(items[0])!.start);
+    if (isPathKind(items[items.length - 1].kind)) {
+        const closingGap = distanceBetweenPoints(current, firstEndpoints.start);
         if (closingGap > tolerance && !allowGaps) {
             errors.push(`The closing path does not meet the first point (${closingGap.toFixed(2)} mm gap).`);
         }
@@ -162,13 +163,13 @@ export function validatePatternPieceFeaturePath(
     const errors: string[] = [];
     const seen = new Set<string>();
     let pointCount = 0;
-    let curveCount = 0;
+    let pathCount = 0;
     const standaloneItems = items.filter(item => item.kind === 'text' || item.kind === 'marker');
     for (const item of items) {
         if (seen.has(item.elementId)) errors.push(`Feature item ${item.elementId} is duplicated.`);
         seen.add(item.elementId);
         if (item.kind === 'point') pointCount++;
-        if (isCurvePathKind(item.kind)) curveCount++;
+        if (isPathKind(item.kind)) pathCount++;
         const shape = item.element?.outputShape;
         const isStandalone = item.kind === 'text' && shape instanceof Text2D ||
             item.kind === 'marker' && isPrintedMarkerPointShape(shape);
@@ -182,23 +183,20 @@ export function validatePatternPieceFeaturePath(
             ? { valid: true, errors: [] }
             : { valid: false, errors: ['A text label or printed marker must be the only item in its feature.'] };
     }
-    if (items.length === 1 && isCurvePathKind(items[0].kind)) return { valid: true, errors: [] };
-    if (!curveCount && pointCount < 2) {
+    if (items.length === 1 && isPathKind(items[0].kind)) return { valid: true, errors: [] };
+    if (!pathCount && pointCount < 2) {
         return { valid: false, errors: ['Select at least two reference points, or one curve, for this feature.'] };
-    }
-    if (pointCount === 0) {
-        return { valid: false, errors: ['A multi-item curve path needs a reference-point element.'] };
     }
 
     for (let index = 1; index < items.length; index++) {
         const previous = items[index - 1];
         const current = items[index];
-        if (!isCurvePathKind(previous.kind) && !isCurvePathKind(current.kind)) continue;
+        if (!isPathKind(previous.kind) && !isPathKind(current.kind)) continue;
         const previousEnd = getPatternPieceBoundaryEndpoints(previous)!.end;
         const currentStart = getPatternPieceBoundaryEndpoints(current)!.start;
         const gap = distanceBetweenPoints(previousEnd, currentStart);
         if (gap > tolerance && !allowGaps) {
-            errors.push(`Feature path ${isCurvePathKind(previous.kind) ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
+            errors.push(`Feature path ${isPathKind(previous.kind) ? previous.element?.name ?? previous.elementId : current.element?.name ?? current.elementId} does not meet the adjacent geometry (${gap.toFixed(2)} mm gap).`);
         }
     }
     return { valid: errors.length === 0, errors };

@@ -27,6 +27,7 @@ import translateAndRotateIcon from '../../assets/icon-translate-and-rotate.svg';
 import rotateCopyIcon from '../../assets/icon-rotate-copy.svg';
 import reflectCopyIcon from '../../assets/icon-reflect-copy.svg';
 import printedMarkerPointIcon from '../../assets/icon-printed-marker-point.svg';
+import lineSegmentIcon from '../../assets/icon-line-segment.svg';
 
 const toolIcons: Record<string, string> = {
     'icon-point-absolute': pointAbsoluteIcon,
@@ -56,6 +57,7 @@ const toolIcons: Record<string, string> = {
     'icon-rotate-copy': rotateCopyIcon,
     'icon-reflect-copy': reflectCopyIcon,
     'icon-printed-marker-point': printedMarkerPointIcon,
+    'icon-line-segment': lineSegmentIcon,
 };
 
 /**

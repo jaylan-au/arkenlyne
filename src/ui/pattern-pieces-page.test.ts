@@ -1,11 +1,52 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Point2D } from '../model/geometry';
 import { PatternPieceElement, DrawnDesignElement } from '../model/model';
-import { Line2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
-import { ToolArcWaveBetweenPoints } from '../model/tools';
+import { Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
+import { ToolArcWaveBetweenPoints, ToolLineSegment } from '../model/tools';
 import { PatternPiecesPage } from './pattern-pieces-page';
 
 describe('pattern piece internal-line picker', () => {
+    it('selects line segments as reversible boundary and internal paths', () => {
+        const start = new DrawnDesignElement({ id: 'line-start' });
+        start.setReferencePoint(new Point2D(0, 0));
+        const end = new DrawnDesignElement({ id: 'line-end' });
+        end.setReferencePoint(new Point2D(10, 0));
+        const line = new DrawnDesignElement({ id: 'line' });
+        new ToolLineSegment('TLSEG').execute(line, { Start: start, End: end });
+        const piece = new PatternPieceElement({ id: 'piece-1' });
+        const patternEngine = {
+            currentDesignBoard: undefined,
+            currentDesignFile: {
+                designElements: [piece, line],
+                getStyles: () => []
+            }
+        };
+        const page = new PatternPiecesPage({ patternEngine } as never);
+        page.state = { ...page.state, selectedPieceId: piece.id };
+        page.setState = ((update: any) => {
+            page.state = {
+                ...page.state,
+                ...(typeof update === 'function' ? update(page.state, page.props) : update)
+            };
+        }) as typeof page.setState;
+
+        expect((page as any).getEligibleGeometry()).toContain(line);
+        expect((page as any).getEligibleFeatureElements()).toContain(line);
+        const boundaryItem = (page as any).createPathItem(line, []);
+        const featureItem = (page as any).createFeaturePathItem(line, []);
+        expect(line.outputShape).toBeInstanceOf(Polyline2D);
+        expect(boundaryItem).toMatchObject({ kind: 'polyline', direction: 'forward' });
+        expect(featureItem).toMatchObject({ kind: 'polyline', direction: 'forward' });
+
+        piece.setBoundarySegments([boundaryItem]);
+        (page as any).reverseBoundarySegment(0);
+        piece.features = [{ id: 'internal-line', pathItems: [featureItem] }];
+        (page as any).reverseFeaturePathItem('internal-line', 0);
+
+        expect(piece.boundarySegments[0].direction).toBe('reverse');
+        expect(piece.features[0].pathItems[0].direction).toBe('reverse');
+    });
+
     it('adds arc-wave output as a reversible polyline path in boundaries and internal lines', () => {
         const wave = new DrawnDesignElement({ id: 'wave' });
         new ToolArcWaveBetweenPoints('TAWP').execute(wave, {

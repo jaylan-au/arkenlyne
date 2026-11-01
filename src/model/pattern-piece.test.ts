@@ -20,7 +20,7 @@ import {
 } from './pattern-piece-geometry';
 import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceFeatureSvg } from './pattern-piece-export';
 import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolPointAbsolute } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
     const element = new DrawnDesignElement({ id });
@@ -37,6 +37,22 @@ function arcItem(
     const element = new DrawnDesignElement({ id, outputShape: arc });
     element.setReferencePoint(arc.center);
     return { elementId: id, kind: 'arc', direction, element };
+}
+
+function lineItem(
+    id: string,
+    line: Line2D,
+    direction: 'forward' | 'reverse' = 'forward'
+): PatternPiecePathItem {
+    const element = new DrawnDesignElement({
+        id,
+        outputShape: new Polyline2D(line.start, line.end, [line])
+    });
+    element.setReferencePoint(new Point2D(
+        line.start.x / 2 + line.end.x / 2,
+        line.start.y / 2 + line.end.y / 2
+    ));
+    return { elementId: id, kind: 'polyline', direction, element };
 }
 
 function polylineItem(
@@ -264,6 +280,42 @@ describe('Pattern piece boundary geometry', () => {
         ], 1, true).valid).toBe(true);
     });
 
+    it('uses one-segment polylines as reversible boundary and internal paths', () => {
+        const lines = [
+            lineItem('bottom', new Line2D(new Point2D(0, 0), new Point2D(10, 0))),
+            lineItem('right', new Line2D(new Point2D(10, 0), new Point2D(10, 8))),
+            lineItem('top', new Line2D(new Point2D(10, 8), new Point2D(0, 8))),
+            lineItem('left', new Line2D(new Point2D(0, 8), new Point2D(0, 0)))
+        ];
+        const reverse = reversePatternPieceBoundarySegment(lines[0]);
+        const piece = new PatternPieceElement({
+            id: 'line-piece',
+            name: 'Line piece',
+            boundarySegments: lines,
+            features: [{ id: 'fold-line', pathItems: [reverse] }]
+        });
+
+        expect(validatePatternPieceBoundary(lines).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([reverse]).valid).toBe(true);
+        expect(getPatternPieceBoundaryEndpoints(reverse)).toEqual({
+            start: new Point2D(10, 0),
+            end: new Point2D(0, 0)
+        });
+        expect(inferPatternPieceBoundaryDirection(new Point2D(10, 0), lines[0].element)).toBe('reverse');
+        expect(piece.getBoundingBox()).toMatchObject({
+            min: new Point2D(0, 0),
+            max: new Point2D(10, 8)
+        });
+
+        const preview = getPatternPiecePreviewPaths(piece);
+        expect(preview.boundary).toBe('M 0 0 L 10 0 L 10 8 L 0 8 L 0 0 Z');
+        expect(preview.features[0]).toMatchObject({
+            kind: 'path',
+            path: 'M 10 0 L 0 0'
+        });
+        expect(exportPatternPieceSvg(piece, true)).toContain('M 0 0 L 10 0 L 10 8 L 0 8 L 0 0 Z');
+    });
+
     it('auto-orients an arc only when one endpoint matches the preceding point', () => {
         const next = new DrawnDesignElement({
             id: 'next',
@@ -318,6 +370,62 @@ describe('Pattern piece fold and stitch path validation', () => {
 });
 
 describe('PatternPieceElement persistence', () => {
+    it('restores line-segment output as a polyline path', () => {
+        const pointTool = new ToolPointAbsolute('TPA');
+        const lineTool = new ToolLineSegment('TLSEG');
+        const services = new DesignServicesContainer({ toolLibrary: [pointTool, lineTool] });
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const makePoint = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({
+                id,
+                designBoard: board,
+                designServices: services,
+                drawingToolId: pointTool.id,
+                drawingTool: pointTool,
+                inputParameters: [{ id: 'X', value: x }, { id: 'Y', value: y }]
+            });
+            file.addDesignElement(element);
+            element.executeOrderedUpdate(false);
+            return element;
+        };
+        const start = makePoint('line-start', 0, 0);
+        const end = makePoint('line-end', 10, 0);
+        const line = new DrawnDesignElement({
+            id: 'line-segment',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: lineTool.id,
+            drawingTool: lineTool,
+            inputParameters: [{ id: 'Start', value: start }, { id: 'End', value: end }]
+        });
+        file.addDesignElement(line);
+        line.executeOrderedUpdate(false);
+        const piece = file.addPatternPieceElement('Line boundary', board);
+        piece.features = [{
+            id: 'internal-line',
+            pathItems: [{ elementId: line.id, kind: 'polyline', direction: 'forward', element: line }]
+        }];
+        piece.executeOrderedUpdate(false);
+
+        const restoredServices = new DesignServicesContainer({ toolLibrary: [
+            new ToolPointAbsolute('TPA'),
+            new ToolLineSegment('TLSEG')
+        ] });
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), restoredServices);
+        const restoredLine = restored.designElements.find(element => element.id === line.id) as DrawnDesignElement;
+        const restoredPiece = restored.designElements.find(element => element instanceof PatternPieceElement) as PatternPieceElement;
+
+        expect(restoredLine.outputShape).toBeInstanceOf(Polyline2D);
+        expect(restoredLine.outputShapeType).toBe('Polyline');
+        expect(restoredPiece.features[0].pathItems[0]).toMatchObject({
+            elementId: line.id,
+            kind: 'polyline',
+            direction: 'forward',
+            element: restoredLine
+        });
+    });
+
     it('restores Bézier path kinds and referenced curve geometry', () => {
         const pointTool = new ToolPointAbsolute('TPA');
         const bezierTool = new ToolCubicBezier('TCB');

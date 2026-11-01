@@ -29,6 +29,7 @@ import {
     ToolTranslateAndRotate,
     ToolTranslatedCopy
 } from "./tools";
+import { ToolLineSegment } from "./line-tools";
 
 /** Creates the built-in drawing tools in the order they appear in the tool library. */
 export function createDefaultDrawingTools(): DrawingTool[] {
@@ -53,6 +54,7 @@ export function createDefaultDrawingTools(): DrawingTool[] {
         new ToolPointIntersectionOfLines('TPIOL'),
         new ToolPointAtArcIntersection('TPAI'),
         new ToolPointAtLineArcIntersection('TPLAI'),
+        new ToolLineSegment('TLSEG'),
         new ToolArcFromCenterRadiusAngles('TACRA'),
         new ToolArcFrom3Points('TA3P'),
         new ToolCubicBezier('TCB'),
