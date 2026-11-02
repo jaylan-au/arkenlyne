@@ -65,6 +65,14 @@ describe('ExpressionFunctionRegistry', () => {
         expect(explicitFactor.evaluate(scope)).toBeCloseTo(Math.PI * (3 + 0.4 * 2) / 2);
     });
 
+    it('converts radians to degrees and degrees to radians', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+
+        expect(new ValueExpression('cad.radToDeg(PI)').evaluate(scope)).toBeCloseTo(180);
+        expect(new ValueExpression('cad.degToRad(180)').evaluate(scope)).toBeCloseTo(Math.PI);
+    });
+
     it('rejects invalid bend allowance inputs', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];

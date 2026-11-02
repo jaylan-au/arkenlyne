@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unreleased
+
+### Added
+
+- Added `radToDeg` and `degToRad` standard expression functions for angle conversion.
+
 ## 1.0.0 - 2026-11-01
 
 ### Added

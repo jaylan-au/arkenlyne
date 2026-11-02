@@ -5,6 +5,32 @@ export const DEFAULT_LEATHER_K_FACTOR = 0.5;
 
 export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
     {
+        path: 'radToDeg',
+        displayName: 'Radians to Degrees',
+        description: 'Converts an angle in radians to degrees.',
+        signature: 'radToDeg(radians)',
+        parameters: [
+            { name: 'radians', type: 'number', description: 'Angle in radians.' }
+        ],
+        examples: [
+            { expression: 'cad.radToDeg(PI)', description: 'Converts pi radians to 180 degrees.' }
+        ],
+        implementation: (radians: number) => radians * 180 / Math.PI
+    },
+    {
+        path: 'degToRad',
+        displayName: 'Degrees to Radians',
+        description: 'Converts an angle in degrees to radians.',
+        signature: 'degToRad(degrees)',
+        parameters: [
+            { name: 'degrees', type: 'number', description: 'Angle in degrees.' }
+        ],
+        examples: [
+            { expression: 'cad.degToRad(180)', description: 'Converts 180 degrees to pi radians.' }
+        ],
+        implementation: (degrees: number) => degrees * Math.PI / 180
+    },
+    {
         path: 'bendAllowance',
         displayName: 'Bend Allowance',
         description: 'Calculates bend allowance using a 0.5 leather K-factor by default.',
