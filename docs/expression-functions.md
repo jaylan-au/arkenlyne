@@ -6,6 +6,40 @@ Use an expression prefix when entering one in a regular numeric field, for examp
 
 [Expressions guide](/expressions) · [Expression Builder guide](/expression-builder)
 
+## Radians to Degrees
+
+**Expression name:** `cad.radToDeg`  
+**Signature:** `cad.radToDeg(radians)`
+
+Converts an angle in radians to degrees.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `radians` | number | No | None | Angle in radians. |
+
+### Examples
+
+- `cad.radToDeg(PI)`: Converts pi radians to 180 degrees.
+
+## Degrees to Radians
+
+**Expression name:** `cad.degToRad`  
+**Signature:** `cad.degToRad(degrees)`
+
+Converts an angle in degrees to radians.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `degrees` | number | No | None | Angle in degrees. |
+
+### Examples
+
+- `cad.degToRad(180)`: Converts 180 degrees to pi radians.
+
 ## Bend Allowance
 
 **Expression name:** `cad.bendAllowance`  

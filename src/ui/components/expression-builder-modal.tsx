@@ -30,11 +30,11 @@ export class ExpressionBuilderModal extends Component<
     }
 
     componentDidMount(): void {
-        const cursor = this.state.expression.length;
+        const selectionEnd = this.state.expression.length;
         this.textarea?.focus();
-        this.textarea?.setSelectionRange(cursor, cursor);
-        this.selectionStart = cursor;
-        this.selectionEnd = cursor;
+        this.textarea?.setSelectionRange(0, selectionEnd);
+        this.selectionStart = 0;
+        this.selectionEnd = selectionEnd;
     }
 
     private updateExpression = (event: Event) => {
