@@ -6,6 +6,10 @@
 
 - Added `radToDeg` and `degToRad` standard expression functions for angle conversion.
 
+### Changed
+
+- Recoverable runtime errors now use the error toast, while fatal application errors include expandable diagnostic details.
+
 ## 1.0.0 - 2026-11-01
 
 ### Added

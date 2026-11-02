@@ -25,6 +25,8 @@ import { downloadDesignFile, getFilenameWithoutExtension } from './app-support/d
 
 export { loadAutosavePreference } from './app-support/autosave-preference';
 
+export const RECOVERABLE_ERROR_EVENT = 'pattern-cad:recoverable-error';
+
 declare global {
     interface Window {
         patternCad?: ReturnType<typeof createBrowserAgentApi>;
@@ -534,12 +536,14 @@ export class App extends Component<
         this.autosaveScheduler.cancel();
         window.removeEventListener('keydown', this.handleWindowKeyDown);
         window.removeEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
+        window.removeEventListener(RECOVERABLE_ERROR_EVENT, this.handleRecoverableError);
         if (window.patternCad === this.browserAgentApi) delete window.patternCad;
     }
 
     componentDidMount() {
         window.addEventListener('keydown', this.handleWindowKeyDown);
         window.addEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
+        window.addEventListener(RECOVERABLE_ERROR_EVENT, this.handleRecoverableError);
         this.setRouteClass(window.location.pathname);
         this.syncBrowserAgentApi();
         this.resetAutosaveTimer();
@@ -556,6 +560,11 @@ export class App extends Component<
 
     private handleBrowserAgentApiChange = () => {
         this.setState(state => ({ designRevision: state.designRevision + 1 }));
+    };
+
+    private handleRecoverableError = (event: Event) => {
+        const { message } = (event as CustomEvent<{ message: string }>).detail;
+        this.showToast(`The operation failed: ${message}`, 'error');
     };
 
     private setBrowserAgentApiEnabled = (agentApiEnabled: boolean) => {

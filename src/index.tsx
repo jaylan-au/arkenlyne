@@ -2,7 +2,7 @@ import { Component, render } from 'preact';
 
 import './style.scss';
 import { PatternEngine } from './model/engine';
-import { App } from './ui/app';
+import { App, RECOVERABLE_ERROR_EVENT } from './ui/app';
 
 declare global {
     var patternEngine: PatternEngine;
@@ -11,17 +11,20 @@ declare global {
 type AppRootState = {
     patternEngine?: PatternEngine;
     hasError: boolean;
+    fatalErrorDetails?: string;
 };
 
 class AppRoot extends Component<{}, AppRootState> {
     state: AppRootState = { hasError: false };
 
     private handleWindowError = (event: ErrorEvent) => {
-        this.showFatalError(event.error ?? new Error(event.message || 'An unexpected application error occurred.'));
+        const message = this.getErrorMessage(event.error ?? event.message);
+        window.dispatchEvent(new CustomEvent(RECOVERABLE_ERROR_EVENT, { detail: { message } }));
     };
 
     private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-        this.showFatalError(event.reason ?? new Error('An unhandled asynchronous error occurred.'));
+        const message = this.getErrorMessage(event.reason);
+        window.dispatchEvent(new CustomEvent(RECOVERABLE_ERROR_EVENT, { detail: { message } }));
     };
 
     componentDidMount() {
@@ -45,13 +48,30 @@ class AppRoot extends Component<{}, AppRootState> {
     }
 
     componentDidCatch(error: Error, errorInfo: { componentStack?: string }) {
-        console.error('Pattern CAD failed while rendering.', error, errorInfo.componentStack);
-        this.setState({ hasError: true });
+        this.showFatalError(error, errorInfo.componentStack);
     }
 
-    private showFatalError(error: unknown) {
+    private getErrorMessage(error: unknown): string {
+        if (error instanceof Error) return error.message || error.name;
+        if (typeof error === 'string') return error;
+        if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+            return error.message;
+        }
+        return 'An unexpected application error occurred.';
+    }
+
+    private showFatalError(error: unknown, componentStack?: string) {
         console.error('Pattern CAD encountered an unexpected error.', error);
-        this.setState({ hasError: true });
+        const errorDetails = error instanceof Error
+            ? error.stack || `${error.name}: ${error.message}`
+            : String(error);
+        this.setState({
+            hasError: true,
+            fatalErrorDetails: [
+                errorDetails,
+                componentStack ? `Component stack:\n${componentStack}` : undefined
+            ].filter(Boolean).join('\n\n')
+        });
     }
 
     render() {
@@ -67,6 +87,14 @@ class AppRoot extends Component<{}, AppRootState> {
                         If local autosaves exist, they remain in this browser. After reloading, open File
                         &gt; Autosaves to restore the most recent saved design.
                     </p>
+                    {this.state.fatalErrorDetails && (
+                        <details>
+                            <summary>View error details</summary>
+                            <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                                {this.state.fatalErrorDetails}
+                            </pre>
+                        </details>
+                    )}
                     <button type="button" onClick={() => window.location.reload()}>Reload Pattern CAD</button>
                 </main>
             );
