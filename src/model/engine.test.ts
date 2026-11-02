@@ -1833,13 +1833,21 @@ describe('PatternEngine value expression context', () => {
         (engine as any).resetDesignServices();
 
         expect(engine.designServices.expressionFunctionRegistry.getItems().map(item => item.path))
-            .toEqual(['radToDeg', 'degToRad', 'bendAllowance']);
+            .toEqual([
+                'radToDeg',
+                'degToRad',
+                'arcLengthFromAngleDAndRadius',
+                'arcAngleDFromLengthAndRadius',
+                'bendAllowance'
+            ]);
         expect(engine.getExpressionScopeForElementId('missing')).toEqual([
             { params: {} },
             { elements: {} },
             { cad: {
                 radToDeg: expect.any(Function),
                 degToRad: expect.any(Function),
+                arcLengthFromAngleDAndRadius: expect.any(Function),
+                arcAngleDFromLengthAndRadius: expect.any(Function),
                 bendAllowance: expect.any(Function)
             } }
         ]);

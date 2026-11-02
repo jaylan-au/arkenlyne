@@ -73,6 +73,31 @@ describe('ExpressionFunctionRegistry', () => {
         expect(new ValueExpression('cad.degToRad(180)').evaluate(scope)).toBeCloseTo(Math.PI);
     });
 
+    it('converts between arc sweep angle, arc length, and radius', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+
+        expect(new ValueExpression('cad.arcLengthFromAngleDAndRadius(90, 2)').evaluate(scope))
+            .toBeCloseTo(Math.PI);
+        expect(new ValueExpression('cad.arcAngleDFromLengthAndRadius(PI, 2)').evaluate(scope))
+            .toBeCloseTo(90);
+    });
+
+    it('rejects invalid arc angles, lengths, and radii', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+        const negativeAngle = new ValueExpression('cad.arcLengthFromAngleDAndRadius(-90, 2)');
+        const zeroRadius = new ValueExpression('cad.arcAngleDFromLengthAndRadius(1, 0)');
+        const negativeLength = new ValueExpression('cad.arcAngleDFromLengthAndRadius(-1, 2)');
+
+        expect(negativeAngle.evaluate(scope)).toBeUndefined();
+        expect(negativeAngle.errorMessage).toContain('Arc sweep angle');
+        expect(zeroRadius.evaluate(scope)).toBeUndefined();
+        expect(zeroRadius.errorMessage).toContain('Arc radius');
+        expect(negativeLength.evaluate(scope)).toBeUndefined();
+        expect(negativeLength.errorMessage).toContain('Arc length');
+    });
+
     it('rejects invalid bend allowance inputs', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];

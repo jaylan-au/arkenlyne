@@ -40,6 +40,42 @@ Converts an angle in degrees to radians.
 
 - `cad.degToRad(180)`: Converts 180 degrees to pi radians.
 
+## Arc Length from Angle and Radius
+
+**Expression name:** `cad.arcLengthFromAngleDAndRadius`  
+**Signature:** `cad.arcLengthFromAngleDAndRadius(sweepAngleDegrees, radius)`
+
+Calculates arc length from a sweep angle in degrees and a radius.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `sweepAngleDegrees` | number | No | None | Non-negative arc sweep angle in degrees. |
+| `radius` | number | No | None | Positive arc radius; the returned arc length uses the same units. |
+
+### Examples
+
+- `cad.arcLengthFromAngleDAndRadius(90, 2)`: Calculates a quarter-circle arc length with radius 2.
+
+## Arc Angle from Length and Radius
+
+**Expression name:** `cad.arcAngleDFromLengthAndRadius`  
+**Signature:** `cad.arcAngleDFromLengthAndRadius(arcLength, radius)`
+
+Calculates the required arc sweep angle in degrees from an arc length and radius.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `arcLength` | number | No | None | Non-negative arc length, using the same units as the radius. |
+| `radius` | number | No | None | Positive arc radius. |
+
+### Examples
+
+- `cad.arcAngleDFromLengthAndRadius(PI, 2)`: Calculates a 90-degree sweep for arc length pi and radius 2.
+
 ## Bend Allowance
 
 **Expression name:** `cad.bendAllowance`  

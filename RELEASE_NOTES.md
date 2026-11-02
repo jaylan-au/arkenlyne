@@ -5,6 +5,7 @@
 ### Added
 
 - Added `radToDeg` and `degToRad` standard expression functions for angle conversion.
+- Added standard expression functions to convert between arc length and sweep angle in degrees.
 
 ### Changed
 

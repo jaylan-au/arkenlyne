@@ -31,6 +31,52 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         implementation: (degrees: number) => degrees * Math.PI / 180
     },
     {
+        path: 'arcLengthFromAngleDAndRadius',
+        displayName: 'Arc Length from Angle and Radius',
+        description: 'Calculates arc length from a sweep angle in degrees and a radius.',
+        signature: 'arcLengthFromAngleDAndRadius(sweepAngleDegrees, radius)',
+        parameters: [
+            { name: 'sweepAngleDegrees', type: 'number', description: 'Non-negative arc sweep angle in degrees.' },
+            { name: 'radius', type: 'number', description: 'Positive arc radius; the returned arc length uses the same units.' }
+        ],
+        examples: [
+            { expression: 'cad.arcLengthFromAngleDAndRadius(90, 2)', description: 'Calculates a quarter-circle arc length with radius 2.' }
+        ],
+        implementation: (sweepAngleDegrees: number, radius: number) => {
+            if (!Number.isFinite(sweepAngleDegrees) || sweepAngleDegrees < 0) {
+                throw new Error('Arc sweep angle must be a finite, non-negative number of degrees.');
+            }
+            if (!Number.isFinite(radius) || radius <= 0) {
+                throw new Error('Arc radius must be a finite, positive number.');
+            }
+
+            return sweepAngleDegrees * Math.PI / 180 * radius;
+        }
+    },
+    {
+        path: 'arcAngleDFromLengthAndRadius',
+        displayName: 'Arc Angle from Length and Radius',
+        description: 'Calculates the required arc sweep angle in degrees from an arc length and radius.',
+        signature: 'arcAngleDFromLengthAndRadius(arcLength, radius)',
+        parameters: [
+            { name: 'arcLength', type: 'number', description: 'Non-negative arc length, using the same units as the radius.' },
+            { name: 'radius', type: 'number', description: 'Positive arc radius.' }
+        ],
+        examples: [
+            { expression: 'cad.arcAngleDFromLengthAndRadius(PI, 2)', description: 'Calculates a 90-degree sweep for arc length pi and radius 2.' }
+        ],
+        implementation: (arcLength: number, radius: number) => {
+            if (!Number.isFinite(arcLength) || arcLength < 0) {
+                throw new Error('Arc length must be a finite, non-negative number.');
+            }
+            if (!Number.isFinite(radius) || radius <= 0) {
+                throw new Error('Arc radius must be a finite, positive number.');
+            }
+
+            return arcLength / radius * 180 / Math.PI;
+        }
+    },
+    {
         path: 'bendAllowance',
         displayName: 'Bend Allowance',
         description: 'Calculates bend allowance using a 0.5 leather K-factor by default.',
