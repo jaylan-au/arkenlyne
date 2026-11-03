@@ -1838,6 +1838,9 @@ describe('PatternEngine value expression context', () => {
                 'degToRad',
                 'arcLengthFromAngleDAndRadius',
                 'arcAngleDFromLengthAndRadius',
+                'chordLengthFromRadiusAndCentralAngleD',
+                'chordLengthFromRadiusAndArcLength',
+                'triangleCornerAngleSSS',
                 'bendAllowance'
             ]);
         expect(engine.getExpressionScopeForElementId('missing')).toEqual([
@@ -1848,6 +1851,9 @@ describe('PatternEngine value expression context', () => {
                 degToRad: expect.any(Function),
                 arcLengthFromAngleDAndRadius: expect.any(Function),
                 arcAngleDFromLengthAndRadius: expect.any(Function),
+                chordLengthFromRadiusAndCentralAngleD: expect.any(Function),
+                chordLengthFromRadiusAndArcLength: expect.any(Function),
+                triangleCornerAngleSSS: expect.any(Function),
                 bendAllowance: expect.any(Function)
             } }
         ]);

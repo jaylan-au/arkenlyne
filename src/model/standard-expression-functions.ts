@@ -77,6 +77,82 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
+        path: 'chordLengthFromRadiusAndCentralAngleD',
+        displayName: 'Chord Length from Radius and Central Angle (degrees)',
+        description: 'Calculates the chord length from a radius and a central angle in degrees.',
+        signature: 'chordLengthFromRadiusAndCentralAngleD(radius, centralAngleDegrees)',
+        parameters: [
+            { name: 'radius', type: 'number', description: 'Positive arc radius; the returned chord length uses the same units.' },
+            { name: 'centralAngleDegrees', type: 'number', description: 'Non-negative central angle in degrees.' }
+        ],
+        examples: [
+            { expression: 'cad.chordLengthFromRadiusAndCentralAngleD(2, 90)', description: 'Calculates the chord length for a 90-degree central angle and radius 2.' }
+        ],
+        implementation: (radius: number, centralAngleDegrees: number) => {
+            if (!Number.isFinite(radius) || radius <= 0) {
+                throw new Error('Arc radius must be a finite, positive number.');
+            }
+            if (!Number.isFinite(centralAngleDegrees) || centralAngleDegrees < 0) {
+                throw new Error('Central angle must be a finite, non-negative number of degrees.');
+            }
+
+            return 2 * radius * Math.abs(Math.sin(centralAngleDegrees * Math.PI / 360));
+        }
+    },
+    {
+        path: 'chordLengthFromRadiusAndArcLength',
+        displayName: 'Chord Length from Radius and Arc Length',
+        description: 'Calculates the chord length from an arc radius and arc length.',
+        signature: 'chordLengthFromRadiusAndArcLength(radius, arcLength)',
+        parameters: [
+            { name: 'radius', type: 'number', description: 'Positive arc radius; the returned chord length uses the same units.' },
+            { name: 'arcLength', type: 'number', description: 'Non-negative arc length, using the same units as the radius.' }
+        ],
+        examples: [
+            { expression: 'cad.chordLengthFromRadiusAndArcLength(2, PI)', description: 'Calculates the chord length for arc length pi and radius 2.' }
+        ],
+        implementation: (radius: number, arcLength: number) => {
+            if (!Number.isFinite(radius) || radius <= 0) {
+                throw new Error('Arc radius must be a finite, positive number.');
+            }
+            if (!Number.isFinite(arcLength) || arcLength < 0) {
+                throw new Error('Arc length must be a finite, non-negative number.');
+            }
+
+            return 2 * radius * Math.abs(Math.sin(arcLength / radius / 2));
+        }
+    },
+    {
+        path: 'triangleCornerAngleSSS',
+        displayName: 'Triangle Corner Angle SSS',
+        description: 'Calculates the corner angle opposite sideC from the three side lengths using the side-side-side method.',
+        signature: 'triangleCornerAngleSSS(sideA, sideB, sideC)',
+        parameters: [
+            { name: 'sideA', type: 'number', description: 'Positive triangle side adjacent to the corner angle.' },
+            { name: 'sideB', type: 'number', description: 'Positive triangle side adjacent to the corner angle.' },
+            { name: 'sideC', type: 'number', description: 'Positive triangle side opposite the corner angle.' }
+        ],
+        examples: [
+            { expression: 'cad.triangleCornerAngleSSS(3, 4, 5)', description: 'Calculates the 90-degree angle opposite the side of length 5.' }
+        ],
+        implementation: (sideA: number, sideB: number, sideC: number) => {
+            if (![sideA, sideB, sideC].every(side => Number.isFinite(side) && side > 0)) {
+                throw new Error('Triangle side lengths must be finite, positive numbers.');
+            }
+
+            const scale = Math.max(sideA, sideB, sideC);
+            const a = sideA / scale;
+            const b = sideB / scale;
+            const c = sideC / scale;
+            if (a + b <= c || a + c <= b || b + c <= a) {
+                throw new Error('Triangle side lengths must satisfy the triangle inequality.');
+            }
+
+            const cosine = (a * a + b * b - c * c) / (2 * a * b);
+            return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
+        }
+    },
+    {
         path: 'bendAllowance',
         displayName: 'Bend Allowance',
         description: 'Calculates bend allowance using a 0.5 leather K-factor by default.',

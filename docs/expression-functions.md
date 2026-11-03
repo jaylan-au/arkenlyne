@@ -76,6 +76,61 @@ Calculates the required arc sweep angle in degrees from an arc length and radius
 
 - `cad.arcAngleDFromLengthAndRadius(PI, 2)`: Calculates a 90-degree sweep for arc length pi and radius 2.
 
+## Chord Length from Radius and Central Angle (degrees)
+
+**Expression name:** `cad.chordLengthFromRadiusAndCentralAngleD`  
+**Signature:** `cad.chordLengthFromRadiusAndCentralAngleD(radius, centralAngleDegrees)`
+
+Calculates the chord length from a radius and a central angle in degrees.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `radius` | number | No | None | Positive arc radius; the returned chord length uses the same units. |
+| `centralAngleDegrees` | number | No | None | Non-negative central angle in degrees. |
+
+### Examples
+
+- `cad.chordLengthFromRadiusAndCentralAngleD(2, 90)`: Calculates the chord length for a 90-degree central angle and radius 2.
+
+## Chord Length from Radius and Arc Length
+
+**Expression name:** `cad.chordLengthFromRadiusAndArcLength`  
+**Signature:** `cad.chordLengthFromRadiusAndArcLength(radius, arcLength)`
+
+Calculates the chord length from an arc radius and arc length.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `radius` | number | No | None | Positive arc radius; the returned chord length uses the same units. |
+| `arcLength` | number | No | None | Non-negative arc length, using the same units as the radius. |
+
+### Examples
+
+- `cad.chordLengthFromRadiusAndArcLength(2, PI)`: Calculates the chord length for arc length pi and radius 2.
+
+## Triangle Corner Angle SSS
+
+**Expression name:** `cad.triangleCornerAngleSSS`  
+**Signature:** `cad.triangleCornerAngleSSS(sideA, sideB, sideC)`
+
+Calculates the corner angle opposite sideC from the three side lengths using the side-side-side method.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `sideA` | number | No | None | Positive triangle side adjacent to the corner angle. |
+| `sideB` | number | No | None | Positive triangle side adjacent to the corner angle. |
+| `sideC` | number | No | None | Positive triangle side opposite the corner angle. |
+
+### Examples
+
+- `cad.triangleCornerAngleSSS(3, 4, 5)`: Calculates the 90-degree angle opposite the side of length 5.
+
 ## Bend Allowance
 
 **Expression name:** `cad.bendAllowance`  

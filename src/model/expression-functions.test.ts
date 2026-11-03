@@ -83,6 +83,28 @@ describe('ExpressionFunctionRegistry', () => {
             .toBeCloseTo(90);
     });
 
+    it('calculates chord lengths from a radius and central angle or arc length', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+
+        expect(new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, 90)').evaluate(scope))
+            .toBeCloseTo(2 * Math.sqrt(2));
+        expect(new ValueExpression('cad.chordLengthFromRadiusAndArcLength(2, PI)').evaluate(scope))
+            .toBeCloseTo(2 * Math.sqrt(2));
+        expect(new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, 360)').evaluate(scope))
+            .toBeCloseTo(0);
+    });
+
+    it('calculates a triangle corner angle using SSS side lengths', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+
+        expect(new ValueExpression('cad.triangleCornerAngleSSS(3, 4, 5)').evaluate(scope))
+            .toBeCloseTo(90);
+        expect(new ValueExpression('cad.triangleCornerAngleSSS(1, 1, 1)').evaluate(scope))
+            .toBeCloseTo(60);
+    });
+
     it('rejects invalid arc angles, lengths, and radii', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
@@ -96,6 +118,21 @@ describe('ExpressionFunctionRegistry', () => {
         expect(zeroRadius.errorMessage).toContain('Arc radius');
         expect(negativeLength.evaluate(scope)).toBeUndefined();
         expect(negativeLength.errorMessage).toContain('Arc length');
+    });
+
+    it('rejects invalid chord and triangle inputs', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+        const negativeAngle = new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, -1)');
+        const zeroRadius = new ValueExpression('cad.chordLengthFromRadiusAndArcLength(0, 1)');
+        const invalidTriangle = new ValueExpression('cad.triangleCornerAngleSSS(1, 2, 3)');
+
+        expect(negativeAngle.evaluate(scope)).toBeUndefined();
+        expect(negativeAngle.errorMessage).toContain('Central angle');
+        expect(zeroRadius.evaluate(scope)).toBeUndefined();
+        expect(zeroRadius.errorMessage).toContain('Arc radius');
+        expect(invalidTriangle.evaluate(scope)).toBeUndefined();
+        expect(invalidTriangle.errorMessage).toContain('triangle inequality');
     });
 
     it('rejects invalid bend allowance inputs', () => {
