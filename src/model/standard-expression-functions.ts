@@ -123,17 +123,17 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'triangleCornerAngleSSS',
-        displayName: 'Triangle Corner Angle SSS',
-        description: 'Calculates the corner angle opposite sideC from the three side lengths using the side-side-side method.',
-        signature: 'triangleCornerAngleSSS(sideA, sideB, sideC)',
+        path: 'triangleCornerAngleSSSD',
+        displayName: 'Triangle Corner Angle SSS (degrees)',
+        description: 'Calculates the corner angle in degrees opposite sideC from the three side lengths using the side-side-side method.',
+        signature: 'triangleCornerAngleSSSD(sideA, sideB, sideC)',
         parameters: [
             { name: 'sideA', type: 'number', description: 'Positive triangle side adjacent to the corner angle.' },
             { name: 'sideB', type: 'number', description: 'Positive triangle side adjacent to the corner angle.' },
             { name: 'sideC', type: 'number', description: 'Positive triangle side opposite the corner angle.' }
         ],
         examples: [
-            { expression: 'cad.triangleCornerAngleSSS(3, 4, 5)', description: 'Calculates the 90-degree angle opposite the side of length 5.' }
+            { expression: 'cad.triangleCornerAngleSSSD(3, 4, 5)', description: 'Calculates the 90-degree angle opposite the side of length 5.' }
         ],
         implementation: (sideA: number, sideB: number, sideC: number) => {
             if (![sideA, sideB, sideC].every(side => Number.isFinite(side) && side > 0)) {
@@ -150,6 +150,34 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
 
             const cosine = (a * a + b * b - c * c) / (2 * a * b);
             return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
+        }
+    },
+    {
+        path: 'triangleSideLengthSASD',
+        displayName: 'Triangle Side Length SAS (degrees)',
+        description: 'Calculates the side opposite the included angle in degrees using the side-angle-side method.',
+        signature: 'triangleSideLengthSASD(sideA, includedAngleDegrees, sideB)',
+        parameters: [
+            { name: 'sideA', type: 'number', description: 'Positive triangle side adjacent to the included angle.' },
+            { name: 'includedAngleDegrees', type: 'number', description: 'Included angle in degrees; greater than 0 and less than 180.' },
+            { name: 'sideB', type: 'number', description: 'Positive triangle side adjacent to the included angle.' }
+        ],
+        examples: [
+            { expression: 'cad.triangleSideLengthSASD(3, 90, 4)', description: 'Calculates the side opposite the 90-degree included angle as 5.' }
+        ],
+        implementation: (sideA: number, includedAngleDegrees: number, sideB: number) => {
+            if (![sideA, sideB].every(side => Number.isFinite(side) && side > 0)) {
+                throw new Error('Triangle side lengths must be finite, positive numbers.');
+            }
+            if (!Number.isFinite(includedAngleDegrees) || includedAngleDegrees <= 0 || includedAngleDegrees >= 180) {
+                throw new Error('Included triangle angle must be greater than 0 and less than 180 degrees.');
+            }
+
+            const scale = Math.max(sideA, sideB);
+            const a = sideA / scale;
+            const b = sideB / scale;
+            const halfAngleSine = Math.sin(includedAngleDegrees * Math.PI / 360);
+            return scale * Math.sqrt((a - b) ** 2 + 4 * a * b * halfAngleSine ** 2);
         }
     },
     {

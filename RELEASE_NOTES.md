@@ -6,7 +6,7 @@
 
 - Added `radToDeg` and `degToRad` standard expression functions for angle conversion.
 - Added standard expression functions to convert between arc length and sweep angle in degrees.
-- Added standard expression functions for chord length and SSS triangle corner angle calculations.
+- Added standard expression functions for chord length, SSS triangle corner angles in degrees, and SAS triangle side lengths with angles in degrees.
 
 ### Changed
 

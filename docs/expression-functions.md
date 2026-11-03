@@ -112,12 +112,12 @@ Calculates the chord length from an arc radius and arc length.
 
 - `cad.chordLengthFromRadiusAndArcLength(2, PI)`: Calculates the chord length for arc length pi and radius 2.
 
-## Triangle Corner Angle SSS
+## Triangle Corner Angle SSS (degrees)
 
-**Expression name:** `cad.triangleCornerAngleSSS`  
-**Signature:** `cad.triangleCornerAngleSSS(sideA, sideB, sideC)`
+**Expression name:** `cad.triangleCornerAngleSSSD`  
+**Signature:** `cad.triangleCornerAngleSSSD(sideA, sideB, sideC)`
 
-Calculates the corner angle opposite sideC from the three side lengths using the side-side-side method.
+Calculates the corner angle in degrees opposite sideC from the three side lengths using the side-side-side method.
 
 ### Parameters
 
@@ -129,7 +129,26 @@ Calculates the corner angle opposite sideC from the three side lengths using the
 
 ### Examples
 
-- `cad.triangleCornerAngleSSS(3, 4, 5)`: Calculates the 90-degree angle opposite the side of length 5.
+- `cad.triangleCornerAngleSSSD(3, 4, 5)`: Calculates the 90-degree angle opposite the side of length 5.
+
+## Triangle Side Length SAS (degrees)
+
+**Expression name:** `cad.triangleSideLengthSASD`  
+**Signature:** `cad.triangleSideLengthSASD(sideA, includedAngleDegrees, sideB)`
+
+Calculates the side opposite the included angle in degrees using the side-angle-side method.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `sideA` | number | No | None | Positive triangle side adjacent to the included angle. |
+| `includedAngleDegrees` | number | No | None | Included angle in degrees; greater than 0 and less than 180. |
+| `sideB` | number | No | None | Positive triangle side adjacent to the included angle. |
+
+### Examples
+
+- `cad.triangleSideLengthSASD(3, 90, 4)`: Calculates the side opposite the 90-degree included angle as 5.
 
 ## Bend Allowance
 
