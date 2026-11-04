@@ -131,6 +131,7 @@ export class ValueExpression {
     }
 
     public evaluate(scope: Record<string, any>[]): number | undefined {
+        const evaluatedExpression = this.expressionString.replace(/[\u0000-\u001F\u007F]/g, '');
         const combinedScope: Record<string, any> = { params: {} };
         for (const scopeObj of scope) {
             const { params, ...otherValues } = scopeObj;
@@ -139,15 +140,15 @@ export class ValueExpression {
                 combinedScope.params = { ...combinedScope.params, ...params };
             }
         }
-        this.dependsOn = this.extractVariablesFromExpression(this.expressionString, combinedScope);
+        this.dependsOn = this.extractVariablesFromExpression(evaluatedExpression, combinedScope);
         this.errorMessage = undefined;
 
         try {
-            const unresolvedParameter = this.getUnresolvedParameter(this.expressionString, combinedScope);
+            const unresolvedParameter = this.getUnresolvedParameter(evaluatedExpression, combinedScope);
             if (unresolvedParameter) {
                 throw new Error(`Undefined parameter ${unresolvedParameter}`);
             }
-            const result = math.evaluate(this.expressionString, combinedScope);
+            const result = math.evaluate(evaluatedExpression, combinedScope);
             if (typeof result !== 'number' || !Number.isFinite(result)) {
                 throw new Error('Expression must evaluate to a finite number.');
             }

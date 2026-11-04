@@ -77,6 +77,30 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
+        path: 'arcSagittaFromLengthAndRadius',
+        displayName: 'Arc Sagitta from Length and Radius',
+        description: 'Calculates the height of an arc above its chord from the arc length and radius.',
+        signature: 'arcSagittaFromLengthAndRadius(arcLength, radius)',
+        parameters: [
+            { name: 'arcLength', type: 'number', description: 'Non-negative arc length, using the same units as the radius.' },
+            { name: 'radius', type: 'number', description: 'Positive arc radius; the returned sagitta uses the same units.' }
+        ],
+        examples: [
+            { expression: 'cad.arcSagittaFromLengthAndRadius(PI, 2)', description: 'Calculates the sagitta of a 90-degree arc with radius 2.' }
+        ],
+        implementation: (arcLength: number, radius: number) => {
+            if (!Number.isFinite(arcLength) || arcLength < 0) {
+                throw new Error('Arc length must be a finite, non-negative number.');
+            }
+            if (!Number.isFinite(radius) || radius <= 0) {
+                throw new Error('Arc radius must be a finite, positive number.');
+            }
+
+            const halfSweep = arcLength / radius / 2;
+            return 2 * radius * Math.sin(halfSweep / 2) ** 2;
+        }
+    },
+    {
         path: 'chordLengthFromRadiusAndCentralAngleD',
         displayName: 'Chord Length from Radius and Central Angle (degrees)',
         description: 'Calculates the chord length from a radius and a central angle in degrees.',

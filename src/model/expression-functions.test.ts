@@ -83,6 +83,15 @@ describe('ExpressionFunctionRegistry', () => {
             .toBeCloseTo(90);
     });
 
+    it('calculates arc sagitta from arc length and radius', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+
+        expect(new ValueExpression('cad.arcSagittaFromLengthAndRadius(PI, 2)').evaluate(scope))
+            .toBeCloseTo(2 * (1 - Math.cos(Math.PI / 4)));
+        expect(new ValueExpression('cad.arcSagittaFromLengthAndRadius(0, 2)').evaluate(scope)).toBe(0);
+    });
+
     it('calculates chord lengths from a radius and central angle or arc length', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
@@ -121,6 +130,8 @@ describe('ExpressionFunctionRegistry', () => {
         const negativeAngle = new ValueExpression('cad.arcLengthFromAngleDAndRadius(-90, 2)');
         const zeroRadius = new ValueExpression('cad.arcAngleDFromLengthAndRadius(1, 0)');
         const negativeLength = new ValueExpression('cad.arcAngleDFromLengthAndRadius(-1, 2)');
+        const negativeSagittaArcLength = new ValueExpression('cad.arcSagittaFromLengthAndRadius(-1, 2)');
+        const zeroSagittaRadius = new ValueExpression('cad.arcSagittaFromLengthAndRadius(1, 0)');
 
         expect(negativeAngle.evaluate(scope)).toBeUndefined();
         expect(negativeAngle.errorMessage).toContain('Arc sweep angle');
@@ -128,6 +139,10 @@ describe('ExpressionFunctionRegistry', () => {
         expect(zeroRadius.errorMessage).toContain('Arc radius');
         expect(negativeLength.evaluate(scope)).toBeUndefined();
         expect(negativeLength.errorMessage).toContain('Arc length');
+        expect(negativeSagittaArcLength.evaluate(scope)).toBeUndefined();
+        expect(negativeSagittaArcLength.errorMessage).toContain('Arc length');
+        expect(zeroSagittaRadius.evaluate(scope)).toBeUndefined();
+        expect(zeroSagittaRadius.errorMessage).toContain('Arc radius');
     });
 
     it('rejects invalid chord and triangle inputs', () => {

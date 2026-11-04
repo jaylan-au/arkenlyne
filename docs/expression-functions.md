@@ -76,6 +76,24 @@ Calculates the required arc sweep angle in degrees from an arc length and radius
 
 - `cad.arcAngleDFromLengthAndRadius(PI, 2)`: Calculates a 90-degree sweep for arc length pi and radius 2.
 
+## Arc Sagitta from Length and Radius
+
+**Expression name:** `cad.arcSagittaFromLengthAndRadius`  
+**Signature:** `cad.arcSagittaFromLengthAndRadius(arcLength, radius)`
+
+Calculates the height of an arc above its chord from the arc length and radius.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `arcLength` | number | No | None | Non-negative arc length, using the same units as the radius. |
+| `radius` | number | No | None | Positive arc radius; the returned sagitta uses the same units. |
+
+### Examples
+
+- `cad.arcSagittaFromLengthAndRadius(PI, 2)`: Calculates the sagitta of a 90-degree arc with radius 2.
+
 ## Chord Length from Radius and Central Angle (degrees)
 
 **Expression name:** `cad.chordLengthFromRadiusAndCentralAngleD`  

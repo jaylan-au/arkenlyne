@@ -14,6 +14,14 @@ describe('ValueExpression', () => {
         expect(valueExpression.dependsOnElements()).toEqual([]);
     });
 
+    it('filters non-printing ASCII controls during evaluation while preserving Unicode', () => {
+        const expression = 'params["尺寸"]\r\n+\t1\u0000\u007f';
+        const valueExpression = new ValueExpression(expression);
+
+        expect(valueExpression.evaluate([{ params: { '尺寸': 4 } }])).toBe(5);
+        expect(valueExpression.getExpressionString()).toBe(`=${expression}`);
+    });
+
     it('evaluates namespaced parameter references from the provided scope', () => {
         const valueExpression = new ValueExpression('params.waist / 4 + params.seamAllowance * 2');
         const baseScope = [{ params: { waist: 96, seamAllowance: 1.5 } }];
