@@ -8,6 +8,7 @@
 - Added standard expression functions to convert between arc length and sweep angle in degrees.
 - Added a standard expression function to calculate arc sagitta from arc length and radius.
 - Added standard expression functions for chord length, SSS triangle corner angles in degrees, and SAS triangle side lengths with angles in degrees.
+- Added parameter search and a multi-line expression editor to the Design Parameters screen.
 
 ### Changed
 

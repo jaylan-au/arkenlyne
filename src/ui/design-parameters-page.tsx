@@ -21,13 +21,14 @@ export class DesignParametersPage extends Component<
     { patternEngine: PatternEngine },
     {
         rows: ParameterDraft[];
+        searchQuery: string;
         dependencyDialogId?: string;
         expressionBuilder?: { rowId: string; context: ExpressionBuilderContext; initialExpression: string };
     }
 > {
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
-        this.state = { rows: this.getSavedRows() };
+        this.state = { rows: this.getSavedRows(), searchQuery: '' };
     }
 
     private getSavedRows(): ParameterDraft[] {
@@ -176,8 +177,14 @@ export class DesignParametersPage extends Component<
     }
 
     render() {
-        const { rows, dependencyDialogId } = this.state;
+        const { rows, searchQuery, dependencyDialogId } = this.state;
         const { patternEngine } = this.props;
+        const query = searchQuery.trim().toLowerCase();
+        const matchingRows = query
+            ? rows.filter(row =>
+                `${row.id} ${row.name} ${row.description} ${row.expression}`.toLowerCase().includes(query)
+            )
+            : rows;
         const selectedParameter = patternEngine.currentDesignFile?.getDesignParameters()
             .find(parameter => parameter.id === dependencyDialogId);
         const graph = patternEngine.designServices.designElementGraph;
@@ -191,22 +198,31 @@ export class DesignParametersPage extends Component<
         return (
             <main class="parameters-page">
                 <header class="parameters-page-header">
-                    <div>
+                    <div class="parameters-page-title">
                         <div class="parameters-eyebrow">DESIGN DATA</div>
                         <h1>Design Parameters</h1>
                     </div>
+                    <label class="parameter-search">
+                        <span>Search parameters</span>
+                        <input
+                            type="search"
+                            aria-label="Search parameters by ID, name, description, or expression"
+                            placeholder="ID, name, description, or expression"
+                            value={searchQuery}
+                            onInput={event => this.setState({ searchQuery: (event.currentTarget as HTMLInputElement).value })}
+                        />
+                    </label>
                     <button type="button" class="add-parameter-button" onClick={this.addRow}>
                         Add parameter
                     </button>
                 </header>
                 <div class="parameter-table-scroll">
-                    {rows.length ? (
+                    {matchingRows.length ? (
                         <table class="parameter-table">
                             <thead>
                                 <tr>
-                                    <th scope="col">ID / Name</th>
-                                    <th scope="col">Parameter name</th>
-                                    <th scope="col">Description</th>
+                                    <th scope="col">ID</th>
+                                    <th scope="col">Parameter</th>
                                     <th scope="col">Value expression</th>
                                     <th scope="col">Current value</th>
                                     <th scope="col">Order</th>
@@ -214,7 +230,7 @@ export class DesignParametersPage extends Component<
                                 </tr>
                             </thead>
                             <tbody>
-                                {rows.map(row => {
+                                {matchingRows.map(row => {
                                     const hasDependants = !row.isNew && this.hasDependants(row.id);
                                     const isDirty = this.isDirty(row);
                                     return (
@@ -223,34 +239,36 @@ export class DesignParametersPage extends Component<
                                                 <code class="parameter-id">{row.id}</code>
                                             </td>
                                             <td>
-                                                <input
-                                                    type="text"
-                                                    value={row.name}
-                                                    aria-label={`${row.id} parameter name`}
-                                                    aria-invalid={!!row.error}
-                                                    placeholder="waist"
-                                                    onInput={event => this.updateRow(row.id, 'name', (event.currentTarget as HTMLInputElement).value)}
-                                                />
-                                                <span class="parameter-name-note">Use as params.{row.name || 'name'} in expressions</span>
-                                            </td>
-                                            <td>
-                                                <input
-                                                    type="text"
-                                                    value={row.description}
-                                                    aria-label={`${row.id} description`}
-                                                    onInput={event => this.updateRow(row.id, 'description', (event.currentTarget as HTMLInputElement).value)}
-                                                />
+                                                <div class="parameter-name-fields">
+                                                    <input
+                                                        type="text"
+                                                        value={row.name}
+                                                        aria-label={`${row.id} parameter name`}
+                                                        aria-invalid={!!row.error}
+                                                        placeholder="waist"
+                                                        onInput={event => this.updateRow(row.id, 'name', (event.currentTarget as HTMLInputElement).value)}
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        class="parameter-description-input"
+                                                        value={row.description}
+                                                        aria-label={`${row.id} description`}
+                                                        onInput={event => this.updateRow(row.id, 'description', (event.currentTarget as HTMLInputElement).value)}
+                                                    />
+                                                    <span class="parameter-name-note">Use as params.{row.name || 'name'} in expressions</span>
+                                                </div>
                                             </td>
                                             <td>
                                                 <div class="parameter-expression-control">
-                                                    <input
-                                                        type="text"
+                                                    <textarea
                                                         class="parameter-expression-input"
                                                         value={row.expression}
+                                                        rows={4}
+                                                        wrap="soft"
                                                         aria-label={`${row.id} value expression`}
                                                         aria-invalid={!!row.error}
                                                         placeholder="=params.waist / 4"
-                                                        onInput={event => this.updateRow(row.id, 'expression', (event.currentTarget as HTMLInputElement).value)}
+                                                        onInput={event => this.updateRow(row.id, 'expression', (event.currentTarget as HTMLTextAreaElement).value)}
                                                     />
                                                     <button
                                                         type="button"
@@ -317,8 +335,8 @@ export class DesignParametersPage extends Component<
                         </table>
                     ) : (
                         <div class="parameter-list-empty">
-                            <h2>No design parameters</h2>
-                            <p>Add a parameter to use a named value in design expressions.</p>
+                            <h2>{rows.length ? 'No matching parameters' : 'No design parameters'}</h2>
+                            <p>{rows.length ? 'Try a different search.' : 'Add a parameter to use a named value in design expressions.'}</p>
                         </div>
                     )}
                 </div>
