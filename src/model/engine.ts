@@ -571,10 +571,60 @@ export class PatternEngine {
         const orderedUpdateList = this.designServices.getOrderedUpdateListForElement(updatedDesignElement);
 
         for (const element of orderedUpdateList) {
-            element.executeOrderedUpdate(false);
-            this.renderDesignElement(element);
+            try {
+                element.executeOrderedUpdate(false);
+                const expressionFailure = this.getInvalidExpressionFailure(element);
+                if (expressionFailure) throw new Error(expressionFailure);
+                this.renderDesignElement(element);
+            } catch (error) {
+                const expressionFailure = this.getInvalidExpressionFailure(element);
+                const reason = expressionFailure ??
+                    (error instanceof Error ? error.message : 'The update failed.');
+                throw new Error(`Could not update ${this.getElementDescription(element)}: ${reason}`);
+            }
         }
-    }   
+    }
+
+    private getElementDescription(element: DesignElement): string {
+        const name = element.name?.trim();
+        const kind = element instanceof DesignParameterElement ? 'design parameter' : 'design element';
+        return name
+            ? `${kind} "${name}" (${element.id})`
+            : `${kind} "${element.id}"`;
+    }
+
+    private getInvalidExpressionFailure(element: DesignElement): string | undefined {
+        const failureForExpression = (label: string, expression: ValueExpression): string | undefined =>
+            expression.isExpressionValid()
+                ? undefined
+                : `${label} expression failed: ${expression.errorMessage || 'Expression could not be evaluated.'}`;
+
+        if (element instanceof DesignParameterElement) {
+            return failureForExpression('Value', element.valueExpression);
+        }
+
+        if (element instanceof DrawnDesignElement) {
+            for (const input of element.inputParameters) {
+                if (!(input.value instanceof ValueExpression)) continue;
+                const parameterName = element.drawingTool?.getToolParameters()
+                    .find(parameter => parameter.id === input.id)?.name ?? input.id;
+                const failure = failureForExpression(`Input "${parameterName}"`, input.value);
+                if (failure) return failure;
+            }
+        } else if (element instanceof TransformOperationElement) {
+            const tool = element.designServices?.toolLibrary.find(
+                candidate => candidate.id === element.operationToolId
+            );
+            for (const [parameterId, value] of Object.entries(element.parameters)) {
+                if (!(value instanceof ValueExpression)) continue;
+                const parameterName = tool?.getToolParameters()
+                    .find(parameter => parameter.id === parameterId)?.name ?? parameterId;
+                const failure = failureForExpression(`Parameter "${parameterName}"`, value);
+                if (failure) return failure;
+            }
+        }
+        return undefined;
+    }
 
     public refreshDesignElementRendering(): void {
         for (const element of this.designServices.designElements) {
@@ -667,7 +717,8 @@ export class PatternEngine {
             : this.designServices.getExpressionScopeForElements(scopeElements);
         const candidateExpression = new ValueExpression(expression, { designServices: this.designServices });
         if (candidateExpression.evaluate(scope) === undefined) {
-            throw new Error(candidateExpression.errorMessage || "Enter a valid value expression.");
+            const reason = candidateExpression.errorMessage || "Enter a valid value expression.";
+            throw new Error(`Could not update design parameter "${name}" (${id}): Value expression failed: ${reason}`);
         }
 
         const graph = this.designServices.designElementGraph;

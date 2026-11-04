@@ -108,6 +108,7 @@ export class ExpressionBuilderModal extends Component<
                                                 type="button"
                                                 class="expression-builder-item"
                                                 key={`${item.kind}:${item.path}`}
+                                                title={item.description || undefined}
                                                 onMouseDown={event => event.preventDefault()}
                                                 onClick={() => this.insertItem(item)}
                                             >

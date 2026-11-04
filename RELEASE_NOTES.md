@@ -9,10 +9,12 @@
 - Added a standard expression function to calculate arc sagitta from arc length and radius.
 - Added standard expression functions for chord length, SSS triangle corner angles in degrees, and SAS triangle side lengths with angles in degrees.
 - Added parameter search and a multi-line expression editor to the Design Parameters screen.
+- Expression Builder items show their descriptions on hover.
 
 ### Changed
 
 - Recoverable runtime errors now use the error toast, while fatal application errors include expandable diagnostic details.
+- Parameter-driven recalculation errors identify the affected design element and failing expression input.
 
 ## 1.0.0 - 2026-11-01
 

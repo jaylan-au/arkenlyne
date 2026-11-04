@@ -1188,6 +1188,53 @@ describe('PatternEngine design parameter operations', () => {
         expect(point.getReferencePoint()).toEqual(new Point2D(100, 0));
     });
 
+    it('identifies a dependent parameter whose expression becomes invalid after an update', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        (engine as any).renderDesignElement = () => {};
+
+        const base = engine.saveDesignParameterElement('1', 'base', '', '10');
+        engine.saveDesignParameterElement('2', 'dependent', '', 'sqrt(params.base - 5)');
+
+        expect(() => engine.saveDesignParameterElement(base.id, 'base', '', '3'))
+            .toThrow('Could not update design parameter "dependent" (2): Value expression failed: Expression must evaluate to a finite number.');
+    });
+
+    it('identifies a drawn element input whose expression becomes invalid after an update', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        (engine as any).renderDesignElement = () => {};
+
+        const base = engine.saveDesignParameterElement('1', 'base', '', '10');
+        const point = new DrawnDesignElement({
+            id: 'point',
+            name: 'Draft point',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [
+                { id: 'X', value: new ValueExpression('sqrt(params.base - 5)') },
+                { id: 'Y', value: 0 }
+            ]
+        });
+        designFile.addDesignElement(point);
+        point.executeOrderedUpdate();
+
+        expect(() => engine.saveDesignParameterElement(base.id, 'base', '', '3'))
+            .toThrow('Could not update design element "Draft point" (point): Input "X" expression failed: Expression must evaluate to a finite number.');
+    });
+
     it('does not add a parameter when its expression is invalid', () => {
         const designServices = new DesignServicesContainer();
         const designFile = new DesignFile({
@@ -1198,7 +1245,8 @@ describe('PatternEngine design parameter operations', () => {
         engine.designServices = designServices;
         engine.currentDesignFile = designFile;
 
-        expect(() => engine.saveDesignParameterElement('1', 'badName', '', 'params.missingValue + 1')).toThrow();
+        expect(() => engine.saveDesignParameterElement('1', 'badName', '', 'params.missingValue + 1'))
+            .toThrow('Could not update design parameter "badName" (1): Value expression failed: Undefined parameter missingValue');
         expect(designFile.getDesignParameters()).toEqual([]);
     });
 
