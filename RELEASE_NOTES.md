@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Grouped stitching, printed-marker, and text tools under Markers, and line and curve tools under Paths.
 - The selection hit-area width for arcs, polylines, and Bézier paths can now be configured at build time.
 - The Stitching Mark Polyline tool now defaults to a zero offset.
 - The Offset Polyline tool now defaults to a zero offset.

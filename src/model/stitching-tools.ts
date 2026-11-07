@@ -57,7 +57,7 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
         this.name = "Stitching Mark Polyline";
         this.description = "Creates a styled path of leather stitching holes along an offset polyline.";
         this.icon = "icon-stitching-mark-polyline";
-        this.category = "Leather";
+        this.category = "Markers";
         this.addDesignElementsParameter("Sources", "Base Points and Arcs");
         this.addReferencePointParameter("Centroid", "Offset Direction Point");
         this.addDrawingToolParameter(new DrawingToolParameter({

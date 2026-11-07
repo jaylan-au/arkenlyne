@@ -15,6 +15,24 @@ describe("createDefaultDrawingTools", () => {
         expect(createDefaultDrawingTools().every(tool => Number.isInteger(tool.version) && tool.version > 0)).toBe(true);
     });
 
+    it("groups marker and path tools into their palette categories while keeping arcs separate", () => {
+        const categories = Object.fromEntries(createDefaultDrawingTools().map(tool => [tool.id, tool.category]));
+        expect(categories).toMatchObject({
+            TTAP: "Markers",
+            TPMP: "Markers",
+            TSMP: "Markers",
+            TLSEG: "Paths",
+            TOPL: "Paths",
+            TCB: "Paths",
+            TCR: "Paths",
+            TACRA: "Arc",
+            TA3P: "Arc",
+            TABPWH: "Arc",
+            TAWP: "Arc",
+            TFBL: "Arc"
+        });
+    });
+
     it("versions the line tool's polyline output separately from its original line output", () => {
         expect(createDefaultDrawingTools().find(tool => tool.id === "TLSEG")?.version).toBe(2);
     });

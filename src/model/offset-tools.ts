@@ -8,7 +8,7 @@ export class ToolOffsetPolyLine extends DrawingTool {
         this.name = "Offset Polyline";
         this.description = "Creates an offset path from ordered reference points and arcs.";
         this.icon = "icon-offset-polyline";
-        this.category = "Line";
+        this.category = "Paths";
         this.addDesignElementsParameter("Sources", "Base Points and Arcs");
         this.addReferencePointParameter("Centroid", "Offset Direction Point");
         this.addDrawingToolParameter(new DrawingToolParameter({

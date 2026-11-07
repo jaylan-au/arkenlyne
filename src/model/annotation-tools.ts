@@ -8,7 +8,7 @@ export class ToolTextAtPoint extends DrawingTool {
         this.name = "Text at Point";
         this.description = "Creates rotated text at an offset from a reference point.";
         this.icon = "icon-text-at-point";
-        this.category = "Text";
+        this.category = "Markers";
         this.addReferencePointParameter("At", "Reference Point");
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "X",
@@ -76,7 +76,7 @@ export class ToolPrintedMarkerPoint extends DrawingTool {
         this.name = "Printed Marker Point";
         this.description = "Creates a cross marker with a rotated label at an offset from a reference point.";
         this.icon = "icon-printed-marker-point";
-        this.category = "Point";
+        this.category = "Markers";
         this.addReferencePointParameter("At", "Reference Point");
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "MarkerSize",

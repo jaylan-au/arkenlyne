@@ -8,7 +8,7 @@ export class ToolCatmullRomSpline extends DrawingTool {
         this.name = "Catmull-Rom Spline";
         this.description = "Creates a smooth spline through an ordered list of reference points with adjustable tension.";
         this.icon = "icon-catmull-rom-spline";
-        this.category = "Curve";
+        this.category = "Paths";
         this.addDesignElementsParameter("Points", "Reference Points");
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "Tension",

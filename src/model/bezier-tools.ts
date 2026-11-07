@@ -8,7 +8,7 @@ export class ToolCubicBezier extends DrawingTool {
         this.name = "Cubic Bézier";
         this.description = "Creates a cubic Bézier path from four reference points.";
         this.icon = "icon-cubic-bezier";
-        this.category = "Curve";
+        this.category = "Paths";
         this.addReferencePointParameter("Start", "Start Point");
         this.addReferencePointParameter("Control1", "Control Point 1");
         this.addReferencePointParameter("Control2", "Control Point 2");

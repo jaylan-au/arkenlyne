@@ -9,7 +9,7 @@ export class ToolLineSegment extends DrawingTool {
         this.name = "Line Segment";
         this.description = "Creates a line segment between two reference points.";
         this.icon = "icon-line-segment";
-        this.category = "Line";
+        this.category = "Paths";
         this.addReferencePointParameter("Start", "Start Point");
         this.addReferencePointParameter("End", "End Point");
     }
