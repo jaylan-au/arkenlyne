@@ -66,7 +66,7 @@ important design files.
 
 ## Configuration
 
-Build-time Vite variables can enable optional splash content or configure links:
+Build-time Vite variables can enable optional splash content, configure links, or adjust UI interactions:
 
 | Variable | Purpose |
 | --- | --- |
@@ -74,6 +74,7 @@ Build-time Vite variables can enable optional splash content or configure links:
 | `VITE_SPLASH_GUIDE_URL` | External URL used for the online guide link. |
 | `VITE_ENABLE_LEGAL_PAGE` | Set to `true` to link the standalone legal page from the File menu and splash screen. |
 | `VITE_APP_HOSTING_URL` | Absolute hosted-app URL exposed to the application and documentation links. |
+| `VITE_UI_SELECTION_HIT_STROKE_WIDTH` | Positive width in design units for the invisible selection hit area around arcs, polylines, and Bézier paths; defaults to `6`. |
 
 The legal page uses the documents in `src/legal/`. Vite variables are build configuration, not
 secrets; do not put credentials in client-side environment variables.

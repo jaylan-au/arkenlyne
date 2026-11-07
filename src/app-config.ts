@@ -10,9 +10,20 @@ const templateDesignFiles = import.meta.glob('./assets/*.json', {
 
 const configuredTemplateFile = import.meta.env.VITE_SPLASH_TEMPLATE_FILE;
 const appHostingUrl = import.meta.env.VITE_APP_HOSTING_URL || '/';
+const configuredSelectionHitStrokeWidth = import.meta.env.VITE_UI_SELECTION_HIT_STROKE_WIDTH;
+const selectionHitStrokeWidth = configuredSelectionHitStrokeWidth === undefined
+    ? 6
+    : Number(configuredSelectionHitStrokeWidth);
+
+if (!Number.isFinite(selectionHitStrokeWidth) || selectionHitStrokeWidth <= 0) {
+    throw new Error('VITE_UI_SELECTION_HIT_STROKE_WIDTH must be a positive number.');
+}
 
 export const appConfig = {
     appHostingUrl,
+    uiInteractions: {
+        selectionHitStrokeWidth
+    },
     legal: {
         enabled: import.meta.env.VITE_ENABLE_LEGAL_PAGE === 'true',
         licenseText,

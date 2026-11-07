@@ -14,6 +14,7 @@
 
 ### Changed
 
+- The selection hit-area width for arcs, polylines, and Bézier paths can now be configured at build time.
 - The Stitching Mark Polyline tool now defaults to a zero offset.
 - The Offset Polyline tool now defaults to a zero offset.
 - Recoverable runtime errors now use the error toast, while fatal application errors include expandable diagnostic details.

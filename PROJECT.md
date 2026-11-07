@@ -76,6 +76,8 @@ variables control optional content:
 - `VITE_APP_HOSTING_URL` — absolute URL where the app is hosted. The app exposes this in
   `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
   Pattern CAD. Set it when building the app and docs for hosting.
+- `VITE_UI_SELECTION_HIT_STROKE_WIDTH` — positive width in design units for the invisible
+  selection hit area around arcs, polylines, and Bézier paths; defaults to `6`.
 
 See `AGENTS.md` for repository conventions. The application is actively evolving; treat the UI
 and the user guide as the source of truth for currently available workflows.

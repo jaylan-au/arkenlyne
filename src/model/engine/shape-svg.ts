@@ -1,4 +1,5 @@
 import { SVG, type G } from "@svgdotjs/svg.js";
+import { appConfig } from "../../app-config";
 import { DesignFile, LineStyleDescriptor } from "../model";
 import { Arc2D, isBezierPathShape, Polyline2D, Shape2D, ShapeGroup2D, Text2D } from "../shapes";
 
@@ -11,7 +12,7 @@ export function buildShapeSvgOutput(
         const output = shape.createSvgOutput(style);
         output.path(shape.getSVGPathData())
             .fill('none')
-            .stroke({ color: 'transparent', width: 6 })
+            .stroke({ color: 'transparent', width: appConfig.uiInteractions.selectionHitStrokeWidth })
             .attr('pointer-events', 'stroke')
             .attr('data-design-element-selection-target', 'true');
         return output;
@@ -20,7 +21,7 @@ export function buildShapeSvgOutput(
         const output = shape.createSvgOutput(style);
         output.path(shape.pathString)
             .fill('none')
-            .stroke({ color: 'transparent', width: 6 })
+            .stroke({ color: 'transparent', width: appConfig.uiInteractions.selectionHitStrokeWidth })
             .attr('pointer-events', 'stroke')
             .attr('data-design-element-selection-target', 'true');
         return output;
@@ -29,7 +30,7 @@ export function buildShapeSvgOutput(
         const output = shape.createSvgOutput(style);
         output.path(shape.pathString)
             .fill('none')
-            .stroke({ color: 'transparent', width: 6 })
+            .stroke({ color: 'transparent', width: appConfig.uiInteractions.selectionHitStrokeWidth })
             .attr('pointer-events', 'stroke')
             .attr('data-design-element-selection-target', 'true');
         return output;
