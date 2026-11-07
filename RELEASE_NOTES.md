@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added the Stitching Mark Polyline leather tool for placing styled stitch-hole paths with adjustable spacing and optional polygon closure.
 - Added `radToDeg` and `degToRad` standard expression functions for angle conversion.
 - Added standard expression functions to convert between arc length and sweep angle in degrees.
 - Added a standard expression function to calculate arc sagitta from arc length and radius.
@@ -13,6 +14,8 @@
 
 ### Changed
 
+- The Stitching Mark Polyline tool now defaults to a zero offset.
+- The Offset Polyline tool now defaults to a zero offset.
 - Recoverable runtime errors now use the error toast, while fatal application errors include expandable diagnostic details.
 - Parameter-driven recalculation errors identify the affected design element and failing expression input.
 

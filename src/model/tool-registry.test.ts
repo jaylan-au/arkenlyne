@@ -7,7 +7,7 @@ describe("createDefaultDrawingTools", () => {
             "TTRANSLATED", "TTRANSLATE", "TROTATE", "TTRANSLATEANDROTATE", "TREFLECT",
             "TPA", "TPAC", "TTAP", "TPMP", "TPDXY", "TPAAD", "TPTAE", "TPDAL", "TPFOL",
             "TPB", "TPAADFL", "TPIXY", "TPIOL", "TPAI", "TPLAI",
-            "TLSEG", "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL"
+            "TLSEG", "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL", "TSMP"
         ]);
     });
 
@@ -17,5 +17,10 @@ describe("createDefaultDrawingTools", () => {
 
     it("versions the line tool's polyline output separately from its original line output", () => {
         expect(createDefaultDrawingTools().find(tool => tool.id === "TLSEG")?.version).toBe(2);
+    });
+
+    it("defaults the offset polyline tool to zero offset", () => {
+        const tool = createDefaultDrawingTools().find(candidate => candidate.id === "TOPL");
+        expect(tool?.getToolParameters().find(parameter => parameter.id === "Offset")?.defaultValue).toBe(0);
     });
 });

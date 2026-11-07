@@ -16,7 +16,7 @@ export class ToolOffsetPolyLine extends DrawingTool {
             name: "Offset",
             inputType: ToolInputParameterType.NUMBER,
             required: true,
-            defaultValue: 5,
+            defaultValue: 0,
             description: "Signed distance; positive offsets toward the direction point"
         }));
         this.addDrawingToolParameter(new DrawingToolParameter({

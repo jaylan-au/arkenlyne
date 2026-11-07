@@ -160,6 +160,43 @@ export class Polyline2D extends Shape2D {
     }
 }
 
+export class StitchingMarksPath2D extends Polyline2D {
+    markCenters: Point2D[];
+    radius: number;
+
+    constructor(markCenters: Point2D[], radius: number) {
+        const centers = markCenters.map(Point2D.fromPoint2D);
+        const start = centers[0] ?? new Point2D();
+        const end = centers[centers.length - 1] ?? new Point2D();
+        super(start, end, []);
+        this.markCenters = centers;
+        this.radius = radius;
+        const format = (value: number) => Number(value.toFixed(6)).toString();
+        this.pathString = centers.map(center => {
+            const left = center.x - radius;
+            const right = center.x + radius;
+            return `M ${format(left)} ${format(center.y)} A ${format(radius)} ${format(radius)} 0 0 1 ${format(right)} ${format(center.y)} A ${format(radius)} ${format(radius)} 0 0 1 ${format(left)} ${format(center.y)} Z`;
+        }).join(' ');
+    }
+
+    public getBoundingBox(): BoundingBox2D {
+        if (!this.markCenters.length) return new BoundingBox2D(new Point2D(), new Point2D());
+        return new BoundingBox2D(
+            new Point2D(Math.min(...this.markCenters.map(center => center.x - this.radius)), Math.min(...this.markCenters.map(center => center.y - this.radius))),
+            new Point2D(Math.max(...this.markCenters.map(center => center.x + this.radius)), Math.max(...this.markCenters.map(center => center.y + this.radius)))
+        );
+    }
+
+    public reversed(): StitchingMarksPath2D {
+        return new StitchingMarksPath2D([...this.markCenters].reverse(), this.radius);
+    }
+
+    public transformed(transform: Transform2D): StitchingMarksPath2D {
+        assertRigidTransform(transform);
+        return new StitchingMarksPath2D(this.markCenters.map(center => transform.applyToPoint(center)), this.radius);
+    }
+}
+
 export class CubicBezier2D extends Shape2D {
     start: Point2D;
     control1: Point2D;

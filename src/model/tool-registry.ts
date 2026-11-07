@@ -27,7 +27,8 @@ import {
     ToolPrintedMarkerPoint,
     ToolTranslateCopy,
     ToolTranslateAndRotate,
-    ToolTranslatedCopy
+    ToolTranslatedCopy,
+    ToolStitchingMarkPolyline
 } from "./tools";
 import { ToolLineSegment } from "./line-tools";
 
@@ -63,5 +64,6 @@ export function createDefaultDrawingTools(): DrawingTool[] {
         new ToolArcBetweenPointsWithHeight('TABPWH'),
         new ToolArcWaveBetweenPoints('TAWP'),
         new ToolFilletBetweenLines('TFBL'),
+        new ToolStitchingMarkPolyline('TSMP'),
     ];
 }

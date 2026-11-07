@@ -1,7 +1,7 @@
 import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import { Point2D } from "./geometry";
-import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, getArcEndpoints, Line2D, Polyline2D, ReferencePoint2D, Shape2D, Text2D } from "./shapes";
+import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, getArcEndpoints, Line2D, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
@@ -51,6 +51,13 @@ export function restoreDesignValue(value: any, elementsById: Map<string, DesignE
 }
 
 export function serializeOutputShape(shape: Shape2D | undefined): Record<string, any> | undefined {
+    if (shape instanceof StitchingMarksPath2D) {
+        return {
+            type: 'StitchingMarksPath',
+            markCenters: shape.markCenters.map(center => ({ x: center.x, y: center.y })),
+            radius: shape.radius
+        };
+    }
     if (shape instanceof Polyline2D) {
         return {
             type: 'Polyline',
@@ -117,6 +124,13 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         ? new Point2D(value.x, value.y)
         : undefined;
     const center = point(data?.center);
+    if (data?.type === 'StitchingMarksPath' && Array.isArray(data.markCenters) &&
+        Number.isFinite(data.radius) && data.radius > 0) {
+        const markCenters = data.markCenters.map(point);
+        if (markCenters.length > 0 && markCenters.every(Boolean)) {
+            return new StitchingMarksPath2D(markCenters, data.radius);
+        }
+    }
     if (data?.type === 'Bezier') {
         const start = point(data.start);
         const control1 = point(data.control1);

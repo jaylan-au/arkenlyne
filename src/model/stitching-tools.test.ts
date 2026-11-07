@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { Point2D } from "./geometry";
+import { DrawnDesignElement } from "./model";
+import { restoreOutputShape, serializeOutputShape } from "./model-serialization";
+import { ToolStitchingMarkPolyline } from "./stitching-tools";
+import { ReferencePoint2D, StitchingMarksPath2D } from "./shapes";
+
+function createSources(length: number): ReferencePoint2D[] {
+    return [
+        new ReferencePoint2D(new Point2D(0, 0)),
+        new ReferencePoint2D(new Point2D(length, 0))
+    ];
+}
+
+function executeTool(parameters: Record<string, any>) {
+    const tool = new ToolStitchingMarkPolyline("TSMP");
+    const element = new DrawnDesignElement({ id: "stitching" });
+    const shape = tool.execute(element, {
+        Sources: createSources(20),
+        Centroid: new ReferencePoint2D(new Point2D(10, 10)),
+        Offset: 0,
+        ...parameters
+    });
+    return { element, shape };
+}
+
+describe("ToolStitchingMarkPolyline", () => {
+    it("places round mark subpaths at the requested pitch and defaults", () => {
+        const tool = new ToolStitchingMarkPolyline("TSMP");
+        const { element, shape } = executeTool({});
+
+        expect(tool.category).toBe("Leather");
+        expect(tool.getToolParameters().find(parameter => parameter.id === "Offset")?.defaultValue).toBe(0);
+        expect(tool.getToolParameters().find(parameter => parameter.id === "StitchMarkSize")?.defaultValue).toBe(1);
+        expect(tool.getToolParameters().find(parameter => parameter.id === "StitchMarkPitch")?.defaultValue).toBe(3);
+        expect(tool.getToolParameters().find(parameter => parameter.id === "Closed")?.defaultValue).toBe(false);
+        expect(shape).toBeInstanceOf(StitchingMarksPath2D);
+        expect((shape as StitchingMarksPath2D).markCenters.map(center => center.x)).toEqual([3, 6, 9, 12, 15, 18]);
+        expect((shape as StitchingMarksPath2D).pathString.match(/M /g)).toHaveLength(6);
+        expect((shape as StitchingMarksPath2D).pathString).not.toContain(" L ");
+        element.setOutputShape(shape);
+        expect(element.outputShapeType).toBe("Polyline");
+    });
+
+    it("places marks along the closing segment when Closed is enabled", () => {
+        const tool = new ToolStitchingMarkPolyline("TSMP");
+        const shape = tool.execute(new DrawnDesignElement({ id: "stitching" }), {
+            Sources: [
+                new ReferencePoint2D(new Point2D(0, 0)),
+                new ReferencePoint2D(new Point2D(10, 0)),
+                new ReferencePoint2D(new Point2D(10, 10))
+            ],
+            Centroid: new ReferencePoint2D(new Point2D(20, 20)),
+            Offset: 0,
+            Closed: true,
+            GapFirst: false,
+            StitchMarkPitch: 5
+        }) as StitchingMarksPath2D;
+
+        expect(shape.markCenters.some(center => center.x < 10 && center.y > 0)).toBe(true);
+    });
+
+    it("adjusts only the final marks to leave a full terminal gap", () => {
+        const { shape } = executeTool({
+            ForceGapLast: true,
+            ForceWholeStitches: true,
+            ForceStitchAdjustmentCount: 3
+        });
+        const output = shape as StitchingMarksPath2D;
+
+        expect(output.markCenters).toHaveLength(6);
+        expect(output.markCenters.slice(0, 3).map(center => center.x)).toEqual([3, 6, 9]);
+        expect(output.markCenters[5].x).toBeCloseTo(17.25);
+        expect(20 - output.markCenters[5].x).toBeCloseTo(2.75);
+    });
+
+    it("fits a whole number of pitches when adjusting the entire path", () => {
+        const { shape } = executeTool({
+            GapFirst: false,
+            ForceWholeStitches: true,
+            ForceStitchAdjustmentCount: -1
+        });
+        const output = shape as StitchingMarksPath2D;
+        const intervals = output.markCenters.slice(1).map((center, index) => center.x - output.markCenters[index].x);
+
+        expect(output.markCenters[0].x).toBe(0);
+        expect(output.markCenters[output.markCenters.length - 1].x).toBeCloseTo(20);
+        expect(intervals.every(interval => Math.abs(interval - intervals[0]) < 1e-10)).toBe(true);
+    });
+
+    it("serializes and restores the compound path as one polyline output", () => {
+        const { shape } = executeTool({});
+        const restored = restoreOutputShape(serializeOutputShape(shape));
+
+        expect(restored).toBeInstanceOf(StitchingMarksPath2D);
+        expect(restored).toMatchObject({
+            markCenters: (shape as StitchingMarksPath2D).markCenters,
+            radius: 0.5
+        });
+    });
+
+    it("keeps force-adjustment errors local to the design element", () => {
+        const tool = new ToolStitchingMarkPolyline("TSMP");
+        const element = new DrawnDesignElement({
+            id: "stitching",
+            drawingTool: tool,
+            inputParameters: [
+                { id: "Sources", value: createSources(20) },
+                { id: "Centroid", value: new ReferencePoint2D(new Point2D(10, 10)) },
+                { id: "Offset", value: 0 },
+                { id: "ForceWholeStitches", value: true },
+                { id: "ForceStitchAdjustmentCount", value: -2 }
+            ]
+        });
+
+        expect(() => element.executeOrderedUpdate()).not.toThrow();
+        expect(element.outputShape).toBeUndefined();
+        expect(element.localError).toContain("adjustment count");
+    });
+});

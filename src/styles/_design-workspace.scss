@@ -548,6 +548,15 @@
     gap: 8px;
 }
 
+.element-local-error {
+    margin: 0;
+    padding: 8px;
+    border-left: 2px solid var(--ui-danger);
+    background: var(--ui-surface);
+    color: var(--ui-danger);
+    font-size: 11px;
+}
+
 .section-header {
     font-size: 11px;
     font-weight: 700;
@@ -926,4 +935,3 @@
         cursor: not-allowed;
     }
 }
-

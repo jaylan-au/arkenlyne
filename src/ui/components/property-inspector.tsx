@@ -442,6 +442,9 @@ export class PropertyInspector extends Component<{
                 <div class="inspector-header">
                     <h3 class="element-id">{selectedElement.name || selectedElement.id}</h3>
                 </div>
+                {selectedElement.localError && (
+                    <p class="element-local-error" role="alert">{selectedElement.localError}</p>
+                )}
 
                 <div class="inspector-section">
                     <div class="section-header">Tool</div>

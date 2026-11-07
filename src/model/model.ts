@@ -407,6 +407,8 @@ export abstract class DrawingTool {
 
 }
 
+export class DrawingToolLocalError extends Error {}
+
 export class DummyFallbackDrawingTool extends DrawingTool {
     constructor(id: string, parameters: DrawingToolParameter[], designServices: DesignServicesContainer) {
         super(id, { designServices });
@@ -493,6 +495,7 @@ export class DrawnDesignElement extends DesignElement {
     designLayers: DesignLayer[] | undefined;
     localStyle: LineStyleDescriptor;
     outputShape: Shape2D | undefined;
+    localError?: string;
     private storedOutputShapeType?: DrawnDesignElementOutputShapeType;
     get outputShapeType(): DrawnDesignElementOutputShapeType | undefined {
         return this.storedOutputShapeType ?? getDrawnDesignElementOutputShapeType(this.outputShape);
@@ -531,6 +534,7 @@ export class DrawnDesignElement extends DesignElement {
     public setOutputShape(shape: Shape2D): void {
         this.outputShape = shape;
         this.outputShapeType = getDrawnDesignElementOutputShapeType(shape);
+        this.localError = undefined;
     }
 
     public getReferencePoint(): Point2D {
@@ -539,8 +543,8 @@ export class DrawnDesignElement extends DesignElement {
     }
 
     public getReferencePointShape(): ReferencePoint2D | undefined {
+        if (!this.hasReferencePoint()) return undefined;
         const point = this.getReferencePoint();
-        if (!point) return undefined;
         const sourceShape = this.outputShape instanceof ReferencePoint2D ? this.outputShape : undefined;
         if (sourceShape?.label === this.id) return sourceShape;
         const referencePoint = new ReferencePoint2D(Point2D.fromPoint2D(point), this.id);
@@ -701,8 +705,16 @@ export class DrawnDesignElement extends DesignElement {
             //TODO implement some property logic to determine if the output shape has actually changed before updating it
             // Convert inputParameters from array format [{id, value}] to Record format {id: value} for tool execution
             const paramsAsRecord = this.convertInputParametersToRecord();
-            const newOutputShape = this.drawingTool.execute(this, paramsAsRecord);
-            this.setOutputShape(newOutputShape);
+            try {
+                const newOutputShape = this.drawingTool.execute(this, paramsAsRecord);
+                this.setOutputShape(newOutputShape);
+            } catch (error) {
+                if (!(error instanceof DrawingToolLocalError)) throw error;
+                this.outputShape = undefined;
+                this.outputShapeType = undefined;
+                this.referencePoint = new Point2D(Number.NaN, Number.NaN);
+                this.localError = error.message;
+            }
             this.outputShapeChanged = true;
             //TODO check if we need to send events and if so send them
         }
