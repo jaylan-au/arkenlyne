@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-11-08
+
 ### Added
 
 - Added a toolbar control for changing the current board's ID prefix.
