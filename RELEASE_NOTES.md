@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Fixed loading pattern pieces that include text features.
+
 ## 1.1.0 - 2026-11-08
 
 ### Added

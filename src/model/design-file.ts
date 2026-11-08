@@ -539,6 +539,7 @@ export class DesignFile {
                     const kind = sourceElement.outputShape instanceof ReferencePoint2D ? 'point'
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
                             : isBezierPathShape(sourceElement.outputShape) ? 'bezier'
+                                : sourceElement.outputShape instanceof Text2D ? 'text'
                             : sourceElement.outputShape instanceof Polyline2D ? 'polyline'
                             : undefined;
                     const savedKind = normalizePatternPieceItemKind(item.kind);

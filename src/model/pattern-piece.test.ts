@@ -20,7 +20,7 @@ import {
 } from './pattern-piece-geometry';
 import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
 import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute, ToolTextAtPoint } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
     const element = new DrawnDesignElement({ id });
@@ -593,6 +593,63 @@ describe('PatternPieceElement persistence', () => {
             kind: 'polyline',
             direction: 'forward',
             element: restoredLine
+        });
+    });
+
+    it('restores text features on pattern pieces', () => {
+        const pointTool = new ToolPointAbsolute('TPA');
+        const textTool = new ToolTextAtPoint('TTAP');
+        const services = new DesignServicesContainer({ toolLibrary: [pointTool, textTool] });
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const anchor = new DrawnDesignElement({
+            id: 'text-anchor',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: pointTool.id,
+            drawingTool: pointTool,
+            inputParameters: [{ id: 'X', value: 0 }, { id: 'Y', value: 0 }]
+        });
+        file.addDesignElement(anchor);
+        anchor.executeOrderedUpdate(false);
+        const label = new DrawnDesignElement({
+            id: 'text-label',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: textTool.id,
+            drawingTool: textTool,
+            inputParameters: [
+                { id: 'At', value: anchor },
+                { id: 'X', value: 0 },
+                { id: 'Y', value: 0 },
+                { id: 'Angle', value: 0 },
+                { id: 'Text', value: 'Top Cover' }
+            ]
+        });
+        file.addDesignElement(label);
+        label.executeOrderedUpdate(false);
+        const piece = file.addPatternPieceElement('Labeled piece', board);
+        piece.features = [{
+            id: 'text-feature',
+            pathItems: [{ elementId: label.id, kind: 'text', direction: 'forward', element: label }]
+        }];
+        piece.executeOrderedUpdate(false);
+
+        const restoredServices = new DesignServicesContainer({
+            toolLibrary: [new ToolPointAbsolute('TPA'), new ToolTextAtPoint('TTAP')]
+        });
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), restoredServices);
+        const restoredLabel = restored.designElements.find(element => element.id === label.id) as DrawnDesignElement;
+        const restoredPiece = restored.designElements.find(
+            element => element instanceof PatternPieceElement
+        ) as PatternPieceElement;
+
+        expect(restoredLabel.outputShape).toBeInstanceOf(Text2D);
+        expect(restoredPiece.features[0].pathItems[0]).toMatchObject({
+            elementId: label.id,
+            kind: 'text',
+            direction: 'forward',
+            element: restoredLabel
         });
     });
 
