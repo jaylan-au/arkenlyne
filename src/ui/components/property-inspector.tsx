@@ -21,6 +21,8 @@ export class PropertyInspector extends Component<{
     onDesignElementsSelect?: (paramId: string, value: any, append?: boolean) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
+    canDeleteTransformOperation?: (operation: TransformOperationElement) => boolean;
+    onTransformOperationDelete?: (operation: TransformOperationElement) => void;
     getExpressionBuilderContext?: (elementId: string) => ExpressionBuilderContext | undefined;
 }, {
     isDependencyDialogOpen: boolean;
@@ -474,6 +476,19 @@ export class PropertyInspector extends Component<{
                                 <div class="info-row">
                                     <label>Sources</label>
                                     <span>{transformOperation.sourceElements.map(source => source.name || source.id).join(', ')}</span>
+                                </div>
+                                <div class="inspector-actions transform-operation-actions">
+                                    <button
+                                        type="button"
+                                        class="delete-element-button"
+                                        disabled={!this.props.canDeleteTransformOperation?.(transformOperation)}
+                                        title={this.props.canDeleteTransformOperation?.(transformOperation)
+                                            ? 'Delete this transformation and its generated elements'
+                                            : 'Cannot delete this transformation while its generated elements have dependants'}
+                                        onClick={() => this.props.onTransformOperationDelete?.(transformOperation)}
+                                    >
+                                        Delete Transformation
+                                    </button>
                                 </div>
                             </>
                         )}

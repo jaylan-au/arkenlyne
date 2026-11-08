@@ -138,6 +138,15 @@ export class App extends Component<
         }
     };
 
+    handleTransformOperationDelete = (operation: TransformOperationElement) => {
+        if (!this.props.patternEngine.deleteTransformOperation(operation)) {
+            this.showToast(
+                'This transformation cannot be deleted while its generated elements have dependants.',
+                'error'
+            );
+        }
+    };
+
     handleToolSelect = (tool: DrawingTool) => this.toolCreationController.start(tool);
 
     private selectCreatedElement(element?: DrawnDesignElement): void {
@@ -736,6 +745,9 @@ export class App extends Component<
                             onSkipOptionalReference={this.handleSkipOptionalReference}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
+                            canDeleteTransformOperation={operation =>
+                                patternEngine.canDeleteTransformOperation(operation)}
+                            onTransformOperationDelete={this.handleTransformOperationDelete}
                             onZoomToFit={() => patternEngine.zoomToFitAll()}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}
@@ -763,6 +775,9 @@ export class App extends Component<
                             onSkipOptionalReference={this.handleSkipOptionalReference}
                             onStyleChange={this.handleElementStyleChange}
                             onElementDelete={this.handleElementDelete}
+                            canDeleteTransformOperation={operation =>
+                                patternEngine.canDeleteTransformOperation(operation)}
+                            onTransformOperationDelete={this.handleTransformOperationDelete}
                             onZoomToFit={() => patternEngine.zoomToFitAll()}
                             onToolPalettePointerDown={this.handleToolPalettePointerDown}
                             onToolPalettePointerMove={this.handleToolPalettePointerMove}

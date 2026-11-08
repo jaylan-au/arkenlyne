@@ -5,6 +5,7 @@
 ### Added
 
 - Added a toolbar control for changing the current board's ID prefix.
+- Added a guarded Delete Transformation action for removing a transform and its unreferenced generated elements.
 - Added the Stitching Mark Polyline leather tool for placing styled stitch-hole paths with adjustable spacing and optional polygon closure.
 - Added `radToDeg` and `degToRad` standard expression functions for angle conversion.
 - Added standard expression functions to convert between arc length and sweep angle in degrees.

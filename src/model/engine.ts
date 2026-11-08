@@ -811,6 +811,49 @@ export class PatternEngine {
         return this.deleteDesignElement(parameter);
     }
 
+    private getTransformOperationCreatedElements(
+        operation: TransformOperationElement
+    ): DrawnDesignElement[] | undefined {
+        const registeredOperation = this.designServices.designElements.find(
+            element => element.id === operation.id
+        );
+        if (!(registeredOperation instanceof TransformOperationElement)) return undefined;
+
+        const dependantIds = new Set(
+            this.designServices.designElementGraph.getDependants(registeredOperation.id).map(element => element.id)
+        );
+        const dependants = [...dependantIds].map(id =>
+            this.designServices.designElements.find(element => element.id === id)
+        );
+        if (dependants.some(element => !(element instanceof DrawnDesignElement) ||
+            !element.inputParameters.some(input => input.id === 'Operation' && input.value === registeredOperation))) {
+            return undefined;
+        }
+        return dependants as DrawnDesignElement[];
+    }
+
+    public canDeleteTransformOperation(operation: TransformOperationElement): boolean {
+        const createdElements = this.getTransformOperationCreatedElements(operation);
+        return createdElements !== undefined && createdElements.every(element =>
+            this.designServices.designElementGraph.getDependants(element.id).length === 0
+        );
+    }
+
+    public deleteTransformOperation(operation: TransformOperationElement): boolean {
+        const createdElements = this.getTransformOperationCreatedElements(operation);
+        if (createdElements === undefined || !createdElements.every(element =>
+            this.designServices.designElementGraph.getDependants(element.id).length === 0
+        )) {
+            return false;
+        }
+
+        if (createdElements.length === 0) return this.deleteDesignElement(operation);
+        for (const element of createdElements) {
+            if (!this.deleteDesignElement(element)) return false;
+        }
+        return !this.designServices.designElements.some(element => element.id === operation.id);
+    }
+
     public deleteDesignElement(designElement: DesignElement): boolean {
         const registeredElement = this.designServices.designElements.find(element => element.id === designElement.id);
         if (!registeredElement || !this.designServices.designElementGraph.removeElement(designElement.id)) {

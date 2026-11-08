@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { PatternEngine } from '../model/engine';
-import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor, ToolInputParameterType } from '../model/model';
+import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
 import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton } from './ui-components';
 import { DesignControlToolbar } from './design-control-toolbar';
 import type { ToolCreationSession } from './tool-creation';
@@ -27,6 +27,8 @@ export type DesignWorkspaceProps = {
     onSkipOptionalReference: () => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onElementDelete: (element: DrawnDesignElement) => void;
+    canDeleteTransformOperation: (operation: TransformOperationElement) => boolean;
+    onTransformOperationDelete: (operation: TransformOperationElement) => void;
     onZoomToFit: () => void;
     onToolPalettePointerDown: (event: PointerEvent) => void;
     onToolPalettePointerMove: (event: PointerEvent) => void;
@@ -64,6 +66,8 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                         onDesignElementsSelect={props.onDesignElementsSelect}
                         onStyleChange={props.onStyleChange}
                         onElementDelete={props.onElementDelete}
+                        canDeleteTransformOperation={props.canDeleteTransformOperation}
+                        onTransformOperationDelete={props.onTransformOperationDelete}
                         getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
                     />
                 </SidebarSection>
