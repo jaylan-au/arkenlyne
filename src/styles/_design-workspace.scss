@@ -64,7 +64,7 @@
     cursor: grabbing;
 }
 
-.design-control-toolbar-style {
+.design-control-toolbar-setting {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -84,6 +84,10 @@
         color: var(--ui-text-primary);
         font: inherit;
     }
+}
+
+.design-control-toolbar-board-prefix select {
+    width: 64px;
 }
 
 .floating-tool-palette {

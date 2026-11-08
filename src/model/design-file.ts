@@ -49,6 +49,12 @@ export class DesignBoard {
         return this.idGenerator.generateId();
     }
 
+    public setIdPrefix(idPrefix: string, designElements: DesignElement[] = []): void {
+        this.idPrefix = idPrefix;
+        this.idGenerator.setIdPrefix(idPrefix);
+        this.idGenerator.calculateNextIdFromElements(designElements);
+    }
+
     public toJSONForSave(): { boardName: string; idPrefix: string } {
         return { boardName: this.boardName, idPrefix: this.idPrefix };
     }
@@ -194,6 +200,18 @@ export class DesignFile {
     public addDesignBoard(designBoard: DesignBoard): void {
         this.designBoards.push(designBoard);
         this.boardPrefixGenerator.calculateNextPrefix(this.designBoards.map(board => board.idPrefix));
+    }
+
+    public setDesignBoardIdPrefix(board: DesignBoard, idPrefix: string): void {
+        if (!/^[A-Z]$/.test(idPrefix)) throw new Error('A board ID prefix must be a capital letter from A to Z.');
+        if (!this.designBoards.includes(board)) throw new Error('The board does not belong to this design.');
+        if (this.designBoards.some(otherBoard => otherBoard !== board && otherBoard.idPrefix === idPrefix)) {
+            throw new Error(`The board ID prefix "${idPrefix}" is already in use.`);
+        }
+
+        const boardElements = this.designElements.filter(element => element.designBoard === board);
+        board.setIdPrefix(idPrefix, boardElements);
+        this.boardPrefixGenerator.calculateNextPrefix(this.designBoards.map(item => item.idPrefix));
     }
 
     public deleteDesignBoard(designBoardName: string): void {

@@ -120,14 +120,13 @@ export class IdGenerator {
 
     
     public calculateNextId(existingIds: string[]): void {
-        if (existingIds.length === 0) {
-            this.currentId = 0;
-            return;
-        }
-        const maxId = existingIds
-            .map(id => parseInt(id.replace(`${this.idPrefix}-`, ""), 10))
-            .reduce((max, id) => Math.max(max, id), 0);
-        this.currentId = maxId + 1;
+        const prefix = `${this.idPrefix}-`;
+        const matchingIds = existingIds
+            .filter(id => id.startsWith(prefix))
+            .map(id => id.slice(prefix.length))
+            .filter(id => /^\d+$/.test(id))
+            .map(Number);
+        this.currentId = matchingIds.length ? Math.max(...matchingIds) + 1 : 1;
     }
 
 

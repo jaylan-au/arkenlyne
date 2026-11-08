@@ -1036,6 +1036,13 @@ export class PatternEngine {
         this.currentDesignFile = designFile; 
     }
 
+    public setCurrentDesignBoardIdPrefix(idPrefix: string): void {
+        if (!this.currentDesignFile || !this.currentDesignBoard) {
+            throw new Error('No current design board set.');
+        }
+        this.currentDesignFile.setDesignBoardIdPrefix(this.currentDesignBoard, idPrefix);
+    }
+
     public getCurrentDesignFile(): DesignFile | undefined {
         return this.currentDesignFile;
     }   

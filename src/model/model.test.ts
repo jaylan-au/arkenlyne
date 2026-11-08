@@ -1349,6 +1349,42 @@ describe('Design file assembly instructions', () => {
     });
 });
 
+describe('Design board ID prefixes', () => {
+    it('sets the prefix and selects the next available ID for that prefix', () => {
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const elements = [
+            new DrawnDesignElement({ id: 'A-12', designBoard: board }),
+            new DrawnDesignElement({ id: 'B-3', designBoard: board }),
+            new DrawnDesignElement({ id: 'B-7', designBoard: board })
+        ];
+
+        board.setIdPrefix('B', elements);
+
+        expect(board.idPrefix).toBe('B');
+        expect(board.getNextElementId()).toBe('B-8');
+    });
+
+    it('uses the first ID when the new prefix has no existing elements', () => {
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+
+        board.setIdPrefix('B', [new DrawnDesignElement({ id: 'A-1', designBoard: board })]);
+
+        expect(board.getNextElementId()).toBe('B-1');
+    });
+
+    it('rejects prefixes already used by another board and recalculates the board prefix generator', () => {
+        const firstBoard = new DesignBoard({ boardName: 'First', idPrefix: 'A' });
+        const secondBoard = new DesignBoard({ boardName: 'Second', idPrefix: 'C' });
+        const file = new DesignFile({ designBoards: [firstBoard, secondBoard] }, false);
+
+        file.setDesignBoardIdPrefix(firstBoard, 'B');
+
+        expect(file.boardPrefixGenerator.peekCurrentPrefix()).toBe('D');
+        expect(() => file.setDesignBoardIdPrefix(firstBoard, 'C')).toThrow('already in use');
+        expect(firstBoard.idPrefix).toBe('B');
+    });
+});
+
 describe('GeometryUtils arc geometry', () => {
     it('exposes reusable arc containment and intersection helpers', () => {
         const firstArc = new Arc2D(new Point2D(0, 0), 5, 0, 180);

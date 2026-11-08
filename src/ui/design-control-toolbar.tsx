@@ -8,10 +8,15 @@ type DesignControlToolbarProps = {
     designElement: HTMLElement;
     designStyles: DesignStyle[];
     defaultDesignStyleName: string;
+    currentBoardIdPrefix: string;
+    occupiedBoardIdPrefixes: string[];
     onDefaultDesignStyleChange: (styleName: string) => void;
+    onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
 };
 
 type ToolbarPosition = { x: number; y: number };
+
+const BOARD_ID_PREFIXES = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
 
 export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
     position: ToolbarPosition;
@@ -216,7 +221,34 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                 <circle cx="7" cy="15" r="1" /><circle cx="13" cy="15" r="1" />
                             </svg>
                         </button>
-                        <label class="design-control-toolbar-style">
+                        <label class="design-control-toolbar-setting design-control-toolbar-board-prefix">
+                            <span>Board ID prefix</span>
+                            <select
+                                aria-label="ID prefix for current board"
+                                value={this.props.currentBoardIdPrefix}
+                                disabled={!this.props.currentBoardIdPrefix}
+                                onChange={event => this.props.onCurrentBoardIdPrefixChange(
+                                    (event.currentTarget as HTMLSelectElement).value
+                                )}
+                            >
+                                {!BOARD_ID_PREFIXES.includes(this.props.currentBoardIdPrefix) && (
+                                    <option value={this.props.currentBoardIdPrefix}>
+                                        {this.props.currentBoardIdPrefix}
+                                    </option>
+                                )}
+                                {BOARD_ID_PREFIXES.map(idPrefix => (
+                                    <option
+                                        key={idPrefix}
+                                        value={idPrefix}
+                                        disabled={idPrefix !== this.props.currentBoardIdPrefix &&
+                                            this.props.occupiedBoardIdPrefixes.includes(idPrefix)}
+                                    >
+                                        {idPrefix}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label class="design-control-toolbar-setting">
                             <span>New element style</span>
                             <select
                                 aria-label="Default style for new design elements"

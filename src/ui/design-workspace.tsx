@@ -19,6 +19,7 @@ export type DesignWorkspaceProps = {
     toolPaletteRef: (element: HTMLDivElement | null) => void;
     onToolSelect: (tool: DrawingTool) => void;
     onDefaultDesignStyleChange: (styleName: string) => void;
+    onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
     onDesignElementsSelect: (paramId: string, value: any, append?: boolean) => void;
@@ -83,7 +84,12 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                 designElement={patternEngine.displayElement}
                 designStyles={props.designStyles}
                 defaultDesignStyleName={props.defaultDesignStyleName}
+                currentBoardIdPrefix={patternEngine.currentDesignBoard?.idPrefix ?? ''}
+                occupiedBoardIdPrefixes={patternEngine.currentDesignFile?.designBoards
+                    .filter(board => board !== patternEngine.currentDesignBoard)
+                    .map(board => board.idPrefix) ?? []}
                 onDefaultDesignStyleChange={props.onDefaultDesignStyleChange}
+                onCurrentBoardIdPrefixChange={props.onCurrentBoardIdPrefixChange}
             />
             <div
                 ref={props.toolPaletteRef}

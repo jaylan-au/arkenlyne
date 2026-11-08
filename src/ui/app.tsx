@@ -235,6 +235,11 @@ export class App extends Component<
         this.setState({ defaultDesignStyleName: styleName });
     };
 
+    handleCurrentBoardIdPrefixChange = (idPrefix: string) => {
+        this.props.patternEngine.setCurrentDesignBoardIdPrefix(idPrefix);
+        this.setState(state => ({ designRevision: state.designRevision + 1 }));
+    };
+
     handleParameterChange = (paramId: string, value: any) => {
         const { selectedElement } = this.state;
         if (selectedElement) {
@@ -723,6 +728,7 @@ export class App extends Component<
                             toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
                             onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
+                            onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
@@ -749,6 +755,7 @@ export class App extends Component<
                             toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
                             onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
+                            onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
