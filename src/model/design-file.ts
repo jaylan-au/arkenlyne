@@ -493,7 +493,9 @@ export class DesignFile {
                 outputShape,
                 outputShapeType: element.outputShape?.type,
                 designStyle: element.designStyleName ? stylesByName.get(element.designStyleName) : undefined,
-                designLayers: (element.designLayerNames ?? []).map((name: string) => layersByName.get(name)).filter(Boolean),
+                designLayers: element.designLayerNames
+                    ?.map((name: string) => layersByName.get(name))
+                    .filter((layer: DesignLayer | undefined): layer is DesignLayer => !!layer),
                 referencePointLabelOffset: new Point2D(
                     Number.isFinite(element.referencePointLabelOffset?.x) ? element.referencePointLabelOffset.x : 0,
                     Number.isFinite(element.referencePointLabelOffset?.y) ? element.referencePointLabelOffset.y : 0

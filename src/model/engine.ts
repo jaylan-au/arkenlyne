@@ -1,5 +1,5 @@
 import { SVG, type G, type Svg } from "@svgdotjs/svg.js";
-import { DesignBoard, DesignElement, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, TransformOperationElement } from "./model";
+import { DesignBoard, DesignElement, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, DesignStyle, DrawnDesignElement, LineStyleDescriptor, PatternPieceElement, TransformOperationElement } from "./model";
 import { DrawingTool } from "./model";
 import { createDefaultDrawingTools } from "./tool-registry";
 import { buildShapeSvgOutput } from "./engine/shape-svg";
@@ -681,6 +681,76 @@ export class PatternEngine {
         return true;
     }
 
+    public saveDesignLayer(layerName: string, existingName?: string): DesignLayer {
+        if (!this.currentDesignFile) throw new Error("No current design file set.");
+        const normalizedName = layerName.trim();
+        if (!normalizedName) throw new Error("A layer name is required.");
+
+        const layers = this.currentDesignFile.layers;
+        const existingLayer = existingName
+            ? layers.find(layer => layer.layerName === existingName)
+            : undefined;
+        if (existingName && !existingLayer) throw new Error(`Layer "${existingName}" no longer exists.`);
+        if (layers.some(layer => layer.layerName === normalizedName && layer !== existingLayer)) {
+            throw new Error(`A layer named "${normalizedName}" already exists.`);
+        }
+
+        const savedLayer = existingLayer ?? new DesignLayer({ visible: true });
+        savedLayer.layerName = normalizedName;
+        if (!existingLayer) this.currentDesignFile.addLayer(savedLayer);
+        return savedLayer;
+    }
+
+    public deleteDesignLayer(layerName: string): boolean {
+        if (!this.currentDesignFile) return false;
+        const layer = this.currentDesignFile.layers.find(item => item.layerName === layerName);
+        if (!layer) return false;
+
+        for (const element of this.currentDesignFile.designElements) {
+            if (!(element instanceof DrawnDesignElement) || !element.designLayers?.includes(layer)) continue;
+            element.designLayers = element.designLayers.filter(item => item !== layer);
+            if (!element.designLayers.length) element.designLayers = undefined;
+            this.updateRenderedLayerVisibility(element);
+        }
+        this.currentDesignFile.deleteLayer(layerName);
+        return true;
+    }
+
+    public assignDesignLayer(element: DrawnDesignElement, layerName?: string): void {
+        if (!this.currentDesignFile?.designElements.includes(element)) {
+            throw new Error("The design element does not belong to the current design.");
+        }
+        const layer = layerName
+            ? this.currentDesignFile.layers.find(item => item.layerName === layerName)
+            : undefined;
+        if (layerName && !layer) throw new Error(`Layer "${layerName}" no longer exists.`);
+        element.designLayers = layer ? [layer] : undefined;
+        this.updateRenderedLayerVisibility(element);
+    }
+
+    public setDesignLayerVisibility(layerName: string, visible: boolean): boolean {
+        const layer = this.currentDesignFile?.layers.find(item => item.layerName === layerName);
+        if (!layer) return false;
+        layer.visible = visible;
+        for (const element of this.currentDesignFile!.designElements) {
+            if (element instanceof DrawnDesignElement && element.designLayers?.includes(layer)) {
+                this.updateRenderedLayerVisibility(element);
+            }
+        }
+        return true;
+    }
+
+    private isDesignElementLayerVisible(element: DrawnDesignElement): boolean {
+        return !element.designLayers?.some(layer => layer.visible === false);
+    }
+
+    private updateRenderedLayerVisibility(element: DrawnDesignElement): void {
+        this.renderedElementGroups.get(element.id)?.attr(
+            "visibility",
+            this.isDesignElementLayerVisible(element) ? "visible" : "hidden"
+        );
+    }
+
     public getNextDesignParameterId(): string {
         if (!this.currentDesignFile) throw new Error("No current design file set.");
         return this.currentDesignFile.getNextDesignParameterId();
@@ -1035,11 +1105,12 @@ export class PatternEngine {
             this.pendingClickElementId = undefined;
             return;
         }
-        if (this.handleDesignAreaSelection(e)) return;
-
         const target = e.target as Element | null;
-        if (this.previewLayer.isEnabled() &&
+        if (this.previewLayer?.isEnabled() &&
             target?.closest?.('[data-pattern-piece-preview-id]')?.getAttribute('data-pattern-piece-preview-id')) return;
+        const clickedElement = this.resolveDesignElementTarget(target).designElement;
+        if (clickedElement instanceof DrawnDesignElement && !this.isDesignElementLayerVisible(clickedElement)) return;
+        if (this.handleDesignAreaSelection(e)) return;
         const { elementId, designElement } = this.resolveDesignElementTarget(target, true);
         if (!elementId) {
             this.setSelectedDesignElements([]);
@@ -1267,6 +1338,7 @@ export class PatternEngine {
         const elementGroup = this.primaryGroup.group()
             .attr("data-design-element-id", element.id);
         elementGroup.addClass("design-element");
+        elementGroup.attr("visibility", this.isDesignElementLayerVisible(element) ? "visible" : "hidden");
         if (this.selectedDesignElement?.id === element.id) {
             elementGroup.addClass("design-element-selected");
         }

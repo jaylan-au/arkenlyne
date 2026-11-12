@@ -76,6 +76,10 @@ For step-by-step workflows, see [Pattern Pieces](/pattern-pieces), [Design Board
   piece's requested quantity and whether large gaps between piece elements are allowed.
 - **Design styles** defines reusable line colors, widths, and dash patterns. Choose **Add design
   style**, edit the row, then choose **Save**. Piece internal lines can use these styles.
+- **Layers** groups design elements for visibility. Add and save a layer, then assign it in the
+  Property Inspector or select it as the default layer for new elements in the design toolbar.
+  Toggle layer visibility in the **Layers** section of the right sidebar on **Design** or **Pieces**.
+  Hiding a layer affects canvas visibility, not pattern-piece rendering or print output.
 
 Print settings affect output layout, not the underlying design geometry. Check page size and
 margins here before exporting.

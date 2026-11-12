@@ -23,7 +23,8 @@ board also store its `boardId`. The element type determines its other fields:
 
 - `design-parameter-element` stores its value expression.
 - `drawn-design-element` stores a `drawingToolId`, input parameters, its saved output shape and
-  reference point, plus style and layer assignments.
+  reference point, plus style and optional layer assignments. The writer emits `designLayerNames`
+  as an empty or single-name list; older files with no assignment remain unlayered and visible.
 - `transform-operation-element` stores its operation ID, source and reference element IDs, and
   parameters.
 - `pattern-piece-element` stores its boundary and feature paths as references to design element

@@ -1,11 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
+import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
 import { ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
 import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D } from './shapes';
 import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
 import { restoreOutputShape, serializeOutputShape } from './model-serialization';
+
+describe('Design layer persistence', () => {
+    it('round-trips layer visibility and element assignment, and loads legacy unassigned elements', () => {
+        const designServices = new DesignServicesContainer();
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const layer = new DesignLayer({ layerName: 'Draft', visible: false });
+        const file = new DesignFile({
+            designName: 'Layered',
+            designServices,
+            designBoards: [board],
+            layers: [layer]
+        }, false);
+        const pointTool = new ToolPointAbsolute('TPA', { designServices });
+        designServices.toolLibrary.push(pointTool);
+        const element = file.addNewDrawnDesignElement(pointTool, board) as DrawnDesignElement;
+        element.designLayers = [layer];
+        element.setInputParameterValue('X', 4, false);
+        element.setInputParameterValue('Y', 7, false);
+        element.executeOrderedUpdate();
+
+        const saved = JSON.parse(file.toJSONForSave());
+        expect(saved.layers).toEqual([{ layerName: 'Draft', visible: false }]);
+        expect(saved.designElements[0].designLayerNames).toEqual(['Draft']);
+
+        const restored = DesignFile.fromJSONForLoad(
+            saved,
+            new DesignServicesContainer({ toolLibrary: [new ToolPointAbsolute('TPA')] })
+        );
+        const restoredElement = restored.designElements[0] as DrawnDesignElement;
+        expect(restored.layers[0].visible).toBe(false);
+        expect(restoredElement.designLayers).toEqual([restored.layers[0]]);
+
+        delete saved.designElements[0].designLayerNames;
+        const legacy = DesignFile.fromJSONForLoad(
+            saved,
+            new DesignServicesContainer({ toolLibrary: [new ToolPointAbsolute('TPA')] })
+        );
+        expect((legacy.designElements[0] as DrawnDesignElement).designLayers).toBeUndefined();
+    });
+});
 
 describe('DrawnDesignElement input updates', () => {
     it('builds a cubic Bézier from live reference-point inputs', () => {

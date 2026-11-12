@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { A4_VIEW_BOX, createShortDesignName, DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DrawingTool, DesignBoard, DesignFile, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
+import { DrawnDesignElement, DrawingTool, DesignBoard, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
@@ -1079,6 +1079,81 @@ describe('PatternEngine design style operations', () => {
         expect(element.designStyle).toBeUndefined();
         expect(element.localStyle).toMatchObject({ lineColor: '#445566', lineWidth: 2, dashStyle: '4 2' });
         expect(rendered).toEqual(['element']);
+    });
+});
+
+describe('PatternEngine design layers', () => {
+    it('changes layer visibility without rerendering or changing draw order, and unassigns elements on deletion', () => {
+        const hiddenLayer = new DesignLayer({ layerName: 'Draft' });
+        const layerToDelete = new DesignLayer({ layerName: 'Temporary' });
+        const element = new DrawnDesignElement({ id: 'element', designLayers: [hiddenLayer, layerToDelete] });
+        const designFile = {
+            layers: [hiddenLayer, layerToDelete],
+            designElements: [element],
+            addLayer(layer: DesignLayer) {
+                this.layers.push(layer);
+            },
+            deleteLayer(layerName: string) {
+                this.layers = this.layers.filter(layer => layer.layerName !== layerName);
+            }
+        } as unknown as DesignFile;
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.currentDesignFile = designFile;
+        const visibility: string[] = [];
+        (engine as any).renderedElementGroups = new Map([[element.id, {
+            attr: (_name: string, value: string) => visibility.push(value)
+        }]]);
+        (engine as any).renderDesignElement = () => {
+            throw new Error('Layer changes must not rerender or reorder design elements.');
+        };
+
+        expect(engine.setDesignLayerVisibility('Draft', false)).toBe(true);
+        expect(engine.setDesignLayerVisibility('Draft', true)).toBe(true);
+        expect(engine.deleteDesignLayer('Temporary')).toBe(true);
+
+        expect(visibility).toEqual(['hidden', 'visible', 'visible']);
+        expect(element.designLayers).toEqual([hiddenLayer]);
+        expect(designFile.layers).toEqual([hiddenLayer]);
+    });
+
+    it('validates layer names and supports selection of hidden elements through non-canvas methods', () => {
+        const layer = new DesignLayer({ layerName: 'Hidden', visible: false });
+        const element = new DrawnDesignElement({ id: 'element', designLayers: [layer] });
+        element.outputShape = new ReferencePoint2D(new Point2D(0, 0), element.id);
+        const designServices = new DesignServicesContainer({ designElements: [element] });
+        const designFile = {
+            layers: [layer],
+            designElements: [element],
+            addLayer(savedLayer: DesignLayer) {
+                this.layers.push(savedLayer);
+            }
+        } as unknown as DesignFile;
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        engine.selectedDesignElements = [];
+        (engine as any).previewLayer = { isEnabled: () => false };
+        (engine as any).renderedElementGroups = new Map([[element.id, {
+            addClass: () => {},
+            removeClass: () => {}
+        }]]);
+
+        const renamed = engine.saveDesignLayer('Hidden details', 'Hidden');
+        expect(renamed).toBe(layer);
+        expect(layer.layerName).toBe('Hidden details');
+        expect(() => engine.saveDesignLayer('Hidden details')).toThrow(/already exists/);
+
+        engine.designElementClick({
+            target: {
+                closest: (selector: string) => selector === '[data-pattern-piece-preview-id]'
+                    ? null
+                    : { getAttribute: () => element.id }
+            }
+        } as unknown as MouseEvent);
+        expect(engine.selectedDesignElements).toEqual([]);
+
+        expect(engine.selectDesignElement(element)).toBe(true);
+        expect(engine.selectedDesignElements).toEqual([element]);
     });
 });
 

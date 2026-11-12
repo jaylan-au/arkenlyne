@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Added design layers to group elements for canvas visibility control, with setup, inspector, and toolbar assignment.
+
 ### Changed
 
 - Reordered and right-aligned the main navigation, and clarified JSON save/load menu labels.

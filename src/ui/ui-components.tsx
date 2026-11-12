@@ -5,5 +5,6 @@ export { ToolPalette } from './components/tool-palette';
 export { ModalDialog } from './components/modal-dialog';
 export { ExpressionBuilderModal } from './components/expression-builder-modal';
 export { PropertyInspector } from './components/property-inspector';
+export { LayersPanel } from './components/layers-panel';
 export { ToastNotification } from './components/toast-notification';
 export type { ToastType } from './components/toast-notification';

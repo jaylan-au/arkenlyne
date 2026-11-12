@@ -26,6 +26,7 @@ type ToolCreationCallbacks = {
     getSession: () => ToolCreationSession | undefined;
     setSession: (session: ToolCreationSession | undefined, callback?: () => void) => void;
     getDefaultStyleName: () => string;
+    getDefaultLayerName: () => string;
     onCreated: (element?: DrawnDesignElement) => void;
     onError: (message: string) => void;
 };
@@ -211,6 +212,13 @@ export class ToolCreationController {
         if (style) element.designStyle = style;
     }
 
+    private applyDefaultLayer(element: DrawnDesignElement): void {
+        const layer = this.engine.currentDesignFile?.layers.find(
+            item => item.layerName === this.callbacks.getDefaultLayerName()
+        );
+        if (layer) this.engine.assignDesignLayer(element, layer.layerName);
+    }
+
     private createElement = (session: ToolCreationSession) => {
         try {
             const referenceValues = session.referenceSelections.map(selection => {
@@ -231,6 +239,7 @@ export class ToolCreationController {
                 if (!pointTool) throw new Error('The absolute point tool is unavailable.');
                 const pointElement = this.engine.startNewDesignElement(pointTool, this.engine.currentDesignBoard) as DrawnDesignElement;
                 this.applyDefaultStyle(pointElement);
+                this.applyDefaultLayer(pointElement);
                 pointElement.setInputParameterValue('X', selection.x, false);
                 pointElement.setInputParameterValue('Y', selection.y, false);
                 this.engine.applyDataChange(pointElement);
@@ -258,6 +267,7 @@ export class ToolCreationController {
                     parameters,
                     controlElements
                 );
+                for (const copy of copies) this.applyDefaultLayer(copy);
                 this.callbacks.onCreated(copies[0]);
                 return;
             }
@@ -267,6 +277,7 @@ export class ToolCreationController {
                 this.engine.currentDesignBoard
             ) as DrawnDesignElement;
             this.applyDefaultStyle(designElement);
+            this.applyDefaultLayer(designElement);
             session.referenceParameters.forEach((parameter, index) => {
                 designElement.setInputParameterValue(parameter.id, referenceValues[index], false);
             });

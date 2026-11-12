@@ -12,6 +12,7 @@ export class DesignLayer {
     visible: boolean = true;
     constructor(init?: Partial<DesignLayer>) {
         Object.assign(this, init);
+        this.visible = init?.visible ?? true;
     }
 }
 export class LineStyleDescriptor {

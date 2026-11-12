@@ -13,7 +13,7 @@ import { PatternPrintPage } from './pattern-print-page';
 import { AssemblyInstructionsPage } from './assembly-instructions-page';
 import { SplashScreen } from './splash-screen';
 import { DesignWorkspace } from './design-workspace';
-import { DrawnDesignElement, DrawingTool, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
+import { DrawnDesignElement, DrawingTool, DesignLayer, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import { ToolTranslatedCopy } from '../model/tools';
@@ -42,6 +42,7 @@ export class App extends Component<
         toolPalettePosition: { x: number; y: number };
         isToolPaletteDragging: boolean;
         defaultDesignStyleName: string;
+        defaultDesignLayerName: string;
         creationSession?: ToolCreationSession;
         currentPath: string;
         isFileMenuOpen: boolean;
@@ -82,6 +83,7 @@ export class App extends Component<
             toolPalettePosition: { x: 16, y: 16 },
             isToolPaletteDragging: false,
             defaultDesignStyleName: '',
+            defaultDesignLayerName: '',
             currentPath: window.location.pathname,
             isFileMenuOpen: false,
             isLoadModalOpen: false,
@@ -100,6 +102,7 @@ export class App extends Component<
             getSession: () => this.state.creationSession,
             setSession: (creationSession, callback) => this.setState({ creationSession }, callback),
             getDefaultStyleName: () => this.state.defaultDesignStyleName,
+            getDefaultLayerName: () => this.state.defaultDesignLayerName,
             onCreated: element => this.selectCreatedElement(element),
             onError: message => this.showToast(message, 'error')
         });
@@ -242,6 +245,34 @@ export class App extends Component<
 
     handleDefaultDesignStyleChange = (styleName: string) => {
         this.setState({ defaultDesignStyleName: styleName });
+    };
+
+    handleDefaultDesignLayerChange = (layerName: string) => {
+        this.setState({ defaultDesignLayerName: layerName });
+    };
+
+    private handleElementLayerChange = (layer: DesignLayer | undefined) => {
+        const { selectedElement } = this.state;
+        if (!selectedElement) return;
+        try {
+            this.props.patternEngine.assignDesignLayer(selectedElement, layer?.layerName);
+            this.setState({ selectedElement });
+            this.handleDesignFileSettingsChange();
+        } catch (error) {
+            this.showToast(error instanceof Error ? error.message : 'Could not update the element layer.', 'error');
+        }
+    };
+
+    private handleDesignLayerRenamed = (oldName: string, newName: string) => {
+        if (this.state.defaultDesignLayerName === oldName) {
+            this.setState({ defaultDesignLayerName: newName });
+        }
+    };
+
+    private handleDesignLayerDeleted = (layerName: string) => {
+        if (this.state.defaultDesignLayerName === layerName) {
+            this.setState({ defaultDesignLayerName: '' });
+        }
     };
 
     handleCurrentBoardIdPrefixChange = (idPrefix: string) => {
@@ -730,13 +761,16 @@ export class App extends Component<
                             selectedElement={selectedElement}
                             focusExpressionParameterRequest={this.state.focusExpressionParameterRequest}
                             designStyles={patternEngine.currentDesignFile?.styles ?? []}
+                            designLayers={patternEngine.currentDesignFile?.layers ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
                             defaultDesignStyleName={this.state.defaultDesignStyleName}
+                            defaultDesignLayerName={this.state.defaultDesignLayerName}
                             creationSession={creationSession}
                             toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
                             onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
+                            onDefaultDesignLayerChange={this.handleDefaultDesignLayerChange}
                             onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
@@ -744,6 +778,8 @@ export class App extends Component<
                             onCreationParameterChange={this.handleCreationParameterChange}
                             onSkipOptionalReference={this.handleSkipOptionalReference}
                             onStyleChange={this.handleElementStyleChange}
+                            onLayerChange={this.handleElementLayerChange}
+                            onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
                             onElementDelete={this.handleElementDelete}
                             canDeleteTransformOperation={operation =>
                                 patternEngine.canDeleteTransformOperation(operation)}
@@ -760,13 +796,16 @@ export class App extends Component<
                             selectedElement={selectedElement}
                             focusExpressionParameterRequest={this.state.focusExpressionParameterRequest}
                             designStyles={patternEngine.currentDesignFile?.styles ?? []}
+                            designLayers={patternEngine.currentDesignFile?.layers ?? []}
                             toolPalettePosition={toolPalettePosition}
                             isToolPaletteDragging={isToolPaletteDragging}
                             defaultDesignStyleName={this.state.defaultDesignStyleName}
+                            defaultDesignLayerName={this.state.defaultDesignLayerName}
                             creationSession={creationSession}
                             toolPaletteRef={element => { this.toolPaletteElement = element ?? undefined; }}
                             onToolSelect={this.handleToolSelect}
                             onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
+                            onDefaultDesignLayerChange={this.handleDefaultDesignLayerChange}
                             onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
@@ -774,6 +813,8 @@ export class App extends Component<
                             onCreationParameterChange={this.handleCreationParameterChange}
                             onSkipOptionalReference={this.handleSkipOptionalReference}
                             onStyleChange={this.handleElementStyleChange}
+                            onLayerChange={this.handleElementLayerChange}
+                            onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
                             onElementDelete={this.handleElementDelete}
                             canDeleteTransformOperation={operation =>
                                 patternEngine.canDeleteTransformOperation(operation)}
@@ -793,10 +834,16 @@ export class App extends Component<
                             deviceAutosaveEnabled={deviceAutosaveEnabled}
                             onDeviceAutosaveEnabledChange={this.setDeviceAutosaveEnabled}
                             onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
+                            onDesignLayerRenamed={this.handleDesignLayerRenamed}
+                            onDesignLayerDeleted={this.handleDesignLayerDeleted}
                             uiTheme={this.state.uiTheme}
                             onUiThemeChange={this.setUiTheme}
                         />
-                        <PatternPiecesPage path="/pieces" patternEngine={patternEngine} />
+                        <PatternPiecesPage
+                            path="/pieces"
+                            patternEngine={patternEngine}
+                            onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
+                        />
                         <PatternPrintPage path="/print" patternEngine={patternEngine} />
                         <AssemblyInstructionsPage path="/assembly" patternEngine={patternEngine} />
                     </Router>

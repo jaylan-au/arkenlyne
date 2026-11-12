@@ -1,8 +1,8 @@
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { PatternEngine } from '../model/engine';
-import { DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
-import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, ZoomToFitButton } from './ui-components';
+import { DesignLayer, DesignStyle, DrawnDesignElement, DrawingTool, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
+import { ToolPalette, PropertyInspector, SidebarSection, ElementSearch, LayersPanel, ZoomToFitButton } from './ui-components';
 import { DesignControlToolbar } from './design-control-toolbar';
 import type { ToolCreationSession } from './tool-creation';
 
@@ -12,13 +12,16 @@ export type DesignWorkspaceProps = {
     selectedElement?: DrawnDesignElement;
     focusExpressionParameterRequest: number;
     designStyles: DesignStyle[];
+    designLayers: DesignLayer[];
     toolPalettePosition: { x: number; y: number };
     isToolPaletteDragging: boolean;
     defaultDesignStyleName: string;
+    defaultDesignLayerName: string;
     creationSession?: ToolCreationSession;
     toolPaletteRef: (element: HTMLDivElement | null) => void;
     onToolSelect: (tool: DrawingTool) => void;
     onDefaultDesignStyleChange: (styleName: string) => void;
+    onDefaultDesignLayerChange: (layerName: string) => void;
     onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
@@ -26,6 +29,8 @@ export type DesignWorkspaceProps = {
     onCreationParameterChange: (paramId: string, value: any) => void;
     onSkipOptionalReference: () => void;
     onStyleChange: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
+    onLayerChange: (layer: DesignLayer | undefined) => void;
+    onDesignFileSettingsChange: () => void;
     onElementDelete: (element: DrawnDesignElement) => void;
     canDeleteTransformOperation: (operation: TransformOperationElement) => boolean;
     onTransformOperationDelete: (operation: TransformOperationElement) => void;
@@ -61,14 +66,22 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                         selectedElement={selectedElement}
                         focusExpressionParameterRequest={props.focusExpressionParameterRequest}
                         designStyles={props.designStyles}
+                        designLayers={props.designLayers}
                         onParameterChange={props.onParameterChange}
                         onParameterCommit={props.onParameterCommit}
                         onDesignElementsSelect={props.onDesignElementsSelect}
                         onStyleChange={props.onStyleChange}
+                        onLayerChange={props.onLayerChange}
                         onElementDelete={props.onElementDelete}
                         canDeleteTransformOperation={props.canDeleteTransformOperation}
                         onTransformOperationDelete={props.onTransformOperationDelete}
                         getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
+                    />
+                </SidebarSection>
+                <SidebarSection title="Layers" initiallyOpen={false}>
+                    <LayersPanel
+                        patternEngine={patternEngine}
+                        onDesignFileSettingsChange={props.onDesignFileSettingsChange}
                     />
                 </SidebarSection>
                 <SidebarSection title="Find Element" initiallyOpen={false}>
@@ -87,12 +100,15 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
             <DesignControlToolbar
                 designElement={patternEngine.displayElement}
                 designStyles={props.designStyles}
+                designLayers={props.designLayers}
                 defaultDesignStyleName={props.defaultDesignStyleName}
+                defaultDesignLayerName={props.defaultDesignLayerName}
                 currentBoardIdPrefix={patternEngine.currentDesignBoard?.idPrefix ?? ''}
                 occupiedBoardIdPrefixes={patternEngine.currentDesignFile?.designBoards
                     .filter(board => board !== patternEngine.currentDesignBoard)
                     .map(board => board.idPrefix) ?? []}
                 onDefaultDesignStyleChange={props.onDefaultDesignStyleChange}
+                onDefaultDesignLayerChange={props.onDefaultDesignLayerChange}
                 onCurrentBoardIdPrefixChange={props.onCurrentBoardIdPrefixChange}
             />
             <div

@@ -29,6 +29,15 @@ type StyleDraft = {
     error?: string;
 };
 
+type LayerDraft = {
+    key: string;
+    originalName?: string;
+    name: string;
+    savedName: string;
+    isNew: boolean;
+    error?: string;
+};
+
 type FontFormatDraft = {
     type: FontFaceType;
     sizeMm: string;
@@ -66,11 +75,14 @@ export class DesignSetupPage extends Component<
         deviceAutosaveEnabled: boolean;
         onDeviceAutosaveEnabledChange: (enabled: boolean) => void;
         onDesignFileSettingsChange: () => void;
+        onDesignLayerRenamed: (oldName: string, newName: string) => void;
+        onDesignLayerDeleted: (layerName: string) => void;
         uiTheme: UiTheme;
         onUiThemeChange: (theme: UiTheme) => void;
     },
     {
         rows: StyleDraft[];
+        layerRows: LayerDraft[];
         elementLabelFontFormat: FontFormatDraft;
         textElementFontFormat: FontFormatDraft;
         referencePointMarkerSizeRatio: string;
@@ -82,12 +94,14 @@ export class DesignSetupPage extends Component<
     }
 > {
     private nextDraftId = 1;
+    private nextLayerDraftId = 1;
 
     constructor(props: DesignSetupPage['props']) {
         super(props);
         const designFile = props.patternEngine.currentDesignFile;
         this.state = {
             rows: this.getSavedRows(),
+            layerRows: this.getSavedLayerRows(),
             elementLabelFontFormat: this.toFontFormatDraft(
                 designFile?.elementLabelFontFormat ?? new FontFaceProperties({ sizeMm: 3 })
             ),
@@ -380,6 +394,84 @@ export class DesignSetupPage extends Component<
         }));
     }
 
+    private getSavedLayerRows(): LayerDraft[] {
+        return (this.props.patternEngine.currentDesignFile?.layers ?? []).map(layer => ({
+            key: `layer:${layer.layerName}`,
+            originalName: layer.layerName,
+            name: layer.layerName,
+            savedName: layer.layerName,
+            isNew: false
+        }));
+    }
+
+    private addLayerRow = () => {
+        const id = this.nextLayerDraftId++;
+        const name = `Layer ${id}`;
+        this.setState(state => ({
+            layerRows: [...state.layerRows, {
+                key: `new-layer:${id}`,
+                name,
+                savedName: '',
+                isNew: true
+            }]
+        }));
+    };
+
+    private updateLayerRow = (key: string, name: string) => {
+        this.setState(state => ({
+            layerRows: state.layerRows.map(row => row.key === key ? { ...row, name, error: undefined } : row)
+        }));
+    };
+
+    private isLayerDirty(row: LayerDraft): boolean {
+        return row.isNew || row.name !== row.savedName;
+    }
+
+    private syncLayerRows = (savedKey?: string) => {
+        const existingRows = this.state.layerRows;
+        const layers = this.props.patternEngine.currentDesignFile?.layers ?? [];
+        const rows = layers.map(layer => {
+            const draft = existingRows.find(row => row.originalName === layer.layerName || row.key === savedKey);
+            if (draft && draft.key !== savedKey && this.isLayerDirty(draft)) return draft;
+            return {
+                key: `layer:${layer.layerName}`,
+                originalName: layer.layerName,
+                name: layer.layerName,
+                savedName: layer.layerName,
+                isNew: false
+            };
+        });
+        const unsavedRows = existingRows.filter(row => row.isNew && !layers.some(layer => layer.layerName === row.name));
+        this.setState({ layerRows: [...rows, ...unsavedRows] });
+    };
+
+    private saveLayerRow = (row: LayerDraft) => {
+        try {
+            const layer = this.props.patternEngine.saveDesignLayer(row.name, row.originalName);
+            if (row.originalName && row.originalName !== layer.layerName) {
+                this.props.onDesignLayerRenamed(row.originalName, layer.layerName);
+            }
+            this.syncLayerRows(row.key);
+            this.props.onDesignFileSettingsChange();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not save this layer.';
+            this.setState(state => ({
+                layerRows: state.layerRows.map(item => item.key === row.key ? { ...item, error: message } : item)
+            }));
+        }
+    };
+
+    private deleteLayerRow = (row: LayerDraft) => {
+        if (row.isNew) {
+            this.setState(state => ({ layerRows: state.layerRows.filter(item => item.key !== row.key) }));
+            return;
+        }
+        if (!row.originalName || !this.props.patternEngine.deleteDesignLayer(row.originalName)) return;
+        this.props.onDesignLayerDeleted(row.originalName);
+        this.syncLayerRows();
+        this.props.onDesignFileSettingsChange();
+    };
+
     private isDirty(row: StyleDraft): boolean {
         return row.isNew ||
             row.name !== row.savedName ||
@@ -470,7 +562,7 @@ export class DesignSetupPage extends Component<
     };
 
     render() {
-        const { rows, printedOutputOptions } = this.state;
+        const { rows, layerRows, printedOutputOptions } = this.state;
         return (
             <main class="parameters-page design-setup-page">
                 <header class="parameters-page-header">
@@ -821,6 +913,71 @@ export class DesignSetupPage extends Component<
                         ) : (
                             <div class="parameter-list-empty">
                                 <p>No design styles yet. Add one to reuse line appearance across elements.</p>
+                            </div>
+                        )}
+                    </div>
+                    </section>
+                </details>
+                <details class="design-setup-disclosure" open>
+                    <summary><h2 id="design-layer-list-title">Layers</h2></summary>
+                    <section class="design-style-list" aria-labelledby="design-layer-list-title">
+                    <div class="design-style-list-header">
+                        <button type="button" class="add-parameter-button" onClick={this.addLayerRow}>
+                            Add layer
+                        </button>
+                    </div>
+                    <div class="parameter-table-scroll">
+                        {layerRows.length ? (
+                            <table class="parameter-table design-style-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Layer name</th>
+                                        <th scope="col">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {layerRows.map(row => (
+                                        <tr key={row.key} class={row.error ? 'parameter-row has-error' : 'parameter-row'}>
+                                            <td>
+                                                <input
+                                                    type="text"
+                                                    value={row.name}
+                                                    aria-label="Design layer name"
+                                                    aria-invalid={!!row.error}
+                                                    onInput={event => this.updateLayerRow(
+                                                        row.key,
+                                                        (event.currentTarget as HTMLInputElement).value
+                                                    )}
+                                                />
+                                                {row.error && <div class="parameter-row-error">{row.error}</div>}
+                                            </td>
+                                            <td>
+                                                <div class="parameter-row-actions">
+                                                    {this.isLayerDirty(row) && (
+                                                        <button
+                                                            type="button"
+                                                            class="parameter-save-button"
+                                                            onClick={() => this.saveLayerRow(row)}
+                                                        >
+                                                            Save
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        class="parameter-delete-button"
+                                                        onClick={() => this.deleteLayerRow(row)}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        ) : (
+                            <div class="parameter-list-empty">
+                                <p>No layers yet. Add layers to group design elements for visibility control.</p>
                             </div>
                         )}
                     </div>

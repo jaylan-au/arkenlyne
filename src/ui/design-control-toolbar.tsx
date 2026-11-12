@@ -1,16 +1,19 @@
 import { Component, h } from 'preact';
 import { createPortal } from 'preact/compat';
-import { DesignStyle } from '../model/model';
+import { DesignLayer, DesignStyle } from '../model/model';
 
 type ToolbarCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 type DesignControlToolbarProps = {
     designElement: HTMLElement;
     designStyles: DesignStyle[];
+    designLayers: DesignLayer[];
     defaultDesignStyleName: string;
+    defaultDesignLayerName: string;
     currentBoardIdPrefix: string;
     occupiedBoardIdPrefixes: string[];
     onDefaultDesignStyleChange: (styleName: string) => void;
+    onDefaultDesignLayerChange: (layerName: string) => void;
     onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
 };
 
@@ -258,6 +261,19 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                 <option value="">Local style</option>
                                 {this.props.designStyles.map(style => (
                                     <option key={style.styleName} value={style.styleName}>{style.styleName}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label class="design-control-toolbar-setting">
+                            <span>New element layer</span>
+                            <select
+                                aria-label="Default layer for new design elements"
+                                value={this.props.defaultDesignLayerName}
+                                onChange={event => this.props.onDefaultDesignLayerChange((event.currentTarget as HTMLSelectElement).value)}
+                            >
+                                <option value="">No layer</option>
+                                {this.props.designLayers.map(layer => (
+                                    <option key={layer.layerName} value={layer.layerName}>{layer.layerName}</option>
                                 ))}
                             </select>
                         </label>

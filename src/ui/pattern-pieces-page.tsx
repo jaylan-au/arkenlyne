@@ -17,6 +17,7 @@ import {
 } from '../model/pattern-piece-geometry';
 import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from '../model/shapes';
 import { exportPatternPieceSvg } from '../model/pattern-piece-export';
+import { LayersPanel } from './components/layers-panel';
 
 type FeaturePickingState = {
     styleName: string;
@@ -51,7 +52,7 @@ function isReversiblePathItem(kind: PatternPiecePathItem['kind']): boolean {
 }
 
 export class PatternPiecesPage extends Component<
-    { patternEngine: PatternEngine },
+    { patternEngine: PatternEngine; onDesignFileSettingsChange?: () => void },
     PatternPiecesPageState
 > {
     private nextFeatureId = 1;
@@ -603,6 +604,12 @@ export class PatternPiecesPage extends Component<
                             />
                             <ZoomToFitButton onZoomToFit={() => this.props.patternEngine.zoomToFitAll()} />
                         </div>
+                    </SidebarSection>
+                    <SidebarSection title="Layers" initiallyOpen={false}>
+                        <LayersPanel
+                            patternEngine={this.props.patternEngine}
+                            onDesignFileSettingsChange={this.props.onDesignFileSettingsChange}
+                        />
                     </SidebarSection>
                 </div>
                 <section class="pattern-piece-list" aria-label="Pattern pieces">

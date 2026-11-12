@@ -1,5 +1,5 @@
 import { Component, h } from 'preact';
-import { DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../../model/model';
+import { DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignLayer, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../../model/model';
 import { ValueExpression } from '../../model/value-expression';
 import type { ExpressionBuilderContext } from '../../model/engine';
 import { ReferencePoint2D } from '../../model/shapes';
@@ -16,10 +16,12 @@ export class PropertyInspector extends Component<{
     selectedElement?: DrawnDesignElement;
     focusExpressionParameterRequest?: number;
     designStyles?: DesignStyle[];
+    designLayers?: DesignLayer[];
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
     onDesignElementsSelect?: (paramId: string, value: any, append?: boolean) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
+    onLayerChange?: (layer: DesignLayer | undefined) => void;
     onElementDelete?: (element: DrawnDesignElement) => void;
     canDeleteTransformOperation?: (operation: TransformOperationElement) => boolean;
     onTransformOperationDelete?: (operation: TransformOperationElement) => void;
@@ -529,6 +531,28 @@ export class PropertyInspector extends Component<{
                         </div>
                     </div>
                 )}
+
+                <div class="inspector-section">
+                    <div class="section-header">Layer</div>
+                    <div class="section-content element-style-controls">
+                        <label class="param-label" for="design-element-layer">Design layer</label>
+                        <select
+                            id="design-element-layer"
+                            value={selectedElement.designLayers?.[0]?.layerName ?? ''}
+                            onChange={event => {
+                                const layerName = (event.currentTarget as HTMLSelectElement).value;
+                                this.props.onLayerChange?.(
+                                    this.props.designLayers?.find(layer => layer.layerName === layerName)
+                                );
+                            }}
+                        >
+                            <option value="">No layer</option>
+                            {this.props.designLayers?.map(layer => (
+                                <option key={layer.layerName} value={layer.layerName}>{layer.layerName}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
 
                 {!isMissingTool && <div class="inspector-section">
                     <div class="section-header">Style</div>

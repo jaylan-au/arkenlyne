@@ -18,6 +18,19 @@ Choose **Save** to apply a new or edited style. Use the style selector in the **
 to apply it to a design element, or select it in the **Internal lines** section of a pattern piece
 before creating a feature. Existing internal lines can be assigned another style in their editor.
 
+## Layers
+
+The **Layers** table groups design elements for visibility control without changing their order or
+appearance. Choose **Add layer**, name it, and select **Save**. Assign an existing element with the
+**Layer** selector in the Property Inspector, or choose a default layer in the design toolbar for
+new elements. Elements may remain unassigned.
+
+The **Layers** section in the right sidebar is available on **Design** and **Pieces**. Expand a
+layer to see its elements, and use the eye icon to show or hide all elements in that layer. Hidden
+elements cannot be selected by clicking them on the canvas, but remain available to other selection
+methods. Deleting a layer preserves its elements and clears their layer assignment. Layer visibility
+does not affect the rendering or printing of pattern pieces.
+
 ## Typography
 
 **Typography** contains separate settings for **Element labels** and **Text elements**. Each has a
