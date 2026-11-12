@@ -67,14 +67,14 @@
 .design-control-toolbar-setting {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
     color: var(--ui-text-secondary);
     font-size: 11px;
     white-space: nowrap;
 
     select {
-        width: 140px;
+        width: 110px;
         min-width: 0;
         height: 30px;
         padding: 3px 6px;
@@ -83,6 +83,38 @@
         background: var(--ui-surface-base);
         color: var(--ui-text-primary);
         font: inherit;
+    }
+}
+
+.design-control-toolbar-preset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.design-control-toolbar-preset-label {
+    color: var(--ui-text-secondary);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.design-control-toolbar-setting-icon {
+    display: inline-grid;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    place-items: center;
+    color: var(--ui-text-secondary);
+
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.6;
     }
 }
 

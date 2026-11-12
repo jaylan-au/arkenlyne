@@ -571,7 +571,20 @@ export class DesignSetupPage extends Component<
                         <h1>Design Setup</h1>
                     </div>
                 </header>
-                <details class="design-setup-disclosure" open>
+                <div class="design-setup-layout">
+                    <nav class="design-setup-index" aria-label="Design Setup sections">
+                        <h2>Sections</h2>
+                        <a href="#setup-design-file">Design file</a>
+                        <a href="#setup-interface-theme">Interface theme</a>
+                        <a href="#setup-browser-agent">Browser agent API</a>
+                        <a href="#setup-typography">Typography</a>
+                        <a href="#setup-reference-markers">Reference-point markers</a>
+                        <a href="#setup-printed-output">Printed Output</a>
+                        <a href="#setup-design-styles">Design styles</a>
+                        <a href="#setup-layers">Layers</a>
+                    </nav>
+                    <div class="design-setup-content">
+                <details id="setup-design-file" class="design-setup-disclosure" open>
                     <summary><h2 id="design-file-settings-title">Design file</h2></summary>
                     <section class="autosave-settings" aria-labelledby="design-file-settings-title">
                     <div class="autosave-fields">
@@ -608,7 +621,7 @@ export class DesignSetupPage extends Component<
                     </label>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-interface-theme" class="design-setup-disclosure" open>
                     <summary><h2 id="ui-theme-settings-title">Interface theme</h2></summary>
                     <section class="ui-theme-settings" aria-labelledby="ui-theme-settings-title">
                     <label class="ui-theme-field">
@@ -626,7 +639,7 @@ export class DesignSetupPage extends Component<
                     </label>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-browser-agent" class="design-setup-disclosure" open>
                     <summary><h2 id="browser-agent-opt-in-title">Browser agent API</h2></summary>
                     <section class="browser-agent-opt-in" aria-labelledby="browser-agent-opt-in-title">
                     <label>
@@ -639,7 +652,7 @@ export class DesignSetupPage extends Component<
                     </label>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-typography" class="design-setup-disclosure" open>
                     <summary><h2 id="design-font-settings-title">Typography</h2></summary>
                     <section class="design-font-settings" aria-labelledby="design-font-settings-title">
                     <div class="design-font-format-grid">
@@ -648,7 +661,7 @@ export class DesignSetupPage extends Component<
                     </div>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-reference-markers" class="design-setup-disclosure" open>
                     <summary><h2 id="reference-point-marker-settings-title">Reference-point markers</h2></summary>
                     <section class="design-font-settings" aria-labelledby="reference-point-marker-settings-title">
                     <div class="design-font-fields">
@@ -700,7 +713,7 @@ export class DesignSetupPage extends Component<
                     </div>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-printed-output" class="design-setup-disclosure" open>
                     <summary><h2 id="printed-output-title">Printed Output</h2></summary>
                     <section class="printed-output-settings" aria-labelledby="printed-output-title">
                     <div class="printed-output-sections">
@@ -835,7 +848,7 @@ export class DesignSetupPage extends Component<
                     </div>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-design-styles" class="design-setup-disclosure" open>
                     <summary><h2 id="design-style-list-title">Design styles</h2></summary>
                     <section class="design-style-list" aria-labelledby="design-style-list-title">
                     <div class="design-style-list-header">
@@ -918,7 +931,7 @@ export class DesignSetupPage extends Component<
                     </div>
                     </section>
                 </details>
-                <details class="design-setup-disclosure" open>
+                <details id="setup-layers" class="design-setup-disclosure" open>
                     <summary><h2 id="design-layer-list-title">Layers</h2></summary>
                     <section class="design-style-list" aria-labelledby="design-layer-list-title">
                     <div class="design-style-list-header">
@@ -983,6 +996,8 @@ export class DesignSetupPage extends Component<
                     </div>
                     </section>
                 </details>
+                    </div>
+                </div>
             </main>
         );
     }

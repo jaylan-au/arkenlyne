@@ -224,59 +224,79 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                 <circle cx="7" cy="15" r="1" /><circle cx="13" cy="15" r="1" />
                             </svg>
                         </button>
-                        <label class="design-control-toolbar-setting design-control-toolbar-board-prefix">
-                            <span>Board ID prefix</span>
-                            <select
-                                aria-label="ID prefix for current board"
-                                value={this.props.currentBoardIdPrefix}
-                                disabled={!this.props.currentBoardIdPrefix}
-                                onChange={event => this.props.onCurrentBoardIdPrefixChange(
-                                    (event.currentTarget as HTMLSelectElement).value
-                                )}
-                            >
-                                {!BOARD_ID_PREFIXES.includes(this.props.currentBoardIdPrefix) && (
-                                    <option value={this.props.currentBoardIdPrefix}>
-                                        {this.props.currentBoardIdPrefix}
-                                    </option>
-                                )}
-                                {BOARD_ID_PREFIXES.map(idPrefix => (
-                                    <option
-                                        key={idPrefix}
-                                        value={idPrefix}
-                                        disabled={idPrefix !== this.props.currentBoardIdPrefix &&
-                                            this.props.occupiedBoardIdPrefixes.includes(idPrefix)}
-                                    >
-                                        {idPrefix}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label class="design-control-toolbar-setting">
-                            <span>New element style</span>
-                            <select
-                                aria-label="Default style for new design elements"
-                                value={this.props.defaultDesignStyleName}
-                                onChange={event => this.props.onDefaultDesignStyleChange((event.currentTarget as HTMLSelectElement).value)}
-                            >
-                                <option value="">Local style</option>
-                                {this.props.designStyles.map(style => (
-                                    <option key={style.styleName} value={style.styleName}>{style.styleName}</option>
-                                ))}
-                            </select>
-                        </label>
-                        <label class="design-control-toolbar-setting">
-                            <span>New element layer</span>
-                            <select
-                                aria-label="Default layer for new design elements"
-                                value={this.props.defaultDesignLayerName}
-                                onChange={event => this.props.onDefaultDesignLayerChange((event.currentTarget as HTMLSelectElement).value)}
-                            >
-                                <option value="">No layer</option>
-                                {this.props.designLayers.map(layer => (
-                                    <option key={layer.layerName} value={layer.layerName}>{layer.layerName}</option>
-                                ))}
-                            </select>
-                        </label>
+                        <div class="design-control-toolbar-preset" role="group" aria-label="Preset for next element">
+                            <span class="design-control-toolbar-preset-label">Preset for next element</span>
+                            <label class="design-control-toolbar-setting design-control-toolbar-board-prefix">
+                                <span class="design-control-toolbar-setting-icon" title="Board ID prefix" aria-hidden="true">
+                                    <svg viewBox="0 0 20 20">
+                                        <path d="M3 4h8l6 6-6 6H3z" />
+                                        <circle cx="7" cy="10" r="1" />
+                                    </svg>
+                                </span>
+                                <select
+                                    aria-label="ID prefix for current board"
+                                    title="Board ID prefix"
+                                    value={this.props.currentBoardIdPrefix}
+                                    disabled={!this.props.currentBoardIdPrefix}
+                                    onChange={event => this.props.onCurrentBoardIdPrefixChange(
+                                        (event.currentTarget as HTMLSelectElement).value
+                                    )}
+                                >
+                                    {!BOARD_ID_PREFIXES.includes(this.props.currentBoardIdPrefix) && (
+                                        <option value={this.props.currentBoardIdPrefix}>
+                                            {this.props.currentBoardIdPrefix}
+                                        </option>
+                                    )}
+                                    {BOARD_ID_PREFIXES.map(idPrefix => (
+                                        <option
+                                            key={idPrefix}
+                                            value={idPrefix}
+                                            disabled={idPrefix !== this.props.currentBoardIdPrefix &&
+                                                this.props.occupiedBoardIdPrefixes.includes(idPrefix)}
+                                        >
+                                            {idPrefix}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label class="design-control-toolbar-setting">
+                                <span class="design-control-toolbar-setting-icon" title="New element style" aria-hidden="true">
+                                    <svg viewBox="0 0 20 20">
+                                        <path d="m4 14 9-9 3 3-9 9-4 1z" />
+                                        <path d="m11 7 3 3M5 14l2 2" />
+                                    </svg>
+                                </span>
+                                <select
+                                    aria-label="Default style for new design elements"
+                                    title="New element style"
+                                    value={this.props.defaultDesignStyleName}
+                                    onChange={event => this.props.onDefaultDesignStyleChange((event.currentTarget as HTMLSelectElement).value)}
+                                >
+                                    <option value="">Local style</option>
+                                    {this.props.designStyles.map(style => (
+                                        <option key={style.styleName} value={style.styleName}>{style.styleName}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label class="design-control-toolbar-setting">
+                                <span class="design-control-toolbar-setting-icon" title="New element layer" aria-hidden="true">
+                                    <svg viewBox="0 0 20 20">
+                                        <path d="m10 3 7 4-7 4-7-4zM3 10l7 4 7-4M3 13l7 4 7-4" />
+                                    </svg>
+                                </span>
+                                <select
+                                    aria-label="Default layer for new design elements"
+                                    title="New element layer"
+                                    value={this.props.defaultDesignLayerName}
+                                    onChange={event => this.props.onDefaultDesignLayerChange((event.currentTarget as HTMLSelectElement).value)}
+                                >
+                                    <option value="">No layer</option>
+                                    {this.props.designLayers.map(layer => (
+                                        <option key={layer.layerName} value={layer.layerName}>{layer.layerName}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        </div>
                         <button
                             type="button"
                             class="design-control-toolbar-icon"
