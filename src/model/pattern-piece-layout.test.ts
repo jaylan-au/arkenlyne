@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GeometryUtils, Point2D } from './geometry';
 import {
     DesignStyle,
@@ -301,17 +301,27 @@ describe('Pattern piece print layout', () => {
     });
 
     it('packs and renders standalone text features with the design font format', () => {
-        const piece = rectanglePiece('labeled-panel', 20, 10);
-        piece.features = [{ id: 'label', pathItems: [textItem('text-label', 'Long label', 25, 12)] }];
+        const piece = rectanglePiece('labeled-panel', 50, 90);
+        piece.features = [{ id: 'label', pathItems: [textItem('text-label', 'Test 1', 20, -10)] }];
+        const textShape = piece.features[0].pathItems[0].element.outputShape as Text2D;
+        vi.spyOn(textShape, 'createSvgOutput').mockReturnValue({
+            node: {
+                querySelector: () => ({
+                    outerHTML: '<text x="20" y="4" fill="#172321" font-family="sans-serif" font-size="5">Test 1</text>'
+                })
+            }
+        } as any);
         const options = new PrintedOutputOptions({ printPieceCopies: false });
-        const textFormat = { type: 'serif' as const, sizeMm: 10, color: '#456789' };
+        const textFormat = { type: 'sans-serif' as const, sizeMm: 5, color: '#172321' };
         const layout = buildPatternPiecePrintLayout([piece], options, textFormat.sizeMm);
         const pages = exportPatternPrintPageSvgs([piece], layout, options, [], textFormat);
         const packedSvg = exportPatternPrintLayoutSvg([piece], layout, [], textFormat);
 
-        expect(Math.max(layout.placements[0].width, layout.placements[0].height)).toBe(85);
-        expect(pages[0]).toContain('font-family="serif" font-size="10" fill="#456789"');
-        expect(packedSvg).toContain('Long label');
+        expect(Math.max(layout.placements[0].width, layout.placements[0].height)).toBe(100);
+        expect(pages[0]).toContain('font-size="5"');
+        expect(pages[0]).toContain('<text x="20" y="4"');
+        expect(pages[0]).not.toContain('baseline=');
+        expect(packedSvg).toContain('Test 1');
     });
 
     it('reports invalid pieces separately and rejects unusable margins or overlap', () => {

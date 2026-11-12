@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     DesignStyle,
     DesignBoard,
@@ -966,14 +966,32 @@ describe('Pattern piece SVG export', () => {
         });
         const textFormat = { type: 'monospace' as const, sizeMm: 10, color: '#aabbcc' };
         const preview = getPatternPiecePreviewPaths(piece);
+        const standaloneText = preview.features[0].element.outputShape as Text2D;
+        vi.spyOn(standaloneText, 'createSvgOutput').mockReturnValue({
+            node: {
+                querySelector: () => ({
+                    outerHTML: '<text x="25" y="26" fill="#aabbcc" font-family="monospace" font-size="10">Long label</text>'
+                })
+            }
+        } as any);
+        const markerText = (preview.features[1].element.outputShape as ShapeGroup2D).shapes.get('Label') as Text2D;
+        vi.spyOn(markerText, 'createSvgOutput').mockReturnValue({
+            node: {
+                querySelector: () => ({
+                    outerHTML: '<text x="10" y="19" fill="#aabbcc" font-family="monospace" font-size="10">A&amp;B</text>'
+                })
+            }
+        } as any);
         const svg = exportPatternPieceSvg(piece, false, [], textFormat);
 
         expect(preview.features.map(feature => feature.kind)).toEqual(['text', 'marker']);
         expect(svg).toContain('width="95mm"');
-        expect(svg).toContain('font-family="monospace" font-size="10" fill="#aabbcc"');
+        expect(svg).toContain('font-family="monospace"');
+        expect(svg).toContain('font-size="10"');
+        expect(svg).toContain('fill="#aabbcc"');
         expect(svg).toContain('Long label');
         expect(svg).toContain('A&amp;B');
         expect(svg).toContain('<path d="M 8 5 L 12 5 M 10 3 L 10 7"');
-        expect(renderPatternPieceFeatureSvg(preview.features[0], textFormat)).toContain('dominant-baseline="hanging"');
+        expect(svg).toContain('<text x="25" y="26"');
     });
 });

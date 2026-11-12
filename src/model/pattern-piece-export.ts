@@ -207,10 +207,14 @@ export function renderPatternPieceBoundarySvg(paths: PatternPiecePreviewPaths): 
 }
 
 function renderText(text: Text2D, textFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'>): string {
-    const rotation = text.rotationD
-        ? ` transform="rotate(${format(text.rotationD)} ${format(text.position.x)} ${format(text.position.y)})"`
-        : '';
-    return `<text x="${format(text.position.x)}" y="${format(text.position.y)}" dominant-baseline="hanging" font-family="${escapeXml(textFormat.type)}" font-size="${format(textFormat.sizeMm)}" fill="${escapeXml(textFormat.color)}"${rotation}>${escapeXml(text.text)}</text>`;
+    const output = text.createSvgOutput({
+        lineColor: textFormat.color,
+        fontFamily: textFormat.type,
+        fontSize: textFormat.sizeMm
+    });
+    const renderedText = output.node.querySelector('text');
+    if (!renderedText) throw new Error('Could not render a text feature.');
+    return renderedText.outerHTML;
 }
 
 export function renderPatternPieceFeatureSvg(

@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Fixed printed text labels appearing too high by using the same SVG text positioning as the design preview.
 - Fixed loading pattern pieces that include text features.
 
 ## 1.1.0 - 2026-11-08
