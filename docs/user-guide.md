@@ -149,8 +149,8 @@ can change pattern dimensions. Verify a printed measurement with a ruler before 
 
 ## Save and Load a Design
 
-Open the menu button in the top navigation and choose **Download JSON** to save an editable copy of
-the current design. Choose **Load JSON file** to open a saved design. Downloaded PDF and SVG files
+Open the menu button in the top navigation and choose **Save File (JSON)** to save an editable copy of
+the current design. Choose **Load File (JSON)** to open a saved design. Downloaded PDF and SVG files
 are for output; they do not replace the JSON design file. Keep the JSON somewhere you can find it
 and download another copy after important changes.
 

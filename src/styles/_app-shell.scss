@@ -71,6 +71,7 @@ body {
     display: flex;
     flex: 0 0 42px;
     align-items: stretch;
+    justify-content: flex-end;
     gap: 4px;
     padding: 5px 8px;
     border-bottom: 1px solid var(--ui-surface-raised);
@@ -101,7 +102,6 @@ body {
     position: relative;
     display: flex;
     align-items: center;
-    margin-left: auto;
 }
 
 .file-menu-trigger {
@@ -209,4 +209,3 @@ body.assembly-instructions-page-active #app {
     border-left: 1px solid var(--ui-surface-raised);
     overflow: hidden;
 }
-

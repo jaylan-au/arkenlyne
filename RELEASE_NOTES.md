@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Reordered and right-aligned the main navigation, and clarified JSON save/load menu labels.
+
 ### Fixed
 
 - Fixed loading pattern pieces that include text features.

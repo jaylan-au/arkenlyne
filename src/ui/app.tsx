@@ -651,9 +651,9 @@ export class App extends Component<
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
-                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' || currentPath === '/assembly' ? '' : 'active'}>Design</Link>
-                    <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
                     <Link href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</Link>
+                    <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
+                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' || currentPath === '/assembly' ? '' : 'active'}>Design</Link>
                     <Link href="/pieces" class={currentPath === '/pieces' ? 'active' : ''}>Pieces</Link>
                     <Link href="/print" class={currentPath === '/print' ? 'active' : ''}>Print</Link>
                     <div
@@ -709,14 +709,14 @@ export class App extends Component<
                                     Restore/Manage Auto-Saves
                                 </button>
                                 <button type="button" role="menuitem" onClick={this.handleFileDownload}>
-                                    Download JSON
+                                    Save File (JSON)
                                 </button>
                                 <button
                                     type="button"
                                     role="menuitem"
                                     onClick={() => this.setState({ isFileMenuOpen: false, isLoadModalOpen: true })}
                                 >
-                                    Load JSON file
+                                    Load File (JSON)
                                 </button>
                             </div>
                         )}
