@@ -112,6 +112,40 @@
     flex: 0 0 auto;
 }
 
+.parameter-file-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.parameter-file-button {
+    min-height: 30px;
+    padding: 5px 10px;
+    border: 1px solid var(--ui-surface-hover);
+    border-radius: 3px;
+    background: var(--ui-surface-raised);
+    color: var(--ui-text-primary);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--ui-surface-hover);
+    }
+}
+
+.parameter-import-message {
+    margin: 0;
+    padding: 8px 20px;
+    color: var(--ui-text-secondary);
+    font-size: 12px;
+
+    &.is-error {
+        color: var(--ui-danger);
+    }
+}
+
 .parameter-search {
     display: flex;
     flex: 1 1 260px;

@@ -35,6 +35,13 @@ You cannot delete a parameter while other parameters or design elements depend o
 change those references first. Parameters used by geometry may also be edited safely: dependent
 geometry updates from the new value.
 
+## Import and Export
+
+Use **Export parameters** to download the parameter definitions as a JSON file. **Import parameters**
+loads that file as new editable rows; save each row to add it to the design. Imports do not replace
+existing parameters, and any name already in use must be changed before its imported row can be
+saved. Parameter order and expressions are preserved.
+
 ## Practical Pattern
 
 Create a small set of source measurements first, then derive named values from them. For example:

@@ -6,6 +6,7 @@
 
 - Added design layers to group elements for canvas visibility control, with setup, inspector, and toolbar assignment.
 - Added a Setup page index for jumping to configuration sections.
+- Added JSON import and export for design parameters.
 
 ### Changed
 

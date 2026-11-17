@@ -3,6 +3,7 @@ import { DesignElement, DesignParameterElement } from '../model/model';
 import { PatternEngine, type ExpressionBuilderContext } from '../model/engine';
 import { ValueExpression } from '../model/value-expression';
 import { ExpressionBuilderModal, ModalDialog } from './ui-components';
+import { parseDesignParameters, serializeDesignParameters } from './design-parameters-io';
 
 type ParameterDraft = {
     id: string;
@@ -22,10 +23,13 @@ export class DesignParametersPage extends Component<
     {
         rows: ParameterDraft[];
         searchQuery: string;
+        importMessage?: { text: string; isError: boolean };
         dependencyDialogId?: string;
         expressionBuilder?: { rowId: string; context: ExpressionBuilderContext; initialExpression: string };
     }
 > {
+    private parameterFileInput?: HTMLInputElement;
+
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
         this.state = { rows: this.getSavedRows(), searchQuery: '' };
@@ -64,6 +68,47 @@ export class DesignParametersPage extends Component<
                 isNew: true
             }]
         }));
+    };
+
+    private exportParameters = () => {
+        const json = serializeDesignParameters(this.state.rows.map(({ name, description, expression }) => ({
+            name,
+            description,
+            expression
+        })));
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'design-parameters.json';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    };
+
+    private importParameters = async (file?: File) => {
+        if (!file) return;
+        try {
+            const parameters = parseDesignParameters(await file.text());
+            const drafts = parameters.map(parameter => ({
+                id: this.props.patternEngine.getNextDesignParameterId(),
+                ...parameter,
+                savedName: '',
+                savedDescription: '',
+                savedExpression: '',
+                isNew: true
+            }));
+            this.setState(state => ({
+                rows: [...state.rows, ...drafts],
+                importMessage: {
+                    text: `Imported ${drafts.length} parameter draft${drafts.length === 1 ? '' : 's'}. Save each row to add it to the design; rename any existing names.`,
+                    isError: false
+                }
+            }));
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not import parameters.';
+            this.setState({ importMessage: { text: message, isError: true } });
+        }
     };
 
     private updateRow = (id: string, field: 'name' | 'description' | 'expression', value: string) => {
@@ -212,10 +257,35 @@ export class DesignParametersPage extends Component<
                             onInput={event => this.setState({ searchQuery: (event.currentTarget as HTMLInputElement).value })}
                         />
                     </label>
-                    <button type="button" class="add-parameter-button" onClick={this.addRow}>
-                        Add parameter
-                    </button>
+                    <div class="parameter-file-actions">
+                        <button type="button" class="parameter-file-button" onClick={() => this.parameterFileInput?.click()}>
+                            Import parameters
+                        </button>
+                        <input
+                            ref={element => { this.parameterFileInput = element ?? undefined; }}
+                            class="json-file-input"
+                            type="file"
+                            accept=".json,application/json"
+                            aria-label="Choose a parameter JSON file"
+                            onChange={event => {
+                                const input = event.currentTarget as HTMLInputElement;
+                                void this.importParameters(input.files?.[0]);
+                                input.value = '';
+                            }}
+                        />
+                        <button type="button" class="parameter-file-button" onClick={this.exportParameters}>
+                            Export parameters
+                        </button>
+                        <button type="button" class="add-parameter-button" onClick={this.addRow}>
+                            Add parameter
+                        </button>
+                    </div>
                 </header>
+                {this.state.importMessage && (
+                    <p class={this.state.importMessage.isError ? 'parameter-import-message is-error' : 'parameter-import-message'} role={this.state.importMessage.isError ? 'alert' : 'status'}>
+                        {this.state.importMessage.text}
+                    </p>
+                )}
                 <div class="parameter-table-scroll">
                     {matchingRows.length ? (
                         <table class="parameter-table">
