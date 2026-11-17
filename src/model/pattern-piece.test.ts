@@ -280,6 +280,26 @@ describe('Pattern piece boundary geometry', () => {
         ], 1, true).valid).toBe(true);
     });
 
+    it('allows one closed arc or path to define a cut boundary', () => {
+        const fullCircleArc = arcItem('full-circle-boundary', new Arc2D(new Point2D(0, 0), 10, 0, 360));
+        const closedPath = polylineItem('closed-path-boundary', new Polyline2D(
+            new Point2D(0, 0),
+            new Point2D(0, 0),
+            [
+                new Line2D(new Point2D(0, 0), new Point2D(10, 0)),
+                new Line2D(new Point2D(10, 0), new Point2D(10, 10)),
+                new Line2D(new Point2D(10, 10), new Point2D(0, 10)),
+                new Line2D(new Point2D(0, 10), new Point2D(0, 0))
+            ]
+        ));
+
+        expect(validatePatternPieceBoundary([fullCircleArc]).valid).toBe(true);
+        expect(validatePatternPieceBoundary([closedPath]).valid).toBe(true);
+        expect(validatePatternPieceBoundary([arcItem('open-arc-boundary', new Arc2D(new Point2D(0, 0), 10, 0, 90))]).errors)
+            .toContain('The closing path does not meet the first point (14.14 mm gap).');
+        expect(validatePatternPieceBoundary([pointItem('single-boundary-point', new Point2D(0, 0))]).valid).toBe(false);
+    });
+
     it('uses one-segment polylines as reversible boundary and internal paths', () => {
         const lines = [
             lineItem('bottom', new Line2D(new Point2D(0, 0), new Point2D(10, 0))),

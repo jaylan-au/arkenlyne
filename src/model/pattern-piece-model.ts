@@ -152,7 +152,7 @@ export class PatternPieceElement extends DesignElement {
             name: this.name,
             description: this.description,
             orderInDesign,
-            boardId: this.designBoard?.idPrefix,
+            boardId: this.designBoard?.id,
             boundarySegments: this.boundarySegments.map(({ elementId, kind, direction }) => ({ elementId, kind, direction })),
             quantity: this.quantity,
             visible: this.visible,

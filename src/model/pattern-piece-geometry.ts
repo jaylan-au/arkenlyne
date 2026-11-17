@@ -115,7 +115,7 @@ export function validatePatternPieceBoundary(
             errors.push(`Boundary item ${index + 1} must reference a point or path design element.`);
         }
     });
-    if (pointCount + pathCount < 3) {
+    if (!(items.length === 1 && isPathKind(items[0].kind)) && pointCount + pathCount < 3) {
         errors.push(pointCount < 2 && pathCount < 2
             ? 'A cut boundary needs at least two reference-point vertices or connected path segments.'
             : 'A cut boundary needs at least three point vertices or path segments.');

@@ -1463,6 +1463,7 @@ describe('DesignFile JSON persistence', () => {
         designServices.toolLibrary.push(pointTool, offsetTool);
         const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
         const file = new DesignFile({ designServices, designBoards: [board] });
+        expect(board.id).not.toBe(board.idPrefix);
 
         const width = new DesignParameterElement({
             id: '1',
@@ -1491,6 +1492,9 @@ describe('DesignFile JSON persistence', () => {
 
         const json = file.toJSONForSave();
         const saved = JSON.parse(json);
+        expect(saved.formatVersion).toBe(2);
+        expect(saved.designBoards[0]).toMatchObject({ id: board.id, idPrefix: 'A' });
+        expect(saved.designElements[1].boardId).toBe(board.id);
         expect(saved.designElements.map((element: any) => element.orderInDesign)).toEqual([0, 1, 2]);
         expect(saved.designElements[1].inputParameters[0].value).toMatchObject({
             type: 'value-expression',
@@ -1521,7 +1525,7 @@ describe('DesignFile JSON persistence', () => {
         ];
         const restoredExpression = restoredOrigin.inputParameters[0].value;
 
-        expect(restoredFile.designBoards[0]).toMatchObject({ boardName: 'Main', idPrefix: 'A' });
+        expect(restoredFile.designBoards[0]).toMatchObject({ id: board.id, boardName: 'Main', idPrefix: 'A' });
         expect(restoredOrigin.inputParameters[0].value).toBeInstanceOf(ValueExpression);
         const visibleInput = restoredOrigin.inputParameters.find(input => input.id === 'visible');
         expect(visibleInput?.inputType).toBe(ToolInputParameterType.BOOLEAN);

@@ -1,4 +1,4 @@
-export const CURRENT_DESIGN_FILE_FORMAT_VERSION = 1;
+export const CURRENT_DESIGN_FILE_FORMAT_VERSION = 2;
 
 const MAX_REPORTED_ISSUES = 5;
 const ELEMENT_TYPES = new Set([
@@ -45,14 +45,26 @@ function checkUniqueIds(ids: unknown[], path: string, add: IssueSink): void {
 
 function checkBoards(data: Record<string, any>, add: IssueSink): Set<string> | undefined {
     if (!checkArray(data.designBoards, 'designBoards', true, add)) return undefined;
+    const requiresBoardIds = data.formatVersion === CURRENT_DESIGN_FILE_FORMAT_VERSION;
     const boardIds = new Set<string>();
+    const boardPrefixes: unknown[] = [];
+    const persistentBoardIds: unknown[] = [];
     data.designBoards.forEach((board, index) => {
         const path = `designBoards[${index}]`;
         if (!isRecord(board)) return add(path, 'Must be an object.');
         if (!isNonEmptyString(board.idPrefix)) return add(`${path}.idPrefix`, 'Must be a non-empty string.');
-        boardIds.add(board.idPrefix);
+        boardPrefixes.push(board.idPrefix);
+        if (board.id !== undefined) {
+            if (!isNonEmptyString(board.id)) add(`${path}.id`, 'Must be a non-empty string.');
+            else persistentBoardIds.push(board.id);
+        } else if (requiresBoardIds) {
+            add(`${path}.id`, 'Must be a non-empty string.');
+        }
+        const referenceId = requiresBoardIds ? board.id : board.idPrefix;
+        if (isNonEmptyString(referenceId)) boardIds.add(referenceId);
     });
-    checkUniqueIds(data.designBoards.map(board => board?.idPrefix), 'designBoards', add);
+    checkUniqueIds(boardPrefixes, 'designBoards', add);
+    checkUniqueIds(persistentBoardIds, 'designBoards.id', add);
     return boardIds;
 }
 

@@ -11,11 +11,13 @@
 
 - Reordered and right-aligned the main navigation, and clarified JSON save/load menu labels.
 - Replaced design toolbar preset labels with icons and hover hints, grouped under “Preset for next element.”
+- Saved board references now use persistent board IDs instead of board ID prefixes.
 
 ### Fixed
 
 - Fixed printed text labels appearing too high by using the same SVG text positioning as the design preview.
 - Fixed loading pattern pieces that include text features.
+- Allowed a single closed arc or path design element to define a cut boundary.
 
 ## 1.1.0 - 2026-11-08
 

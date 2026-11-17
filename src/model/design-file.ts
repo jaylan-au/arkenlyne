@@ -36,13 +36,28 @@ function parseDesignFileJSON(json: string): unknown {
 }
 
 export class DesignBoard {
+    id!: string;
     boardName!: string;
     idPrefix!: string;
     idGenerator: IdGenerator;
 
     constructor(init?: Partial<DesignBoard>) {
         Object.assign(this, init);
+        this.id = init?.id ?? DesignBoard.createId();
         this.idGenerator = new IdGenerator(this.idPrefix);
+    }
+
+    private static createId(): string {
+        const randomValues = new Uint8Array(16);
+        if (globalThis.crypto?.getRandomValues) {
+            globalThis.crypto.getRandomValues(randomValues);
+        } else {
+            randomValues.forEach((_value, index) => {
+                randomValues[index] = Math.floor(Math.random() * 256);
+            });
+        }
+        const suffix = Array.from(randomValues, value => value.toString(16).padStart(2, '0')).join('');
+        return `board-${suffix}`;
     }
 
     public getNextElementId(): string {
@@ -55,12 +70,12 @@ export class DesignBoard {
         this.idGenerator.calculateNextIdFromElements(designElements);
     }
 
-    public toJSONForSave(): { boardName: string; idPrefix: string } {
-        return { boardName: this.boardName, idPrefix: this.idPrefix };
+    public toJSONForSave(): { id: string; boardName: string; idPrefix: string } {
+        return { id: this.id, boardName: this.boardName, idPrefix: this.idPrefix };
     }
 
-    public static fromJSONForLoad(data: { boardName: string; idPrefix: string }): DesignBoard {
-        return new DesignBoard({ boardName: data.boardName, idPrefix: data.idPrefix });
+    public static fromJSONForLoad(data: { id?: string; boardName: string; idPrefix: string }): DesignBoard {
+        return new DesignBoard({ id: data.id, boardName: data.boardName, idPrefix: data.idPrefix });
     }
 }
 
@@ -332,7 +347,7 @@ export class DesignFile {
         }
 
         return {
-            formatVersion: 1,
+            formatVersion: 2,
             toolVersions,
             designName: this.designName,
             layers: this.layers.map(layer => ({ layerName: layer.layerName, visible: layer.visible })),
@@ -371,7 +386,15 @@ export class DesignFile {
         const data: any = typeof json === 'string' ? parseDesignFileJSON(json) : json;
         assertValidDesignFileData(data);
         const designBoards: DesignBoard[] = (data.designBoards ?? []).map((board: any) => DesignBoard.fromJSONForLoad(board));
-        const boardsById = new Map<string, DesignBoard>(designBoards.map(board => [board.idPrefix, board]));
+        const boardsById = new Map<string, DesignBoard>(designBoards.map(board => [board.id, board]));
+        const legacyBoardsByPrefix = new Map<string, DesignBoard>(
+            data.formatVersion === undefined || data.formatVersion < 2
+                ? designBoards.map(board => [board.idPrefix, board])
+                : []
+        );
+        const getDesignBoard = (boardId?: string | null): DesignBoard | null => boardId
+            ? boardsById.get(boardId) ?? legacyBoardsByPrefix.get(boardId) ?? null
+            : null;
         const layers: DesignLayer[] = (data.layers ?? []).map((layer: any) => new DesignLayer(layer));
         const styles: DesignStyle[] = (data.styles ?? []).map((style: any) => new DesignStyle({
             styleName: style.styleName,
@@ -408,7 +431,7 @@ export class DesignFile {
                     name: element.name,
                     description: element.description,
                     updateOrderIndex: orderInDesign,
-                    designBoard: element.boardId ? boardsById.get(element.boardId) ?? null : null,
+                    designBoard: getDesignBoard(element.boardId),
                     designServices,
                     operationToolId: element.operationToolId,
                     sourceElementIds: element.sourceElementIds ?? [],
@@ -423,7 +446,7 @@ export class DesignFile {
                     name: element.name,
                     description: element.description,
                     updateOrderIndex: orderInDesign,
-                    designBoard: element.boardId ? boardsById.get(element.boardId) ?? null : null,
+                    designBoard: getDesignBoard(element.boardId),
                     designServices,
                     boundarySegments: (element.boundarySegments ?? []).map((segment: any) => ({
                         elementId: segment.elementId,
@@ -485,7 +508,7 @@ export class DesignFile {
                 name: element.name,
                 description: element.description,
                 updateOrderIndex: orderInDesign,
-                designBoard: element.boardId ? boardsById.get(element.boardId) ?? null : null,
+                designBoard: getDesignBoard(element.boardId),
                 designServices,
                 drawingToolId: element.drawingToolId,
                 drawingTool,

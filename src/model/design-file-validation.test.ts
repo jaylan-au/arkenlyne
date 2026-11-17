@@ -25,6 +25,16 @@ const validFile = () => ({
     ]
 });
 
+const validVersionTwoFile = () => ({
+    ...validFile(),
+    formatVersion: 2,
+    designBoards: [{ id: 'board-stable-id', boardName: 'Main', idPrefix: 'A' }],
+    designElements: validFile().designElements.map(element => ({
+        ...element,
+        boardId: 'board-stable-id'
+    }))
+});
+
 const pathsOf = (data: unknown) => validateDesignFileData(data).map(issue => issue.path);
 
 describe('validateDesignFileData', () => {
@@ -54,6 +64,20 @@ describe('validateDesignFileData', () => {
     it('accepts files without formatVersion (legacy format)', () => {
         const { formatVersion, ...legacy } = validFile();
         expect(validateDesignFileData(legacy)).toEqual([]);
+    });
+
+    it('requires version 2 board references to use unique persistent board IDs', () => {
+        const data = validVersionTwoFile();
+        expect(validateDesignFileData(data)).toEqual([]);
+
+        data.designBoards[0].id = '';
+        expect(pathsOf(data)).toContain('designBoards[0].id');
+        data.designBoards[0].id = 'board-stable-id';
+        data.designElements[0].boardId = 'A';
+        expect(pathsOf(data)).toContain('designElements[0].boardId');
+        data.designElements[0].boardId = 'board-stable-id';
+        data.designBoards.push({ id: 'board-stable-id', boardName: 'Other', idPrefix: 'B' });
+        expect(pathsOf(data)).toContain('designBoards.id[1]');
     });
 
     it('accepts a file that references an unknown drawing tool, keeping the missing-tool workaround', () => {
@@ -158,7 +182,26 @@ describe('DesignFile validation on load', () => {
         const designFile = new DesignFile({ designName: 'Saved', designServices, designBoards: [designBoard] });
         designFile.addPatternPieceElement('Piece', designBoard);
 
-        expect(validateDesignFileData(designFile.toJSONDataForSave())).toEqual([]);
+        const saved = designFile.toJSONDataForSave();
+        expect((saved.designElements[0] as any).boardId).toBe(designBoard.id);
+        expect(validateDesignFileData(saved)).toEqual([]);
+    });
+
+    it('migrates version 1 board-prefix references to persistent board IDs on save', () => {
+        const legacyFile = DesignFile.fromJSONForLoad(validFile(), new DesignServicesContainer());
+        const board = legacyFile.designBoards[0];
+        const drawnElement = legacyFile.designElements[0];
+        const pieceElement = legacyFile.designElements[1];
+
+        expect(board.id).not.toBe(board.idPrefix);
+        expect(drawnElement.designBoard).toBe(board);
+        expect(pieceElement.designBoard).toBe(board);
+
+        const migratedFile = JSON.parse(legacyFile.toJSONForSave());
+        expect(migratedFile.formatVersion).toBe(2);
+        expect(migratedFile.designBoards[0].id).toBe(board.id);
+        expect(migratedFile.designElements[0].boardId).toBe(board.id);
+        expect(migratedFile.designElements[1].boardId).toBe(board.id);
     });
 
     it('rejects an invalid file before building any design state', () => {

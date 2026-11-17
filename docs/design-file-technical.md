@@ -5,7 +5,7 @@ PDF and SVG downloads are exports for printing or sharing and cannot be loaded a
 
 ## File Structure
 
-The current writer emits `formatVersion: 1`. The top-level JSON object contains:
+The current writer emits `formatVersion: 2`. The top-level JSON object contains:
 
 | Field | Contents |
 | --- | --- |
@@ -14,12 +14,14 @@ The current writer emits `formatVersion: 1`. The top-level JSON object contains:
 | `styles` | Reusable line-style definitions. |
 | `elementLabelFontFormat`, `textElementFontFormat` | Typography settings. |
 | `printedOutputOptions` | Page size, margins, tiling, packing, and print options. |
-| `designBoards` | Board names and ID prefixes. |
+| `designBoards` | Boards with a persistent `id`, a name, and an `idPrefix` used for generated element IDs. |
 | `designElements` | Ordered design parameters, drawn elements, transforms, and pattern pieces. |
 | `toolVersions` | Numeric versions of registered drawing and transform tools used by the design. This diagnostic metadata is ignored when loading. |
 
 Each design element has a `type`, `id`, `name`, `description`, and `orderInDesign`. Elements on a
-board also store its `boardId`. The element type determines its other fields:
+board store that board's persistent `id` in `boardId`; the `idPrefix` is not a board ID. Version 1
+files used the board prefix as `boardId`; loading those files resolves the legacy reference and
+saving migrates it to the persistent board ID. The element type determines its other fields:
 
 - `design-parameter-element` stores its value expression.
 - `drawn-design-element` stores a `drawingToolId`, input parameters, its saved output shape and

@@ -18,7 +18,7 @@ import { normalizePatternPieceItemKind } from './pattern-piece-model';
 import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 import { ValueExpression } from './value-expression';
 
-export const BROWSER_AGENT_API_VERSION = '1.0.0';
+export const BROWSER_AGENT_API_VERSION = '2.0.0';
 export const BROWSER_AGENT_API_CHANGE_EVENT = 'patterncad:design-changed';
 
 export function shouldEnableBrowserAgentApi(search: string): boolean {
@@ -74,7 +74,7 @@ function describeElement(element: DesignElement): Record<string, unknown> {
             name: element.name,
             type: 'drawn',
             toolId: element.drawingTool?.id ?? element.drawingToolId,
-            boardId: element.designBoard?.idPrefix ?? null,
+            boardId: element.designBoard?.id ?? null,
             outputShapeType: element.outputShapeType ?? null,
             outputShape: toJsonValue(element.outputShape),
             inputs: element.inputParameters.map(input => ({ id: input.id, value: toJsonValue(input.value) }))
@@ -85,7 +85,7 @@ function describeElement(element: DesignElement): Record<string, unknown> {
             id: element.id,
             name: element.name,
             type: 'pattern-piece',
-            boardId: element.designBoard?.idPrefix ?? null,
+            boardId: element.designBoard?.id ?? null,
             quantity: element.quantity,
             visible: element.visible,
             includeInPrint: element.includeInPrint,
@@ -253,7 +253,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 if (!file) throw new Error('No current design file is set.');
                 return {
                     designName: file.designName,
-                    boards: file.designBoards.map(board => ({ id: board.idPrefix, name: board.boardName })),
+                    boards: file.designBoards.map(board => ({ id: board.id, name: board.boardName })),
                     styles: file.styles.map(style => ({ name: style.styleName, descriptor: toJsonValue(style.styleDescriptor) })),
                     elements: file.designElements.map(describeElement)
                 };
@@ -287,7 +287,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const file = engine.currentDesignFile;
                 if (!file) throw new Error('No current design file is set.');
                 const board = options.boardId
-                    ? file.designBoards.find(item => item.idPrefix === options.boardId)
+                    ? file.designBoards.find(item => item.id === options.boardId)
                     : engine.currentDesignBoard;
                 if (!board) throw new Error(options.boardId ? `Board "${options.boardId}" was not found.` : 'No current design board is set.');
                 const element = engine.startNewDesignElement(tool, board);
@@ -358,7 +358,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const file = engine.currentDesignFile;
                 if (!file) throw new Error('No current design file is set.');
                 const board = boardId
-                    ? file.designBoards.find(item => item.idPrefix === boardId)
+                    ? file.designBoards.find(item => item.id === boardId)
                     : engine.currentDesignBoard;
                 if (!board) throw new Error(boardId ? `Board "${boardId}" was not found.` : 'No current design board is set.');
                 return describeElement(file.addPatternPieceElement(name, board));

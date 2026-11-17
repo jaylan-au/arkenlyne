@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PatternEngine } from './engine';
 import { createBrowserAgentApi, shouldEnableBrowserAgentApi } from './browser-agent-api';
-import { DrawnDesignElement, PatternPieceElement } from './model';
+import { DesignBoard, DrawnDesignElement, PatternPieceElement } from './model';
 import { Point2D } from './geometry';
 import { CubicBezier2D, ReferencePoint2D } from './shapes';
 import { ToolArcWaveBetweenPoints } from './tools';
@@ -41,7 +41,7 @@ describe('browser agent API opt-in', () => {
         } as unknown as PatternEngine;
         const api = createBrowserAgentApi(engine);
 
-        expect(api.version).toBe('1.0.0');
+        expect(api.version).toBe('2.0.0');
         expect(api.capabilities().ok).toBe(true);
         expect(api.tools.list()).toMatchObject({
             ok: true,
@@ -52,6 +52,27 @@ describe('browser agent API opt-in', () => {
         const nextDesign = { designName: 'Loaded', designBoards: [], styles: [], designElements: [] };
         engine.currentDesignFile = nextDesign as never;
         expect(api.raw.design).toBe(nextDesign);
+    });
+
+    it('exposes persistent board IDs separately from element ID prefixes', () => {
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const engine = {
+            currentDesignFile: {
+                designName: 'Draft',
+                designBoards: [board],
+                styles: [],
+                designElements: []
+            }
+        } as unknown as PatternEngine;
+
+        const result = createBrowserAgentApi(engine).design.get();
+        expect(result).toMatchObject({
+            ok: true,
+            value: {
+                boards: [{ id: board.id, name: 'Main' }]
+            }
+        });
+        expect(JSON.stringify(result)).not.toContain('idPrefix');
     });
 
     it('returns structured errors for invalid requests', () => {
