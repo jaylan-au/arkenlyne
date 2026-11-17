@@ -13,6 +13,7 @@
 - Reordered and right-aligned the main navigation, and clarified JSON save/load menu labels.
 - Replaced design toolbar preset labels with icons and hover hints, grouped under “Preset for next element.”
 - Saved board references now use persistent board IDs instead of board ID prefixes.
+- Removed named commercial font families from the splash screen stylesheet in favor of system font families.
 
 ### Fixed
 
