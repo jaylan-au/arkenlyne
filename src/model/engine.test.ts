@@ -1200,6 +1200,38 @@ describe('PatternEngine design element deletion', () => {
 });
 
 describe('PatternEngine design parameter operations', () => {
+    it('renames parameter references in text templates and refreshes the dependent text', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({ designServices }, false);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        (engine as any).renderDesignElement = () => {};
+
+        const parameter = engine.saveDesignParameterElement('1', 'waist', '', '96');
+        const textTool = new ToolTextAtPoint('TTAP', { designServices });
+        const textElement = new DrawnDesignElement({
+            id: 'text',
+            designServices,
+            drawingTool: textTool,
+            inputParameters: [
+                { id: 'At', value: new ReferencePoint2D(new Point2D(0, 0), 'anchor') },
+                { id: 'X', value: 0 },
+                { id: 'Y', value: 0 },
+                { id: 'Angle', value: 0 },
+                { id: 'Text', value: 'Waist: {{params.waist}} cm' }
+            ]
+        });
+        designFile.addDesignElement(textElement);
+        textElement.executeOrderedUpdate();
+
+        engine.saveDesignParameterElement(parameter.id, 'bodyWaist', '', '100');
+
+        expect(textElement.inputParameters.find(input => input.id === 'Text')?.value)
+            .toBe('Waist: {{params.bodyWaist}} cm');
+        expect((textElement.outputShape as Text2D).text).toBe('Waist: 100 cm');
+    });
+
     it('validates, saves, and updates dependent parameters in order', () => {
         const designServices = new DesignServicesContainer();
         const designFile = new DesignFile({

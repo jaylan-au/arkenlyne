@@ -41,7 +41,8 @@ export class ToolTextAtPoint extends DrawingTool {
             required: true,
             defaultValue: "",
             acceptsExpression: false,
-            description: "Text to display"
+            acceptsParameterTemplates: true,
+            description: "Text to display, with optional design parameter substitutions."
         }));
     }
 
@@ -50,7 +51,7 @@ export class ToolTextAtPoint extends DrawingTool {
         const deltaX = this.resolveInputParameterValue(inputParameters.X, "X", designElement.id);
         const deltaY = this.resolveInputParameterValue(inputParameters.Y, "Y", designElement.id);
         const angle = this.resolveInputParameterValue(inputParameters.Angle, "Angle", designElement.id);
-        const text = inputParameters.Text;
+        const text = this.resolveInputParameterValue(inputParameters.Text, "Text", designElement.id);
         if (
             !(referencePoint instanceof ReferencePoint2D) ||
             !Number.isFinite(deltaX) || !Number.isFinite(deltaY) || !Number.isFinite(angle) ||
@@ -93,7 +94,8 @@ export class ToolPrintedMarkerPoint extends DrawingTool {
             required: true,
             defaultValue: "",
             acceptsExpression: false,
-            description: "Text to print beside the marker"
+            acceptsParameterTemplates: true,
+            description: "Text to print beside the marker, with optional design parameter substitutions."
         }));
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "LabelAngle",
@@ -127,7 +129,7 @@ export class ToolPrintedMarkerPoint extends DrawingTool {
         const labelAngle = this.resolveInputParameterValue(inputParameters.LabelAngle, "LabelAngle", designElement.id);
         const offsetX = this.resolveInputParameterValue(inputParameters.OffsetX, "OffsetX", designElement.id);
         const offsetY = this.resolveInputParameterValue(inputParameters.OffsetY, "OffsetY", designElement.id);
-        const label = inputParameters.Label;
+        const label = this.resolveInputParameterValue(inputParameters.Label, "Label", designElement.id);
         if (
             !(referencePoint instanceof ReferencePoint2D) ||
             !Number.isFinite(markerSize) || markerSize <= 0 ||

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PatternPieceElement, PrintedOutputOptions } from './model';
 import { createAssemblyInstructionsPdf } from './assembly-instructions-pdf';
+import { resolveParameterTextTemplate } from './text-templates';
 
 describe('assembly instructions PDF', () => {
     it('includes all piece names and quantities with the ordered instructions and notes', async () => {
@@ -40,6 +41,16 @@ describe('assembly instructions PDF', () => {
 
         expect(pageCount).toBeGreaterThan(1);
         expect(output).toContain('Page 1 of');
+    });
+
+    it('resolves parameter templates for assembly instruction output and preserves unavailable tokens', () => {
+        expect(resolveParameterTextTemplate(
+            'Cut {{params.waist}} cm of fabric; check {{params.missing}}.',
+            { waist: 96 }
+        )).toEqual({
+            value: 'Cut 96 cm of fabric; check {{params.missing}}.',
+            errors: ['Parameter "missing" is unavailable.']
+        });
     });
 
     it('rejects page dimensions that cannot fit printable content', () => {

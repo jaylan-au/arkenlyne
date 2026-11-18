@@ -3,9 +3,10 @@ import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, Desi
 import { ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
-import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D } from './shapes';
+import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
 import { restoreOutputShape, serializeOutputShape } from './model-serialization';
+import { ToolTextAtPoint, ToolPrintedMarkerPoint } from './annotation-tools';
 
 describe('Design layer persistence', () => {
     it('round-trips layer visibility and element assignment, and loads legacy unassigned elements', () => {
@@ -730,6 +731,43 @@ describe('DrawnDesignElement input updates', () => {
 
         expect(element.referencePoint.x).toBe(24);
         expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([parameter]);
+    });
+
+    it('resolves parameter text templates and registers dependencies on the owning element', () => {
+        const designServices = new DesignServicesContainer();
+        const parameter = new DesignParameterElement({ id: 'waist', name: 'waist', designServices });
+        parameter.setExpressionString('96');
+        designServices.designElements.push(parameter);
+        parameter.executeOrderedUpdate();
+
+        const textTool = new ToolTextAtPoint('TTAP', { designServices });
+        const markerTool = new ToolPrintedMarkerPoint('TPMP', { designServices });
+        expect(textTool.getToolParameters().find(value => value.id === 'Text')?.acceptsParameterTemplates).toBe(true);
+        expect(markerTool.getToolParameters().find(value => value.id === 'Label')?.acceptsParameterTemplates).toBe(true);
+
+        const element = new DrawnDesignElement({
+            id: 'text',
+            drawingTool: textTool,
+            designServices,
+            inputParameters: [
+                { id: 'At', value: new ReferencePoint2D(new Point2D(0, 0), 'anchor') },
+                { id: 'X', value: 0 },
+                { id: 'Y', value: 0 },
+                { id: 'Angle', value: 0 },
+                { id: 'Text', value: 'Waist: {{params.waist}} cm' }
+            ]
+        });
+        designServices.designElements.push(element);
+        element.executeOrderedUpdate();
+
+        expect((element.outputShape as Text2D).text).toBe('Waist: 96 cm');
+        expect(designServices.designElementGraph.getDependencies(element.id)).toEqual([parameter]);
+
+        parameter.setExpressionString('100');
+        parameter.executeOrderedUpdate();
+        element.executeOrderedUpdate();
+
+        expect((element.outputShape as Text2D).text).toBe('Waist: 100 cm');
     });
 
     it('evaluates reference-point outputs and records their source element dependency', () => {

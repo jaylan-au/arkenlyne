@@ -149,6 +149,7 @@ async function loadToolsFromRuntime() {
                 defaultValue: parameter.defaultValue,
                 description: parameter.description,
                 acceptsExpression: parameter.acceptsExpression,
+                acceptsParameterTemplates: parameter.acceptsParameterTemplates,
                 options: parameter.options,
                 acceptedOutputShapeType: parameter.acceptedOutputShapeType
             }));

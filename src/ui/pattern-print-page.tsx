@@ -7,6 +7,7 @@ import {
     PRINT_LAYOUT_ALGORITHMS
 } from '../model/pattern-piece-layout';
 import { exportPatternPrintLayoutSvg, exportPatternPrintPageSvgs } from '../model/pattern-piece-tile-export';
+import { resolveParameterTextTemplate } from '../model/text-templates';
 
 type AlgorithmLayoutResult = {
     algorithm: PatternPrintLayoutAlgorithm;
@@ -168,9 +169,16 @@ export class PatternPrintPage extends Component<
         this.setState({ assemblyExporting: true, message: undefined });
         try {
             const { createAssemblyInstructionsPdf } = await import('../model/assembly-instructions-pdf');
+            const parameterValues = Object.fromEntries(
+                designFile.getDesignParameters().map(parameter => [parameter.name, parameter.getValue()])
+            );
+            const resolutions = designFile.assemblyInstructions.map(instruction =>
+                resolveParameterTextTemplate(instruction, parameterValues)
+            );
+            const templateErrors = [...new Set(resolutions.flatMap(resolution => resolution.errors))];
             const blob = createAssemblyInstructionsPdf({
                 designName: designFile.designName,
-                instructions: designFile.assemblyInstructions,
+                instructions: resolutions.map(resolution => resolution.value),
                 notes: designFile.assemblyNotes,
                 pieces: this.getPieces(),
                 options: designFile.printedOutputOptions
@@ -186,7 +194,11 @@ export class PatternPrintPage extends Component<
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            this.setState({ message: 'Assembly instructions PDF download started.' });
+            this.setState({
+                message: templateErrors.length
+                    ? `Assembly instructions PDF download started. ${templateErrors.join(' ')}`
+                    : 'Assembly instructions PDF download started.'
+            });
         } catch (error) {
             this.setState({
                 message: error instanceof Error ? error.message : 'Could not create the assembly instructions PDF.'

@@ -11,6 +11,7 @@ import { PatternPiecePreviewLayer } from "./engine/pattern-piece-preview-layer";
 import { type ExpressionFunctionDefinition } from "./expression-functions";
 import { createStandardExpressionFunctionRegistry } from "./standard-expression-functions";
 import { appConfig } from "../app-config";
+import { renameParameterTextTemplateReference } from "./text-templates";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
@@ -803,6 +804,10 @@ export class PatternEngine {
             } else if (dependant instanceof DrawnDesignElement) {
                 for (const input of dependant.inputParameters) {
                     const toolParameter = dependant.drawingTool?.getToolParameters().find(item => item.id === input.id);
+                    if (toolParameter?.acceptsParameterTemplates && typeof input.value === "string") {
+                        input.value = renameParameterTextTemplateReference(input.value, parameter!.name, name);
+                        continue;
+                    }
                     if (toolParameter?.inputType !== "NUMBER" || !toolParameter.acceptsExpression) continue;
                     if (input.value instanceof ValueExpression) {
                         input.value.renameParameterReference(parameter!.name, name);

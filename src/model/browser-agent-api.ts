@@ -274,6 +274,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                     defaultValue: toJsonValue(parameter.defaultValue),
                     description: parameter.description,
                     acceptsExpression: parameter.acceptsExpression,
+                    acceptsParameterTemplates: parameter.acceptsParameterTemplates,
                     options: toJsonValue(parameter.options),
                     acceptedOutputShapeType: parameter.acceptedOutputShapeType ?? null
                 }))

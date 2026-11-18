@@ -55,6 +55,12 @@ Use **Parameters** for measurements that should be named, reused, or easy to adj
 3. Choose **Save** in that row. The current value column shows the evaluated result.
 4. Use **Dependencies** to see what the parameter uses and which elements use it.
 
+In **Text at Point** text and **Printed Marker Point** labels, insert a parameter with the
+placeholder <code v-pre>{{params.waist}}</code>, replacing `waist` with the parameter's exact
+name. These fields support parameter substitution only; they do not evaluate expressions or apply
+formatting. If a referenced parameter is unavailable, the placeholder remains in the text and the
+field reports an error.
+
 Save edits before moving on. A parameter cannot be deleted or reordered when doing so would break
 an existing dependency.
 
@@ -133,7 +139,9 @@ The steps and notes are saved with the design file and included in its JSON expo
 On **Print**, choose **Download assembly instructions PDF** to create a separate document from the
 pattern-piece print layout. It lists every pattern piece and its print quantity, followed by the
 ordered instructions and design notes. The PDF uses the page size and margins configured in Setup
-and continues onto additional pages as needed.
+and continues onto additional pages as needed. Assembly steps can also use placeholders such as
+<code v-pre>{{params.waist}}</code>; their values are substituted when the PDF is generated, not in
+the editor.
 
 ## Preview and Export
 

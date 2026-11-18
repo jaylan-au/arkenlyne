@@ -4,7 +4,8 @@ import type { DesignServicesContainer } from "./design-services";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
 import { Point2D, BoundingBox2D } from "./geometry";
 import { Arc2D, Circle2D, getShapeBoundingBox, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
-import { ValueExpression } from "./value-expression";       
+import { ValueExpression } from "./value-expression";
+import { getParameterTextTemplateReferences, getParameterValuesFromScope, resolveParameterTextTemplate } from "./text-templates";
 
 
 export class DesignLayer {
@@ -232,6 +233,7 @@ export class DrawingToolParameter {
     defaultValue?: any;
     description?: string;
     acceptsExpression: boolean = true;
+    acceptsParameterTemplates: boolean = false;
     options?: any[] | null = [];
     acceptedOutputShapeType?: DrawnDesignElementOutputShapeType;
 
@@ -287,6 +289,18 @@ export abstract class DrawingTool {
 
         if (toolParam.inputType === ToolInputParameterType.REFERENCEPOINT && inputParameter instanceof DrawnDesignElement) {
             return inputParameter.getReferencePointShape();
+        }
+
+        if (
+            toolParam.inputType === ToolInputParameterType.STRING &&
+            toolParam.acceptsParameterTemplates &&
+            typeof inputParameter === 'string'
+        ) {
+            const scope = this.designServices?.getExpressionScopeForElementId(elementId) || [];
+            return resolveParameterTextTemplate(
+                inputParameter,
+                getParameterValuesFromScope(scope)
+            ).value;
         }
 
         // Only evaluate expressions for NUMBER type parameters that accept expressions
@@ -615,7 +629,12 @@ export class DrawnDesignElement extends DesignElement {
         toolParameter: DrawingToolParameter | undefined,
         valueScope: Record<string, any>[]
     ): void {
-        if (typeof input.value === "string" && ValueExpression.isExpressionString(input.value)) {
+        if (
+            typeof input.value === "string" &&
+            ValueExpression.isExpressionString(input.value) &&
+            toolParameter?.inputType === ToolInputParameterType.NUMBER &&
+            toolParameter.acceptsExpression
+        ) {
             input.value = ValueExpression.fromInputString(input.value, { designServices: this.designServices });
         } else if (
             typeof input.value === "string" &&
@@ -641,6 +660,13 @@ export class DrawnDesignElement extends DesignElement {
             return this.designServices?.getExpressionDependenciesForElementId(
                 this.id,
                 input.value.dependsOnElements()
+            ) ?? [];
+        }
+
+        if (toolParameter?.acceptsParameterTemplates && typeof input.value === "string") {
+            return this.designServices?.getExpressionDependenciesForElementId(
+                this.id,
+                getParameterTextTemplateReferences(input.value)
             ) ?? [];
         }
 

@@ -7,6 +7,7 @@ import { ToolTranslatedCopy } from '../../model/tools';
 import { ModalDialog } from './modal-dialog';
 import { ExpressionBuilderModal } from './expression-builder-modal';
 import { ColorSwatchPicker } from './color-swatch-picker';
+import { getParameterValuesFromScope, resolveParameterTextTemplate } from '../../model/text-templates';
 
 /**
  * PropertyInspector component displays properties of the currently selected drawn design element,
@@ -110,6 +111,13 @@ export class PropertyInspector extends Component<{
                 return 'Expressions are not supported for this parameter.';
             }
             return value.isExpressionValid() ? undefined : value.errorMessage || 'Expression could not be evaluated.';
+        }
+
+        if (param.acceptsParameterTemplates && typeof value === 'string') {
+            const scope = this.props.selectedElement?.designServices?.getExpressionScopeForElementId(
+                this.props.selectedElement.id
+            ) ?? [];
+            return resolveParameterTextTemplate(value, getParameterValuesFromScope(scope)).errors[0];
         }
 
         switch (param.inputType) {
