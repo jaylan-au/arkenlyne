@@ -308,7 +308,8 @@ export class DesignServicesContainer {
                 expression: ValueExpression.getParameterVariableName(element.name),
                 displayName: element.name,
                 description: element.description,
-                value: element.getValue()
+                value: element.getValue(),
+                formula: element.getExpressionString()
             }));
         const outputs: ExpressionScopeItem[] = elements.flatMap(element => {
             if (!(element instanceof DrawnDesignElement)) return [];

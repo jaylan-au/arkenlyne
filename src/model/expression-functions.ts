@@ -25,6 +25,7 @@ export type ExpressionScopeItem = {
     description?: string;
     signature?: string;
     value?: number;
+    formula?: string;
 };
 
 export type ExpressionFunctionItem = ExpressionScopeItem & {

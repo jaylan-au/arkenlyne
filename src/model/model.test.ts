@@ -802,6 +802,23 @@ describe('DrawnDesignElement input updates', () => {
         ]);
     });
 
+    it('includes parameter formulas in expression builder items', () => {
+        const designServices = new DesignServicesContainer();
+        const parameter = new DesignParameterElement({ id: 'waist', name: 'waist', designServices });
+        parameter.setExpressionString('96');
+        designServices.designElements.push(parameter);
+        parameter.executeOrderedUpdate();
+
+        const item = designServices.getExpressionItemsForElements([parameter])
+            .find(expressionItem => expressionItem.kind === 'parameter');
+
+        expect(item).toMatchObject({
+            expression: 'params.waist',
+            value: 96,
+            formula: '=96'
+        });
+    });
+
     it('converts prefixed string parameters to expressions before dependency tracking', () => {
         const designServices = new DesignServicesContainer();
         const parameter = new DesignParameterElement({ id: 'waist', name: 'waist', designServices });

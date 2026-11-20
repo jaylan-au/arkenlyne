@@ -6,6 +6,7 @@ export class ModalDialog extends Component<{
     onClose: () => void;
     children: ComponentChildren;
     size?: 'small' | 'medium' | 'large';
+    dialogClassName?: string;
 }> {
     private dialogElement?: HTMLDivElement;
     private previouslyFocusedElement?: HTMLElement;
@@ -75,7 +76,7 @@ export class ModalDialog extends Component<{
             <div class="modal-backdrop" onClick={this.handleBackdropClick}>
                 <div
                     ref={element => { this.dialogElement = element ?? undefined; }}
-                    class={`modal-dialog modal-${size}`}
+                    class={`modal-dialog modal-${size}${this.props.dialogClassName ? ` ${this.props.dialogClassName}` : ''}`}
                     role="dialog"
                     aria-modal="true"
                     aria-label={this.props.title}

@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Made the Expression Builder resizable, moved its preview above the editor, and added item details and explicit insertion controls.
 - Reordered and right-aligned the main navigation, and clarified JSON save/load menu labels.
 - Replaced design toolbar preset labels with icons and hover hints, grouped under “Preset for next element.”
 - Saved board references now use persistent board IDs instead of board ID prefixes.

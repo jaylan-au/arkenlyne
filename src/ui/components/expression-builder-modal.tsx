@@ -13,7 +13,7 @@ type ExpressionBuilderModalProps = {
 
 export class ExpressionBuilderModal extends Component<
     ExpressionBuilderModalProps,
-    { expression: string; search: string }
+    { expression: string; search: string; selectedItem?: ExpressionScopeItem }
 > {
     private textarea?: HTMLTextAreaElement;
     private selectionStart = 0;
@@ -84,9 +84,16 @@ export class ExpressionBuilderModal extends Component<
             : undefined;
         const previewValue = previewExpression?.evaluate(this.props.context.scope);
         const isPreviewValid = previewExpression?.isExpressionValid() ?? false;
+        const selectedItem = this.state.selectedItem;
 
         return (
-            <ModalDialog isOpen title="Expression Builder" onClose={this.props.onClose} size="large">
+            <ModalDialog
+                isOpen
+                title="Expression Builder"
+                onClose={this.props.onClose}
+                size="large"
+                dialogClassName="expression-builder-dialog"
+            >
                 <div class="expression-builder">
                     <label class="expression-builder-search">
                         <span>Search scope</span>
@@ -109,8 +116,10 @@ export class ExpressionBuilderModal extends Component<
                                                 class="expression-builder-item"
                                                 key={`${item.kind}:${item.path}`}
                                                 title={item.description || undefined}
+                                                aria-pressed={this.state.selectedItem?.kind === item.kind && this.state.selectedItem.path === item.path}
                                                 onMouseDown={event => event.preventDefault()}
-                                                onClick={() => this.insertItem(item)}
+                                                onClick={() => this.setState({ selectedItem: item })}
+                                                onDblClick={() => this.insertItem(item)}
                                             >
                                                 <span>{item.displayName}</span>
                                                 <code>{item.kind === 'function'
@@ -123,6 +132,10 @@ export class ExpressionBuilderModal extends Component<
                             })}
                         </aside>
                         <section class="expression-builder-editor">
+                            <div class={`expression-builder-preview${isPreviewValid ? ' is-valid' : previewExpression ? ' is-invalid' : ''}`} role="status">
+                                <span>Preview</span>
+                                <strong>{isPreviewValid ? previewValue : previewExpression?.errorMessage || 'Enter an expression'}</strong>
+                            </div>
                             <label class="expression-builder-expression">
                                 <span>Expression</span>
                                 <textarea
@@ -133,10 +146,37 @@ export class ExpressionBuilderModal extends Component<
                                     onSelect={this.rememberSelection}
                                 />
                             </label>
-                            <div class={`expression-builder-preview${isPreviewValid ? ' is-valid' : previewExpression ? ' is-invalid' : ''}`} role="status">
-                                <span>Preview</span>
-                                <strong>{isPreviewValid ? previewValue : previewExpression?.errorMessage || 'Enter an expression'}</strong>
-                            </div>
+                            <section class="expression-builder-item-details" aria-live="polite">
+                                <h3>Selected item</h3>
+                                {selectedItem ? (
+                                    <>
+                                        <p>{selectedItem.description || 'No description available.'}</p>
+                                        {selectedItem.kind !== 'function' && (
+                                            <div class="expression-builder-item-value">
+                                                <span>Current value</span>
+                                                <strong>{selectedItem.value ?? 'Unavailable'}</strong>
+                                            </div>
+                                        )}
+                                        {selectedItem.kind === 'function' && selectedItem.signature && (
+                                            <code class="expression-builder-item-signature">{selectedItem.signature}</code>
+                                        )}
+                                        {selectedItem.kind === 'parameter' && (
+                                            <div class="expression-builder-item-formula">
+                                                <span>Formula</span>
+                                                <code>{selectedItem.formula}</code>
+                                            </div>
+                                        )}
+                                        <button
+                                            type="button"
+                                            class="expression-builder-add-item"
+                                            onMouseDown={event => event.preventDefault()}
+                                            onClick={() => this.insertItem(selectedItem)}
+                                        >
+                                            Add to expression
+                                        </button>
+                                    </>
+                                ) : <p>Select a parameter, output, or function to see its details.</p>}
+                            </section>
                         </section>
                     </div>
                     <footer class="expression-builder-actions">

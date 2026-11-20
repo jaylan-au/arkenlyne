@@ -29,7 +29,7 @@ describe("ToolStitchingMarkPolyline", () => {
         const tool = new ToolStitchingMarkPolyline("TSMP");
         const { element, shape } = executeTool({});
 
-        expect(tool.category).toBe("Leather");
+        expect(tool.category).toBe("Markers");
         expect(tool.getToolParameters().find(parameter => parameter.id === "Offset")?.defaultValue).toBe(0);
         expect(tool.getToolParameters().find(parameter => parameter.id === "StitchMarkSize")?.defaultValue).toBe(1);
         expect(tool.getToolParameters().find(parameter => parameter.id === "StitchMarkPitch")?.defaultValue).toBe(3);
