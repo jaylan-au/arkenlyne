@@ -424,7 +424,12 @@ export function buildPatternPiecePrintLayout(
     for (const piece of pieces) {
         if (!piece.includeInPrint) continue;
         const errors = [
-            ...validatePatternPieceBoundary(piece.boundarySegments, 1, options.allowLargePatternPieceGaps).errors,
+            ...validatePatternPieceBoundary(
+                piece.boundarySegments,
+                1,
+                options.allowLargePatternPieceGaps,
+                !piece.mirrorCopy
+            ).errors,
             ...piece.features.flatMap(feature =>
                 validatePatternPieceFeaturePath(feature.pathItems, 1, options.allowLargePatternPieceGaps).errors
             )

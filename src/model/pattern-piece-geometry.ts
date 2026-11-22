@@ -1,9 +1,53 @@
-import { Point2D } from './geometry';
-import {
-    PatternPieceBoundaryDirection,
-    PatternPiecePathItem
-} from './model';
-import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, StitchingMarksPath2D, Text2D } from './shapes';
+import { Point2D, Transform2D } from './geometry';
+import type { PatternPieceBoundaryDirection, PatternPiecePathItem } from './pattern-piece-model';
+import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D, Text2D } from './shapes';
+
+export function getPatternPieceItemShape(item: PatternPiecePathItem): Shape2D | undefined {
+    const shape = item.element?.outputShape;
+    return shape && item.transform ? shape.transformed(item.transform) : shape;
+}
+
+export function getPatternPieceMirrorTransform(
+    items: PatternPiecePathItem[]
+): { transform?: Transform2D; error?: string } {
+    if (!items.length) return { error: 'A mirrored boundary needs at least one path item.' };
+    const start = getPatternPieceBoundaryEndpoints(items[0])?.start;
+    const end = getPatternPieceBoundaryEndpoints(items[items.length - 1])?.end;
+    if (!start || !end) return { error: 'The mirrored boundary needs valid first and last endpoints.' };
+    if (![start.x, start.y, end.x, end.y].every(Number.isFinite)) {
+        return { error: 'The mirrored boundary endpoints must have finite coordinates.' };
+    }
+    if (distanceBetweenPoints(start, end) <= 1e-8) {
+        return { error: 'The mirrored boundary start and end points must be distinct.' };
+    }
+    return { transform: Transform2D.reflectionAcrossLine(start, end) };
+}
+
+export function getMirroredPatternPieceItems(
+    items: PatternPiecePathItem[],
+    transform: Transform2D,
+    reverseOrder = false
+): PatternPiecePathItem[] {
+    const source = reverseOrder ? [...items].reverse() : items;
+    return source.map(item => ({
+        ...item,
+        direction: reverseOrder
+            ? item.direction === 'forward' ? 'reverse' : 'forward'
+            : item.direction,
+        transform
+    }));
+}
+
+export function getPatternPieceOutputBoundarySegments(
+    items: PatternPiecePathItem[],
+    mirrorCopy: boolean
+): { items: PatternPiecePathItem[]; error?: string } {
+    if (!mirrorCopy) return { items };
+    const { transform, error } = getPatternPieceMirrorTransform(items);
+    if (!transform) return { items: [], error };
+    // Reverse the reflected half so its traversal returns from the last endpoint to the first.
+    return { items: [...items, ...getMirroredPatternPieceItems(items, transform, true)] };
+}
 
 function isPathKind(kind: PatternPiecePathItem['kind']): boolean {
     return kind === 'arc' || kind === 'polyline' || kind === 'bezier';
@@ -22,9 +66,11 @@ export type PatternPieceBoundaryValidation = {
 export function getPatternPieceBoundaryEndpoints(
     item: PatternPiecePathItem
 ): PatternPieceBoundaryEndpoints | undefined {
-    const shape = item.element?.outputShape;
+    const shape = getPatternPieceItemShape(item);
     if (item.kind === 'point' && shape instanceof ReferencePoint2D) {
-        const point = item.element!.getReferencePoint();
+        const point = item.transform
+            ? item.transform.applyToPoint(item.element!.getReferencePoint())
+            : item.element!.getReferencePoint();
         return { start: point, end: point };
     }
     if (item.kind === 'polyline' && shape instanceof Polyline2D) {
@@ -98,7 +144,8 @@ export function inferPatternPieceBoundaryDirection(
 export function validatePatternPieceBoundary(
     items: PatternPiecePathItem[],
     tolerance = 1,
-    allowGaps = false
+    allowGaps = false,
+    closed = true
 ): PatternPieceBoundaryValidation {
     const errors: string[] = [];
     if (!items.length) return { valid: false, errors: ['Add at least two reference points to the cut boundary.'] };
@@ -144,11 +191,14 @@ export function validatePatternPieceBoundary(
         }
     }
 
-    if (isPathKind(items[items.length - 1].kind)) {
+    if (closed && isPathKind(items[items.length - 1].kind)) {
         const closingGap = distanceBetweenPoints(current, firstEndpoints.start);
         if (closingGap > tolerance && !allowGaps) {
             errors.push(`The closing path does not meet the first point (${closingGap.toFixed(2)} mm gap).`);
         }
+    }
+    if (!closed && distanceBetweenPoints(firstEndpoints.start, current) <= 1e-8) {
+        errors.push('The mirrored boundary start and end points must be distinct.');
     }
 
     return { valid: errors.length === 0, errors };

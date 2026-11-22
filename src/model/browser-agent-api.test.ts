@@ -127,6 +127,37 @@ describe('browser agent API opt-in', () => {
         expect(piece.getSeamAllowanceResult().error).toBe('The cut boundary cannot produce a closed seam allowance.');
     });
 
+    it('updates mirrored-piece settings when its half-outline is valid', () => {
+        const pointAt = (id: string, x: number, y: number) => {
+            const element = new DrawnDesignElement({
+                id,
+                outputShape: new ReferencePoint2D(new Point2D(x, y), id)
+            });
+            element.setReferencePoint(new Point2D(x, y));
+            return { elementId: id, kind: 'point' as const, direction: 'forward' as const, element };
+        };
+        const piece = new PatternPieceElement({
+            id: 'A-1',
+            name: 'Half piece',
+            boundarySegments: [
+                pointAt('start', 0, 0),
+                pointAt('side', -10, 10),
+                pointAt('end', 0, 20)
+            ]
+        });
+        const engine = {
+            currentDesignFile: {
+                designElements: [piece],
+                printedOutputOptions: { allowLargePatternPieceGaps: false }
+            }
+        } as unknown as PatternEngine;
+
+        const result = createBrowserAgentApi(engine).pieces.update(piece.id, { mirrorCopy: true });
+
+        expect(result).toMatchObject({ ok: true, value: { mirrorCopy: true } });
+        expect(piece.mirrorCopy).toBe(true);
+    });
+
     it('accepts Bézier paths for piece boundaries and internal features', () => {
         const start = new DrawnDesignElement({ id: 'start', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'start') });
         const end = new DrawnDesignElement({ id: 'end', outputShape: new ReferencePoint2D(new Point2D(10, 0), 'end') });

@@ -223,6 +223,13 @@ export class PatternPiecesPage extends Component<
         this.refresh();
     };
 
+    private updatePieceMirrorCopy = (mirrorCopy: boolean) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.mirrorCopy = mirrorCopy;
+        this.refresh();
+    };
+
     private updateSeamAllowanceEnabled = (enabled: boolean) => {
         const piece = this.getSelectedPiece();
         if (!piece) return;
@@ -560,7 +567,7 @@ export class PatternPiecesPage extends Component<
             : featureStyles[0].styleName;
         const allowLargeGaps = this.props.patternEngine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? true;
         const validation = piece
-            ? validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps)
+            ? validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps, !piece.mirrorCopy)
             : undefined;
         const seamAllowanceResult = piece?.getSeamAllowanceResult();
         const selectedSeamAllowanceStyleName = piece && featureStyles.some(
@@ -641,6 +648,13 @@ export class PatternPiecesPage extends Component<
                             <input type="checkbox" checked={piece.includeInPrint} onChange={event => this.updatePiecePrintInclusion((event.currentTarget as HTMLInputElement).checked)} />
                             <span>Include in print layout</span>
                         </label>
+                        <label class="pattern-piece-visibility">
+                            <input type="checkbox" checked={piece.mirrorCopy} onChange={event => this.updatePieceMirrorCopy((event.currentTarget as HTMLInputElement).checked)} />
+                            <span>Mirror copy across Start/End points</span>
+                        </label>
+                        {piece.mirrorCopy && (
+                            <p class="pattern-piece-prompt">List one half-outline from its start point to its end point. The endpoints define the mirror line; internal lines and details are mirrored too.</p>
+                        )}
                         <label class="pattern-piece-field">
                             <span>Workspace X (mm)</span>
                             <input type="number" step="any" value={piece.translationX} onInput={event => this.updatePieceTranslation('x', (event.currentTarget as HTMLInputElement).value)} />
@@ -692,7 +706,9 @@ export class PatternPiecesPage extends Component<
                                 </ol>
                             ) : <p class="pattern-piece-empty">No point or path elements in this boundary.</p>}
                             <div class={`pattern-boundary-status${validation?.valid ? ' is-valid' : ' has-errors'}`}>
-                                {validation?.valid ? 'Closed boundary' : validation?.errors.map(error => <span key={error}>{error}</span>)}
+                                {validation?.valid
+                                    ? piece.mirrorCopy ? 'Valid mirrored boundary' : 'Closed boundary'
+                                    : validation?.errors.map(error => <span key={error}>{error}</span>)}
                             </div>
                         </section>
                         <section class="pattern-piece-section" aria-label="Seam allowance">

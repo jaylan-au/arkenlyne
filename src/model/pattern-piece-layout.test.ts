@@ -62,6 +62,29 @@ function sourceJsonPieceFixture(): PatternPieceElement[] {
 }
 
 describe('Pattern piece print layout', () => {
+    it('packs and exports a mirrored half-outline as one closed piece', () => {
+        const piece = new PatternPieceElement({
+            id: 'mirrored',
+            name: 'Mirrored',
+            mirrorCopy: true,
+            boundarySegments: [
+                pointItem('start', 0, 0),
+                pointItem('side', -10, 10),
+                pointItem('end', 0, 20)
+            ]
+        });
+        const options = new PrintedOutputOptions();
+        const layout = buildPatternPiecePrintLayout([piece], options);
+
+        expect(layout.invalidPieces).toEqual([]);
+        expect(piece.getBoundingBox()).toMatchObject({
+            min: new Point2D(-10, 0),
+            max: new Point2D(10, 20)
+        });
+        expect(exportPatternPrintLayoutSvg([piece], layout))
+            .toContain('M 0 0 L -10 10 L 0 20 L 10 10 L 0 0 Z');
+    });
+
     it('uses the original stitching circles in full and tiled print output', () => {
         const piece = rectanglePiece('stitched', 20, 20);
         const shape = new StitchingMarksPath2D([new Point2D(3, 5), new Point2D(8, 5)], 1.25);

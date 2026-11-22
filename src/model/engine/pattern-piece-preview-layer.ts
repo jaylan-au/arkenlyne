@@ -104,6 +104,9 @@ export class PatternPiecePreviewLayer {
                         .stroke({ color: 'transparent', width: 8 })
                         .attr('pointer-events', 'stroke');
                 } else {
+                    const outputShape = feature.transform
+                        ? feature.element.outputShape?.transformed(feature.transform)
+                        : feature.element.outputShape;
                     const style = legacyStyle
                         ? new LineStyleDescriptor({
                             lineColor: legacyStyle.color,
@@ -111,7 +114,7 @@ export class PatternPiecePreviewLayer {
                             dashStyle: legacyStyle.dash ?? ''
                         })
                         : feature.lineStyle;
-                    featureGroup.add(buildShapeSvgOutput(feature.element.outputShape!, style, textFormat));
+                    if (outputShape) featureGroup.add(buildShapeSvgOutput(outputShape, style, textFormat));
                 }
             }
             this.groups.set(piece.id, group);

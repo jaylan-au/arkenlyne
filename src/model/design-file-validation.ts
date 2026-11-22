@@ -137,6 +137,9 @@ function checkElement(
         if (element.seamAllowanceEnabled !== undefined && typeof element.seamAllowanceEnabled !== 'boolean') {
             add(`${path}.seamAllowanceEnabled`, 'Must be a boolean.');
         }
+        if (element.mirrorCopy !== undefined && typeof element.mirrorCopy !== 'boolean') {
+            add(`${path}.mirrorCopy`, 'Must be a boolean.');
+        }
         for (const field of ['seamAllowanceMm', 'seamAllowanceCornerRadiusMm'] as const) {
             if (element[field] !== undefined &&
                 (typeof element[field] !== 'number' || !Number.isFinite(element[field]) || element[field] < 0)) {

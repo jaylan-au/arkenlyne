@@ -2,10 +2,15 @@ import { Point2D } from './geometry';
 import { DesignStyle, DrawnDesignElement, FontFaceProperties, LineStyleDescriptor, PatternPieceElement, PatternPieceFeature, PatternPieceFeatureRole, PatternPiecePathItem } from './model';
 import {
     distanceBetweenPoints,
+    getMirroredPatternPieceItems,
     getPatternPieceBoundaryEndpoints,
+    getPatternPieceItemShape,
+    getPatternPieceMirrorTransform,
+    getPatternPieceOutputBoundarySegments,
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
+import { Transform2D } from './geometry';
 import { Arc2D, isBezierPathShape, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, StitchingMarksPath2D, Text2D } from "./shapes";
 
 const COPY_GAP_MM = 10;
@@ -27,6 +32,7 @@ export type PatternPieceFeaturePreview = {
     role?: PatternPieceFeatureRole;
     styleName?: string;
     lineStyle: LineStyleDescriptor;
+    transform?: Transform2D;
 } & (
     | { kind: 'path'; path: string }
     | { kind: 'text' | 'marker'; element: DrawnDesignElement }
@@ -39,6 +45,7 @@ export type PatternPiecePreviewPaths = {
     seamAllowanceStyleName?: string;
     seamAllowanceOutlines?: Polyline2D[];
     seamAllowanceError?: string;
+    boundaryError?: string;
     features: PatternPieceFeaturePreview[];
 };
 
@@ -95,19 +102,20 @@ function appendArcPath(arc: Arc2D, direction: PatternPiecePathItem['direction'],
 
 function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
     const pathItems = items.filter(item =>
-        !(item.element?.outputShape instanceof StitchingMarksPath2D) || item.element.outputShape.markCenters.length > 0
+        !(getPatternPieceItemShape(item) instanceof StitchingMarksPath2D) ||
+        (getPatternPieceItemShape(item) as StitchingMarksPath2D).markCenters.length > 0
     );
     if (!pathItems.length) return '';
     const first = getPatternPieceBoundaryEndpoints(pathItems[0]);
     if (!first) throw new Error(`Unsupported geometry element "${pathItems[0].elementId}".`);
-    let path = pathItems[0].element?.outputShape instanceof StitchingMarksPath2D
+    let path = getPatternPieceItemShape(pathItems[0]) instanceof StitchingMarksPath2D
         ? '' : `M ${format(first.start.x)} ${format(first.start.y)}`;
     let currentPoint = first.start;
     let needsMove = false;
     let hasStitchMarks = false;
     for (let index = 0; index < pathItems.length; index++) {
         const item = pathItems[index];
-        const shape = item.element?.outputShape;
+        const shape = getPatternPieceItemShape(item);
         if (shape instanceof StitchingMarksPath2D) {
             const marks = item.direction === 'reverse' ? shape.reversed() : shape;
             path += `${path ? ' ' : ''}${marks.pathString}`;
@@ -176,7 +184,11 @@ export function getPatternPiecePreviewPaths(
     styles: DesignStyle[] = []
 ): PatternPiecePreviewPaths {
     const seamAllowance = piece.getSeamAllowanceResult();
-    const boundary = piece.boundarySegments.length ? getPathData(piece.boundarySegments, true) : '';
+    const outputBoundary = getPatternPieceOutputBoundarySegments(piece.boundarySegments, piece.mirrorCopy);
+    const mirrorTransform = piece.mirrorCopy
+        ? getPatternPieceMirrorTransform(piece.boundarySegments).transform
+        : undefined;
+    const boundary = outputBoundary.items.length ? getPathData(outputBoundary.items, true) : '';
     const seamAllowanceEnabled = piece.seamAllowanceEnabled && piece.seamAllowanceMm > 0;
     const seamAllowanceStyle = seamAllowanceEnabled && !seamAllowance.error
         ? styles.find(style => style.styleName === piece.seamAllowanceStyleName)?.styleDescriptor ?? DEFAULT_INTERNAL_LINE_STYLE
@@ -190,10 +202,14 @@ export function getPatternPiecePreviewPaths(
         seamAllowanceStyleName: seamAllowanceEnabled ? piece.seamAllowanceStyleName : undefined,
         seamAllowanceOutlines: seamAllowanceEnabled && !seamAllowance.error ? seamAllowance.outlines : undefined,
         seamAllowanceError: seamAllowance.error,
+        boundaryError: outputBoundary.error,
         features: piece.features
             .filter(feature => feature.pathItems.length > 0)
-            .map(feature => {
+            .flatMap(feature => {
                 const item = feature.pathItems[0];
+                const mirroredItems = mirrorTransform
+                    ? getMirroredPatternPieceItems(feature.pathItems, mirrorTransform)
+                    : [];
                 const isStandalone = feature.pathItems.length === 1 && item.element &&
                     (item.kind === 'text' && item.element.outputShape instanceof Text2D ||
                         item.kind === 'marker' && isPrintedMarkerPointShape(item.element.outputShape));
@@ -204,13 +220,19 @@ export function getPatternPiecePreviewPaths(
                     lineStyle: getFeatureStyle(feature, styles)
                 };
                 if (isStandalone) {
-                    return { ...properties, kind: item.kind, element: item.element } as PatternPieceFeaturePreview;
+                    return [
+                        { ...properties, kind: item.kind, element: item.element },
+                        ...(mirrorTransform
+                            ? [{ ...properties, kind: item.kind, element: item.element, transform: mirrorTransform }]
+                            : [])
+                    ] as PatternPieceFeaturePreview[];
                 }
-                return {
+                const path = getPathData(feature.pathItems, false);
+                return [{
                     ...properties,
                     kind: 'path',
-                    path: getPathData(feature.pathItems, false)
-                };
+                    path: [path, mirroredItems.length ? getPathData(mirroredItems, false) : ''].filter(Boolean).join(' ')
+                }];
             })
     };
 }
@@ -255,7 +277,8 @@ export function renderPatternPieceFeatureSvg(
         return `<path${roleAttribute}${styleAttribute} d="${feature.path}" fill="none" stroke="${escapeXml(feature.lineStyle.lineColor)}" stroke-width="${format(feature.lineStyle.lineWidth)}"${dashAttribute}/>`;
     }
 
-    const shape = feature.element.outputShape;
+    const sourceShape = feature.element.outputShape;
+    const shape = sourceShape && feature.transform ? sourceShape.transformed(feature.transform) : sourceShape;
     const textShape = shape instanceof Text2D
         ? shape
         : isPrintedMarkerPointShape(shape) ? shape.shapes.get('Label') as Text2D : undefined;
@@ -290,19 +313,25 @@ function collectPiecePoints(
         points.push(bounds.min, bounds.max);
     }
     for (const item of [
-        ...piece.boundarySegments,
-        ...piece.features.flatMap(feature => feature.pathItems ?? [])
+        ...getPatternPieceOutputBoundarySegments(piece.boundarySegments, piece.mirrorCopy).items,
+        ...piece.features.flatMap(feature => {
+            const items = feature.pathItems ?? [];
+            const transform = piece.mirrorCopy
+                ? getPatternPieceMirrorTransform(piece.boundarySegments).transform
+                : undefined;
+            return transform ? [...items, ...getMirroredPatternPieceItems(items, transform)] : items;
+        })
     ]) {
-        if (item.element?.outputShape instanceof StitchingMarksPath2D && !item.element.outputShape.markCenters.length) continue;
-        if ((item.kind === 'text' || item.kind === 'marker') && item.element?.outputShape) {
-            const bounds = getShapeBoundingBox(item.element.outputShape, textFontSizeMm);
+        const shape = getPatternPieceItemShape(item);
+        if (shape instanceof StitchingMarksPath2D && !shape.markCenters.length) continue;
+        if ((item.kind === 'text' || item.kind === 'marker') && shape) {
+            const bounds = getShapeBoundingBox(shape, textFontSizeMm);
             points.push(bounds.min, bounds.max);
             continue;
         }
         const endpoints = getPatternPieceBoundaryEndpoints(item);
         if (!endpoints) continue;
         points.push(endpoints.start, endpoints.end);
-        const shape = item.element?.outputShape;
         if (shape instanceof Polyline2D) {
             const bounds = shape.getBoundingBox();
             points.push(bounds.min, bounds.max);
@@ -335,8 +364,10 @@ export function exportPatternPieceSvg(
     styles: DesignStyle[] = [],
     textElementFontFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'> = DEFAULT_TEXT_FORMAT
 ): string {
-    const validation = validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps);
+    const validation = validatePatternPieceBoundary(piece.boundarySegments, 1, allowLargeGaps, !piece.mirrorCopy);
     if (!validation.valid) throw new Error(validation.errors.join(' '));
+    const outputBoundary = getPatternPieceOutputBoundarySegments(piece.boundarySegments, piece.mirrorCopy);
+    if (outputBoundary.error) throw new Error(outputBoundary.error);
     const featureErrors = piece.features.flatMap(feature =>
         validatePatternPieceFeaturePath(feature.pathItems, 1, allowLargeGaps).errors
     );

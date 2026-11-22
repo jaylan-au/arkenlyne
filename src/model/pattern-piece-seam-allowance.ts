@@ -2,6 +2,7 @@ import * as ClipperLib from 'clipper-lib';
 import { Point2D } from './geometry';
 import type { PatternPiecePathItem } from './pattern-piece-model';
 import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, isBezierPathShape } from './shapes';
+import { getPatternPieceBoundaryEndpoints, getPatternPieceItemShape } from './pattern-piece-geometry';
 
 // Clipper uses integer coordinates; this keeps the geometry precise to 0.0001 mm.
 const CLIPPER_SCALE = 10000;
@@ -107,9 +108,9 @@ function appendPolyline(points: Point2D[], polyline: Polyline2D): void {
 function sampleBoundary(items: PatternPiecePathItem[]): Point2D[] {
     const points: Point2D[] = [];
     for (const item of items) {
-        const shape = item.element?.outputShape;
+        const shape = getPatternPieceItemShape(item);
         if (item.kind === 'point' && shape instanceof ReferencePoint2D && item.element) {
-            appendPoint(points, item.element.getReferencePoint());
+            appendPoint(points, getPatternPieceBoundaryEndpoints(item)!.start);
         } else if (item.kind === 'arc' && shape instanceof Arc2D) {
             sampleArc(shape, points, item.direction === 'reverse');
         } else if (item.kind === 'polyline' && shape instanceof Polyline2D) {

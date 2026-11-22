@@ -95,6 +95,7 @@ function describeElement(element: DesignElement): Record<string, unknown> {
             seamAllowanceMm: element.seamAllowanceMm,
             seamAllowanceCornerRadiusMm: element.seamAllowanceCornerRadiusMm,
             seamAllowanceStyleName: element.seamAllowanceStyleName,
+            mirrorCopy: element.mirrorCopy,
             boundarySegments: toJsonValue(element.boundarySegments),
             features: toJsonValue(element.features)
         };
@@ -370,7 +371,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const allowed = new Set([
                     'name', 'quantity', 'visible', 'includeInPrint', 'translationX', 'translationY',
                     'seamAllowanceEnabled', 'seamAllowanceMm', 'seamAllowanceCornerRadiusMm',
-                    'seamAllowanceStyleName', 'boundarySegments', 'features'
+                    'seamAllowanceStyleName', 'mirrorCopy', 'boundarySegments', 'features'
                 ]);
                 for (const key of Object.keys(changes)) if (!allowed.has(key)) throw new Error(`Pattern piece field "${key}" cannot be updated through this API.`);
                 const updates: Partial<PatternPieceElement> = {};
@@ -390,6 +391,11 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                     if (typeof changes.includeInPrint !== 'boolean') throw new Error('Piece includeInPrint must be a boolean.');
                     updates.includeInPrint = changes.includeInPrint;
                 }
+                const mirrorCopy = changes.mirrorCopy === undefined
+                    ? element.mirrorCopy
+                    : changes.mirrorCopy;
+                if (typeof mirrorCopy !== 'boolean') throw new Error('Piece mirror copy must be a boolean.');
+                if (changes.mirrorCopy !== undefined) updates.mirrorCopy = mirrorCopy;
                 for (const key of ['translationX', 'translationY'] as const) {
                     if (changes[key] !== undefined) {
                         if (typeof changes[key] !== 'number' || !Number.isFinite(changes[key])) throw new Error(`Piece ${key} must be a finite number.`);
@@ -417,9 +423,12 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const allowGaps = engine.currentDesignFile?.printedOutputOptions.allowLargePatternPieceGaps ?? true;
                 if (changes.boundarySegments !== undefined) {
                     const items = normalizePathItems(engine, changes.boundarySegments as PathItemInput[]);
-                    const validation = validatePatternPieceBoundary(items, 1, allowGaps);
+                    const validation = validatePatternPieceBoundary(items, 1, allowGaps, !mirrorCopy);
                     if (!validation.valid) throw new Error(validation.errors.join(' '));
                     updates.boundarySegments = items;
+                } else if (changes.mirrorCopy !== undefined) {
+                    const validation = validatePatternPieceBoundary(element.boundarySegments, 1, allowGaps, !mirrorCopy);
+                    if (!validation.valid) throw new Error(validation.errors.join(' '));
                 }
                 if (changes.features !== undefined) {
                     if (!Array.isArray(changes.features)) throw new Error('Piece features must be an array.');

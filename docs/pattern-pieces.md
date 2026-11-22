@@ -16,8 +16,8 @@ text, and markers remain part of the design.
 
 ## Create the Cut Boundary
 
-The boundary is an ordered path. It must connect into a valid closed outline before the piece can
-be exported or printed.
+The boundary is an ordered path. Normally it must connect into a valid closed outline before the
+piece can be exported or printed.
 
 1. Choose **Pick points / arcs**.
 2. Click point vertices and paths on the canvas in the order they should form the outline. An
@@ -30,6 +30,14 @@ be exported or printed.
 
 You can also select geometry on the canvas first and choose **Add canvas selection**. Only eligible
 point and path elements are added. Check their order in the boundary list and adjust it if necessary.
+
+### Mirror a Half-Outline
+
+Enable **Mirror copy across Start/End points** to turn a half-outline into one symmetric piece. The
+ordered boundary must run from one end of the mirror line to the other; its first and last endpoints
+define that line. The reflected boundary is joined back to the original to form one cut outline,
+and internal lines, text labels, and printed markers are mirrored as part of the same piece. With
+the option off, the existing closed-boundary behavior is unchanged.
 
 ### Change or Remove Boundary Items
 

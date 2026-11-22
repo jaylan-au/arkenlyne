@@ -462,6 +462,7 @@ export class DesignFile {
                     seamAllowanceMm: element.seamAllowanceMm ?? 0,
                     seamAllowanceCornerRadiusMm: element.seamAllowanceCornerRadiusMm ?? 0,
                     seamAllowanceStyleName: element.seamAllowanceStyleName ?? 'Black',
+                    mirrorCopy: element.mirrorCopy ?? false,
                     features: (element.features ?? []).map((feature: any) => ({
                         id: feature.id,
                         role: feature.role,

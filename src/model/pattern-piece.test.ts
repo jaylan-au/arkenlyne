@@ -280,6 +280,43 @@ describe('Pattern piece boundary geometry', () => {
         ], 1, true).valid).toBe(true);
     });
 
+    it('joins a mirrored half-outline and mirrors its internal lines as one piece', () => {
+        const halfOutline = [
+            pointItem('mirror-start', new Point2D(0, 0)),
+            pointItem('mirror-side', new Point2D(-10, 10)),
+            pointItem('mirror-end', new Point2D(0, 20))
+        ];
+        const piece = new PatternPieceElement({
+            id: 'mirrored-piece',
+            name: 'Mirrored piece',
+            mirrorCopy: true,
+            boundarySegments: halfOutline,
+            features: [{
+                id: 'fold',
+                pathItems: [
+                    pointItem('fold-start', new Point2D(0, 5)),
+                    pointItem('fold-end', new Point2D(-5, 10))
+                ]
+            }]
+        });
+
+        expect(validatePatternPieceBoundary(halfOutline, 1, false, false).valid).toBe(true);
+        expect(getPatternPiecePreviewPaths(piece).boundary)
+            .toBe('M 0 0 L -10 10 L 0 20 L 10 10 L 0 0 Z');
+        expect(getPatternPiecePreviewPaths(piece).features[0])
+            .toMatchObject({ kind: 'path', path: 'M 0 5 L -5 10 M 0 5 L 5 10' });
+        expect(piece.getBoundingBox()).toMatchObject({
+            min: new Point2D(-10, 0),
+            max: new Point2D(10, 20)
+        });
+        expect(exportPatternPieceSvg(piece)).toContain('L 10 10 L 0 0 Z');
+
+        piece.seamAllowanceEnabled = true;
+        piece.seamAllowanceMm = 1;
+        expect(piece.getSeamAllowanceResult().error).toBeUndefined();
+        expect(piece.getSeamAllowanceResult().outlines).toHaveLength(1);
+    });
+
     it('allows one closed arc or path to define a cut boundary', () => {
         const fullCircleArc = arcItem('full-circle-boundary', new Arc2D(new Point2D(0, 0), 10, 0, 360));
         const closedPath = polylineItem('closed-path-boundary', new Polyline2D(
@@ -574,6 +611,7 @@ describe('PatternPieceElement persistence', () => {
         const piece = file.addPatternPieceElement('Piece', board);
         const json = file.toJSONDataForSave() as any;
         const savedPiece = json.designElements.find((element: any) => element.id === piece.id);
+        delete savedPiece.mirrorCopy;
         delete savedPiece.seamAllowanceEnabled;
         delete savedPiece.seamAllowanceMm;
         delete savedPiece.seamAllowanceCornerRadiusMm;
@@ -592,6 +630,7 @@ describe('PatternPieceElement persistence', () => {
         restoredPiece.seamAllowanceMm = 8;
         restoredPiece.seamAllowanceCornerRadiusMm = 2;
         restoredPiece.seamAllowanceStyleName = 'Dashed';
+        restoredPiece.mirrorCopy = true;
         const roundTripped = DesignFile.fromJSONForLoad(
             restored.toJSONForSave(),
             new DesignServicesContainer()
@@ -604,7 +643,8 @@ describe('PatternPieceElement persistence', () => {
             seamAllowanceEnabled: true,
             seamAllowanceMm: 8,
             seamAllowanceCornerRadiusMm: 2,
-            seamAllowanceStyleName: 'Dashed'
+            seamAllowanceStyleName: 'Dashed',
+            mirrorCopy: true
         });
     });
 

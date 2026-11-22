@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added an optional mirrored half-outline mode for pattern pieces, including mirrored internal details.
+
 ### Changed
 
 ### Fixed
