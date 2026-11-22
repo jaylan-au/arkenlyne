@@ -4,6 +4,15 @@
 design file. Configure it early if you want consistent labels, line styles, or output across the
 design.
 
+## Importing and Exporting Settings
+
+Use **Export settings** on Setup to save the setup values as a JSON file, then **Import settings** on
+another design to reuse them. The file includes Setup values other than the design name, including
+browser preferences such as the interface theme and auto-save permission. Importing applies the
+other setup values, adds styles and layers that are not already present, and updates matching
+styles. Existing styles and layers absent from the file are retained, and element style and layer
+assignments are not changed.
+
 ## Design Styles
 
 The **Design styles** table defines reusable line appearance. Choose **Add design style**, then set:

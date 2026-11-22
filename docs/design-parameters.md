@@ -38,9 +38,9 @@ geometry updates from the new value.
 ## Import and Export
 
 Use **Export parameters** to download the parameter definitions as a JSON file. **Import parameters**
-loads that file as new editable rows; save each row to add it to the design. Imports do not replace
-existing parameters, and any name already in use must be changed before its imported row can be
-saved. Parameter order and expressions are preserved.
+merges the file into the editable rows: matching names are overwritten, new names are added, and
+other rows are retained. Save each changed row to apply it to the design. Existing parameter order
+is preserved, and new parameters are appended in file order.
 
 ## Practical Pattern
 

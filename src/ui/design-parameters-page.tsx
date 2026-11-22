@@ -90,21 +90,32 @@ export class DesignParametersPage extends Component<
         if (!file) return;
         try {
             const parameters = parseDesignParameters(await file.text());
-            const drafts = parameters.map(parameter => ({
-                id: this.props.patternEngine.getNextDesignParameterId(),
-                ...parameter,
-                savedName: '',
-                savedDescription: '',
-                savedExpression: '',
-                isNew: true
-            }));
-            this.setState(state => ({
-                rows: [...state.rows, ...drafts],
-                importMessage: {
-                    text: `Imported ${drafts.length} parameter draft${drafts.length === 1 ? '' : 's'}. Save each row to add it to the design; rename any existing names.`,
-                    isError: false
+            this.setState(state => {
+                const rows = [...state.rows];
+                for (const parameter of parameters) {
+                    const index = rows.findIndex(row => !row.isNew && row.savedName === parameter.name);
+                    const matchingIndex = index >= 0 ? index : rows.findIndex(row => row.name === parameter.name);
+                    if (matchingIndex >= 0) {
+                        rows[matchingIndex] = { ...rows[matchingIndex], ...parameter, error: undefined };
+                    } else {
+                        rows.push({
+                            id: this.props.patternEngine.getNextDesignParameterId(),
+                            ...parameter,
+                            savedName: '',
+                            savedDescription: '',
+                            savedExpression: '',
+                            isNew: true
+                        });
+                    }
                 }
-            }));
+                return {
+                    rows,
+                    importMessage: {
+                        text: `Imported ${parameters.length} parameter draft${parameters.length === 1 ? '' : 's'}. Save changed rows to apply them to the design.`,
+                        isError: false
+                    }
+                };
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Could not import parameters.';
             this.setState({ importMessage: { text: message, isError: true } });

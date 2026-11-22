@@ -8,9 +8,11 @@
 - Added design layers to group elements for canvas visibility control, with setup, inspector, and toolbar assignment.
 - Added a Setup page index for jumping to configuration sections.
 - Added JSON import and export for design parameters.
+- Added JSON import and export for Setup settings, excluding the design name; imports add missing styles/layers and update matching styles without removing existing entries.
 
 ### Changed
 
+- Parameter imports now overwrite matching drafts and add new names while retaining other parameters.
 - Made the Expression Builder resizable, moved its preview above the editor, and added item details and explicit insertion controls.
 - Reordered and right-aligned the main navigation, and clarified JSON save/load menu labels.
 - Replaced design toolbar preset labels with icons and hover hints, grouped under “Preset for next element.”

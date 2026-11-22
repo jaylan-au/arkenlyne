@@ -12,6 +12,8 @@ import {
 import { PatternEngine } from '../model/engine';
 import { DEFAULT_AUTO_SAVE_INTERVAL_MINUTES, MIN_AUTO_SAVE_INTERVAL_MINUTES } from '../model/design-file';
 import type { UiTheme } from './theme';
+import { parseDesignSettings, serializeDesignSettings } from './design-settings-io';
+import { mergeDesignSetupCollections } from './design-settings-import';
 import { ColorSwatchPicker } from './components/color-swatch-picker';
 
 type StyleDraft = {
@@ -91,10 +93,12 @@ export class DesignSetupPage extends Component<
         designName: string;
         autoSaveIntervalMinutes: string;
         printedOutputOptions: PrintedOutputDraft;
+        importMessage?: { text: string; isError: boolean };
     }
 > {
     private nextDraftId = 1;
     private nextLayerDraftId = 1;
+    private settingsFileInput?: HTMLInputElement;
 
     constructor(props: DesignSetupPage['props']) {
         super(props);
@@ -147,6 +151,93 @@ export class DesignSetupPage extends Component<
         if (!designFile || designFile.autoSaveIntervalMinutes === intervalMinutes) return;
         designFile.autoSaveIntervalMinutes = intervalMinutes;
         this.props.onDesignFileSettingsChange();
+    };
+
+    private exportSettings = () => {
+        try {
+            const designFile = this.props.patternEngine.currentDesignFile;
+            if (!designFile) throw new Error('There is no design to export settings from.');
+            const json = serializeDesignSettings({
+                uiTheme: this.props.uiTheme,
+                agentApiEnabled: this.props.agentApiEnabled,
+                deviceAutosaveEnabled: this.props.deviceAutosaveEnabled,
+                elementLabelFontFormat: { ...designFile.elementLabelFontFormat },
+                textElementFontFormat: { ...designFile.textElementFontFormat },
+                referencePointMarkerSizeRatio: designFile.referencePointMarkerSizeRatio,
+                referencePointMarkerStrokeWidth: designFile.referencePointMarkerStrokeWidth,
+                referencePointLeaderLineWidth: designFile.referencePointLeaderLineWidth,
+                autoSaveIntervalMinutes: designFile.autoSaveIntervalMinutes,
+                printedOutputOptions: {
+                    ...designFile.printedOutputOptions,
+                    margins: { ...designFile.printedOutputOptions.margins }
+                },
+                styles: designFile.styles.map(style => ({
+                    styleName: style.styleName,
+                    lineColor: style.styleDescriptor.lineColor,
+                    lineWidth: style.styleDescriptor.lineWidth,
+                    dashStyle: style.styleDescriptor.dashStyle
+                })),
+                layers: designFile.layers.map(layer => ({
+                    layerName: layer.layerName,
+                    visible: layer.visible
+                }))
+            });
+            const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'design-settings.json';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            this.setState({ importMessage: { text: 'Design settings exported.', isError: false } });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not export design settings.';
+            this.setState({ importMessage: { text: message, isError: true } });
+        }
+    };
+
+    private importSettings = async (file?: File) => {
+        if (!file) return;
+        try {
+            const settings = parseDesignSettings(await file.text());
+            const patternEngine = this.props.patternEngine;
+            const designFile = patternEngine.currentDesignFile;
+            if (!designFile) throw new Error('There is no design to import settings into.');
+
+            designFile.elementLabelFontFormat = new FontFaceProperties(settings.elementLabelFontFormat);
+            designFile.textElementFontFormat = new FontFaceProperties(settings.textElementFontFormat);
+            designFile.referencePointMarkerSizeRatio = settings.referencePointMarkerSizeRatio;
+            designFile.referencePointMarkerStrokeWidth = settings.referencePointMarkerStrokeWidth;
+            designFile.referencePointLeaderLineWidth = settings.referencePointLeaderLineWidth;
+            designFile.autoSaveIntervalMinutes = settings.autoSaveIntervalMinutes;
+            designFile.printedOutputOptions = new PrintedOutputOptions(settings.printedOutputOptions);
+            mergeDesignSetupCollections(patternEngine, settings);
+
+            this.props.onUiThemeChange(settings.uiTheme);
+            this.props.onAgentApiEnabledChange(settings.agentApiEnabled);
+            this.props.onDeviceAutosaveEnabledChange(settings.deviceAutosaveEnabled);
+            syncElementLabelCss(patternEngine);
+            patternEngine.refreshDesignElementRendering();
+            this.props.onDesignFileSettingsChange();
+            this.setState({
+                rows: this.getSavedRows(),
+                layerRows: this.getSavedLayerRows(),
+                elementLabelFontFormat: this.toFontFormatDraft(designFile.elementLabelFontFormat),
+                textElementFontFormat: this.toFontFormatDraft(designFile.textElementFontFormat),
+                referencePointMarkerSizeRatio: String(designFile.referencePointMarkerSizeRatio),
+                referencePointMarkerStrokeWidth: String(designFile.referencePointMarkerStrokeWidth),
+                referencePointLeaderLineWidth: String(designFile.referencePointLeaderLineWidth),
+                autoSaveIntervalMinutes: String(designFile.autoSaveIntervalMinutes),
+                printedOutputOptions: this.toPrintedOutputDraft(designFile.printedOutputOptions),
+                importMessage: { text: 'Design settings imported.', isError: false }
+            });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Could not import design settings.';
+            this.setState({ importMessage: { text: message, isError: true } });
+        } finally {
+            if (this.settingsFileInput) this.settingsFileInput.value = '';
+        }
     };
 
     private toPrintedOutputDraft(options: PrintedOutputOptions): PrintedOutputDraft {
@@ -570,7 +661,34 @@ export class DesignSetupPage extends Component<
                         <div class="parameters-eyebrow">DESIGN DATA</div>
                         <h1>Design Setup</h1>
                     </div>
+                    <div class="parameter-file-actions">
+                        <button
+                            type="button"
+                            class="parameter-file-button"
+                            onClick={() => this.settingsFileInput?.click()}
+                        >
+                            Import settings
+                        </button>
+                        <input
+                            ref={element => { this.settingsFileInput = element ?? undefined; }}
+                            class="json-file-input"
+                            type="file"
+                            accept=".json,application/json"
+                            aria-label="Choose a design settings JSON file"
+                            onChange={event => {
+                                void this.importSettings((event.currentTarget as HTMLInputElement).files?.[0]);
+                            }}
+                        />
+                        <button type="button" class="parameter-file-button" onClick={this.exportSettings}>
+                            Export settings
+                        </button>
+                    </div>
                 </header>
+                {this.state.importMessage && (
+                    <p class={this.state.importMessage.isError ? 'parameter-import-message is-error' : 'parameter-import-message'} role={this.state.importMessage.isError ? 'alert' : 'status'}>
+                        {this.state.importMessage.text}
+                    </p>
+                )}
                 <div class="design-setup-layout">
                     <nav class="design-setup-index" aria-label="Design Setup sections">
                         <h2>Sections</h2>
