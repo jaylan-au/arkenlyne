@@ -16,7 +16,7 @@ import {
     TransformOperationElement,
 } from "./model";
 import { Point2D } from "./geometry";
-import { Arc2D, Circle2D, isBezierPathShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import type { DesignElement, DesignElementJSON } from "./design-element";
 import { normalizePatternPieceItemKind, PatternPieceElement } from "./pattern-piece-model";
@@ -565,8 +565,9 @@ export class DesignFile {
                         : sourceElement.outputShape instanceof Arc2D ? 'arc'
                             : isBezierPathShape(sourceElement.outputShape) ? 'bezier'
                                 : sourceElement.outputShape instanceof Text2D ? 'text'
-                            : sourceElement.outputShape instanceof Polyline2D ? 'polyline'
-                            : undefined;
+                                    : isPrintedMarkerPointShape(sourceElement.outputShape) ? 'marker'
+                                        : sourceElement.outputShape instanceof Polyline2D ? 'polyline'
+                                            : undefined;
                     const savedKind = normalizePatternPieceItemKind(item.kind);
                     if ((!kind || kind !== savedKind) && !unavailableElementIds.has(sourceElement.id)) {
                         throw new Error(`Unsupported pattern piece geometry element "${item.elementId}".`);

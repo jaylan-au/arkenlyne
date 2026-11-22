@@ -99,6 +99,32 @@ describe("ToolStitchingMarkPolyline", () => {
         });
     });
 
+    it("preserves an empty mark set when the pitch exceeds the path length", () => {
+        const { shape } = executeTool({ StitchMarkPitch: 30 });
+        const marks = shape as StitchingMarksPath2D;
+        expect(marks.markCenters).toEqual([]);
+        const restored = restoreOutputShape(serializeOutputShape(marks));
+        expect(restored).toBeInstanceOf(StitchingMarksPath2D);
+        expect((restored as StitchingMarksPath2D).markCenters).toEqual([]);
+    });
+
+    it("does not duplicate the first mark at the end of a closed path", () => {
+        const { shape } = executeTool({
+            Sources: [
+                new ReferencePoint2D(new Point2D(0, 0)),
+                new ReferencePoint2D(new Point2D(10, 0)),
+                new ReferencePoint2D(new Point2D(10, 10)),
+                new ReferencePoint2D(new Point2D(0, 10))
+            ],
+            Closed: true,
+            GapFirst: false,
+            StitchMarkPitch: 5
+        });
+        const centers = (shape as StitchingMarksPath2D).markCenters;
+        expect(centers).toHaveLength(8);
+        expect(centers.filter(point => Math.hypot(point.x, point.y) < 1e-8)).toHaveLength(1);
+    });
+
     it("keeps force-adjustment errors local to the design element", () => {
         const tool = new ToolStitchingMarkPolyline("TSMP");
         const element = new DrawnDesignElement({

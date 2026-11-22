@@ -6,6 +6,42 @@ import { ToolArcWaveBetweenPoints, ToolLineSegment } from '../model/tools';
 import { PatternPiecesPage } from './pattern-pieces-page';
 
 describe('pattern piece internal-line picker', () => {
+    it('picks the same point multiple times and removes only the chosen occurrence', () => {
+        const points = [
+            new DrawnDesignElement({ id: 'a', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'a') }),
+            new DrawnDesignElement({ id: 'b', outputShape: new ReferencePoint2D(new Point2D(10, 0), 'b') }),
+            new DrawnDesignElement({ id: 'c', outputShape: new ReferencePoint2D(new Point2D(10, 10), 'c') })
+        ];
+        points.forEach(point => point.setReferencePoint((point.outputShape as ReferencePoint2D).point));
+        const piece = new PatternPieceElement({ id: 'piece-1' });
+        const selections: Array<(selection: DrawnDesignElement) => void> = [];
+        const patternEngine = {
+            currentDesignBoard: undefined,
+            currentDesignFile: {
+                designElements: [piece, ...points],
+                printedOutputOptions: { allowLargePatternPieceGaps: true },
+                getStyles: () => []
+            },
+            beginDesignAreaSelection: vi.fn((_mode, onSelect) => selections.push(onSelect)),
+            cancelDesignAreaSelection: vi.fn()
+        };
+        const page = new PatternPiecesPage({ patternEngine } as never);
+        page.state = { ...page.state, selectedPieceId: piece.id };
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+
+        (page as any).beginFeaturePointPick('Black');
+        [points[0], points[1], points[2], points[0], points[1]].forEach((point, index) => selections[index](point));
+        (page as any).finishFeaturePointPick();
+        expect(piece.features[0].pathItems.map(item => item.elementId)).toEqual(['a', 'b', 'c', 'a', 'b']);
+        (page as any).removeFeaturePathItem(piece.features[0].id, 3);
+        expect(piece.features[0].pathItems.map(item => item.elementId)).toEqual(['a', 'b', 'c', 'b']);
+
+        const boundaryItem = (page as any).createPathItem(points[0], []);
+        expect((page as any).createPathItem(points[0], [boundaryItem])).toBeUndefined();
+    });
+
     it('keeps seam allowance off by default and allows the zero value to skip generation', () => {
         const style = new DesignStyle({
             styleName: 'Stitching',

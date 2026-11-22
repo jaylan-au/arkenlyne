@@ -301,7 +301,7 @@ export class PatternPiecesPage extends Component<
                 : element.outputShape instanceof Text2D ? 'text'
                     : isPrintedMarkerPointShape(element.outputShape) ? 'marker'
                         : undefined;
-        if (!kind || pathItems.some(item => item.elementId === element.id)) return undefined;
+        if (!kind || (kind !== 'point' && pathItems.some(item => item.elementId === element.id))) return undefined;
         const hasStandaloneItem = pathItems.some(item => item.kind === 'text' || item.kind === 'marker');
         if (hasStandaloneItem || ((kind === 'text' || kind === 'marker') && pathItems.length)) return undefined;
         const previous = pathItems.length
@@ -428,7 +428,7 @@ export class PatternPiecesPage extends Component<
                 );
                 const item = element ? this.createFeaturePathItem(element, pathItems) : undefined;
                 if (!item) {
-                    this.refresh({ message: 'Select a new point, arc, text label, or printed marker. Text and markers must be used alone.' });
+                    this.refresh({ message: 'Select a point or an unused path, text label, or printed marker. Text and markers must be used alone.' });
                     this.beginFeaturePointPick(styleName, pathItems);
                     return;
                 }

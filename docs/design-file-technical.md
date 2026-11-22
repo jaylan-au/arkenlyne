@@ -36,6 +36,15 @@ Values that refer to other elements are stored as ID references, not copies of t
 Expressions use a tagged `value-expression` object. Drawn elements also store their computed output
 shape, allowing the saved geometry to be restored independently of the tool definition when needed.
 
+## Pattern Piece Geometry Compatibility
+
+When adding a tool whose output can be selected for a pattern piece, keep the piece editor's shape
+classification and the design-file loader's pattern-piece kind checks in sync. Test saving and
+loading that output as a boundary and/or internal feature, as appropriate, including transformed
+outputs. Also check validation, preview, export, and saved-shape serialization. A printed marker was
+previously selectable as an internal feature but rejected on load because the loader did not
+recognize its shape.
+
 ## When a Tool Is Unavailable
 
 On load, the app matches each drawn element's `drawingToolId` against tools available in the

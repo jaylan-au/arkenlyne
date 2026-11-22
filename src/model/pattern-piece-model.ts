@@ -3,7 +3,7 @@ import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import type { DrawnDesignElement } from "./model";
 import { BoundingBox2D, Point2D } from "./geometry";
-import { Arc2D, getShapeBoundingBox, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, getShapeBoundingBox, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, ShapeGroup2D, StitchingMarksPath2D, Text2D } from "./shapes";
 import { createPatternPieceSeamAllowance } from "./pattern-piece-seam-allowance";
 import type { PatternPieceSeamAllowanceResult } from "./pattern-piece-seam-allowance";
 
@@ -88,6 +88,7 @@ export class PatternPieceElement extends DesignElement {
         const bounds: BoundingBox2D[] = [];
         for (const item of items) {
             const shape = item.element?.outputShape;
+            if (shape instanceof StitchingMarksPath2D && !shape.markCenters.length) continue;
             if (item.kind === 'point' && shape instanceof ReferencePoint2D && item.element) {
                 const point = item.element.getReferencePoint();
                 if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined;
@@ -122,6 +123,7 @@ export class PatternPieceElement extends DesignElement {
         const seamAllowance = this.getSeamAllowanceResult();
         if (seamAllowance.error) return undefined;
         bounds.push(...seamAllowance.outlines.map(outline => outline.getBoundingBox()));
+        if (!bounds.length) return undefined;
 
         return new BoundingBox2D(
             new Point2D(Math.min(...bounds.map(box => box.min.x)), Math.min(...bounds.map(box => box.min.y))),

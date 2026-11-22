@@ -233,9 +233,14 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
             }
         }
 
-        const markCenters = distances
-            .filter(distance => distance >= -1e-10 && distance <= totalLength + 1e-10)
-            .map(distance => getPointAlongPath(segments, lengths, Math.min(totalLength, Math.max(0, distance))));
+        const markDistances = distances.filter(distance => distance >= -1e-10 && distance <= totalLength + 1e-10);
+        const markCenters = markDistances.map(distance =>
+            getPointAlongPath(segments, lengths, Math.min(totalLength, Math.max(0, distance)))
+        );
+        if (closed && markCenters.length > 1 && Math.abs(markDistances[0]) <= 1e-8 &&
+            Math.abs(markDistances[markDistances.length - 1] - totalLength) <= 1e-8) {
+            markCenters.pop();
+        }
         const output = new StitchingMarksPath2D(markCenters, markSize / 2);
         designElement.setReferencePoint(Point2D.fromPoint2D(path.start));
         return output;

@@ -174,6 +174,33 @@ describe('browser agent API opt-in', () => {
         expect(piece.boundarySegments[1].kind).toBe('bezier');
     });
 
+    it('allows repeated points in internal features but not boundaries', () => {
+        const points = [[0, 0], [10, 0], [10, 10]].map(([x, y], index) => {
+            const point = new DrawnDesignElement({
+                id: `point-${index}`,
+                outputShape: new ReferencePoint2D(new Point2D(x, y), `point-${index}`)
+            });
+            point.setReferencePoint(new Point2D(x, y));
+            return point;
+        });
+        const piece = new PatternPieceElement({ id: 'piece' });
+        const engine = {
+            currentDesignFile: {
+                designElements: [...points, piece],
+                printedOutputOptions: { allowLargePatternPieceGaps: false }
+            }
+        } as unknown as PatternEngine;
+        const api = createBrowserAgentApi(engine);
+        const pathItems = [points[0], points[1], points[2], points[0]].map(point =>
+            ({ elementId: point.id, kind: 'point' as const })
+        );
+        expect(api.pieces.update(piece.id, {
+            features: [{ id: 'loop', styleName: 'Black', pathItems }]
+        }).ok).toBe(true);
+        expect(piece.features[0].pathItems.map(item => item.elementId)).toEqual(pathItems.map(item => item.elementId));
+        expect(api.pieces.update(piece.id, { boundarySegments: pathItems }).ok).toBe(false);
+    });
+
     it('accepts reversible arc-wave paths for piece boundaries and internal features', () => {
         const start = new DrawnDesignElement({ id: 'wave-start', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'wave-start') });
         const end = new DrawnDesignElement({ id: 'wave-end', outputShape: new ReferencePoint2D(new Point2D(10, 0), 'wave-end') });

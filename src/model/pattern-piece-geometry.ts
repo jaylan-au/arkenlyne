@@ -3,7 +3,7 @@ import {
     PatternPieceBoundaryDirection,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, ReferencePoint2D, StitchingMarksPath2D, Text2D } from './shapes';
 
 function isPathKind(kind: PatternPiecePathItem['kind']): boolean {
     return kind === 'arc' || kind === 'polyline' || kind === 'bezier';
@@ -162,13 +162,20 @@ export function validatePatternPieceFeaturePath(
     if (!items.length) return { valid: false, errors: ['Select a curve or at least two reference points for this feature.'] };
     const errors: string[] = [];
     const seen = new Set<string>();
-    let pointCount = 0;
+    const pointIds = new Set<string>();
     let pathCount = 0;
-    const standaloneItems = items.filter(item => item.kind === 'text' || item.kind === 'marker');
     for (const item of items) {
-        if (seen.has(item.elementId)) errors.push(`Feature item ${item.elementId} is duplicated.`);
+        if (item.kind !== 'point' && seen.has(item.elementId)) errors.push(`Feature item ${item.elementId} is duplicated.`);
         seen.add(item.elementId);
-        if (item.kind === 'point') pointCount++;
+    }
+    const activeItems = items.filter(item =>
+        item.kind !== 'polyline' || !(item.element?.outputShape instanceof StitchingMarksPath2D) ||
+        item.element.outputShape.markCenters.length > 0
+    );
+    if (!activeItems.length) return { valid: errors.length === 0, errors };
+    const standaloneItems = activeItems.filter(item => item.kind === 'text' || item.kind === 'marker');
+    for (const item of activeItems) {
+        if (item.kind === 'point') pointIds.add(item.elementId);
         if (isPathKind(item.kind)) pathCount++;
         const shape = item.element?.outputShape;
         const isStandalone = item.kind === 'text' && shape instanceof Text2D ||
@@ -179,18 +186,18 @@ export function validatePatternPieceFeaturePath(
     }
     if (errors.length) return { valid: false, errors };
     if (standaloneItems.length) {
-        return items.length === 1
+        return activeItems.length === 1
             ? { valid: true, errors: [] }
             : { valid: false, errors: ['A text label or printed marker must be the only item in its feature.'] };
     }
-    if (items.length === 1 && isPathKind(items[0].kind)) return { valid: true, errors: [] };
-    if (!pathCount && pointCount < 2) {
-        return { valid: false, errors: ['Select at least two reference points, or one curve, for this feature.'] };
+    if (activeItems.length === 1 && isPathKind(activeItems[0].kind)) return { valid: true, errors: [] };
+    if (!pathCount && pointIds.size < 2) {
+        return { valid: false, errors: ['Select at least two reference points with different IDs, or one curve, for this feature.'] };
     }
 
-    for (let index = 1; index < items.length; index++) {
-        const previous = items[index - 1];
-        const current = items[index];
+    for (let index = 1; index < activeItems.length; index++) {
+        const previous = activeItems[index - 1];
+        const current = activeItems[index];
         if (!isPathKind(previous.kind) && !isPathKind(current.kind)) continue;
         const previousEnd = getPatternPieceBoundaryEndpoints(previous)!.end;
         const currentStart = getPatternPieceBoundaryEndpoints(current)!.start;

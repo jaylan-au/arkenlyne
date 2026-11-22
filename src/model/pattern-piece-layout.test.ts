@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { GeometryUtils, Point2D } from './geometry';
 import {
     DesignStyle,
+    DrawnDesignElement,
     LineStyleDescriptor,
     PatternPieceElement,
     PrintedOutputOptions,
     PatternPiecePathItem
 } from './model';
-import { Arc2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, ReferencePoint2D, StitchingMarksPath2D, Text2D } from './shapes';
 import { buildPatternPiecePrintLayout } from './pattern-piece-layout';
 import { exportPatternPrintLayoutSvg, exportPatternPrintPageSvgs } from './pattern-piece-tile-export';
 
@@ -61,6 +62,21 @@ function sourceJsonPieceFixture(): PatternPieceElement[] {
 }
 
 describe('Pattern piece print layout', () => {
+    it('uses the original stitching circles in full and tiled print output', () => {
+        const piece = rectanglePiece('stitched', 20, 20);
+        const shape = new StitchingMarksPath2D([new Point2D(3, 5), new Point2D(8, 5)], 1.25);
+        const element = new DrawnDesignElement({ id: 'stitches', outputShape: shape });
+        piece.features = [{
+            id: 'stitches',
+            pathItems: [{ elementId: element.id, kind: 'polyline', direction: 'reverse', element }]
+        }];
+        const options = new PrintedOutputOptions();
+        const layout = buildPatternPiecePrintLayout([piece], options);
+        const expected = `d="${shape.reversed().pathString}"`;
+        expect(exportPatternPrintLayoutSvg([piece], layout)).toContain(expected);
+        expect(exportPatternPrintPageSvgs([piece], layout, options)[0]).toContain(expected);
+    });
+
     it('includes an enabled seam allowance in packed piece bounds', () => {
         const style = new DesignStyle({
             styleName: 'Allowance',

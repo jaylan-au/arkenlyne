@@ -66,6 +66,9 @@ the points and paths on **Design** first.
    a path, or remove an item. Choose
    **Remove** beside the line to remove the whole feature.
 
+You can select the same point more than once in an internal line, including returning to the first
+point to close a loop. A point-only line still needs at least two distinct points.
+
 Text labels and printed markers from the design can also be included as internal details. Add each
 as a standalone feature: a text label or marker cannot be combined with point or path items in the
 same feature path.

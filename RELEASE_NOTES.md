@@ -4,6 +4,7 @@
 
 ### Added
 
+- Allowed repeated points in internal lines for loops and more complex paths.
 - Added parameter templates to text-at-point and printed-marker labels, and assembly instructions.
 - Added design layers to group elements for canvas visibility control, with setup, inspector, and toolbar assignment.
 - Added a Setup page index for jumping to configuration sections.
@@ -21,6 +22,8 @@
 
 ### Fixed
 
+- Fixed stitching marks in piece previews and print exports, including reversed and empty paths.
+- Fixed loading pattern pieces containing printed markers and their labels.
 - Fixed printed text labels appearing too high by using the same SVG text positioning as the design preview.
 - Fixed loading pattern pieces that include text features.
 - Allowed a single closed arc or path design element to define a cut boundary.

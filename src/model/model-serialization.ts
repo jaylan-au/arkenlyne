@@ -127,7 +127,7 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
     if (data?.type === 'StitchingMarksPath' && Array.isArray(data.markCenters) &&
         Number.isFinite(data.radius) && data.radius > 0) {
         const markCenters = data.markCenters.map(point);
-        if (markCenters.length > 0 && markCenters.every(Boolean)) {
+        if (markCenters.every(Boolean)) {
             return new StitchingMarksPath2D(markCenters, data.radius);
         }
     }

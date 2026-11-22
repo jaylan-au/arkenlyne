@@ -19,8 +19,8 @@ import {
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
 import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
-import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute, ToolTextAtPoint } from './tools';
+import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, StitchingMarksPath2D, Text2D } from './shapes';
+import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCatmullRomSpline, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute, ToolPrintedMarkerPoint, ToolStitchingMarkPolyline, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 
 function pointItem(id: string, point: Point2D): PatternPiecePathItem {
     const element = new DrawnDesignElement({ id });
@@ -348,6 +348,22 @@ describe('Pattern piece boundary geometry', () => {
 });
 
 describe('Pattern piece fold and stitch path validation', () => {
+    it('accepts repeated points in internal lines while rejecting degenerate or repeated paths', () => {
+        const a = pointItem('a', new Point2D(0, 0));
+        const b = pointItem('b', new Point2D(10, 0));
+        const c = pointItem('c', new Point2D(10, 10));
+        const loop = [a, b, c, a, b];
+        expect(validatePatternPieceFeaturePath(loop).valid).toBe(true);
+        expect(validatePatternPieceFeaturePath([a, a]).valid).toBe(false);
+        expect(validatePatternPieceBoundary([a, b, c, a]).valid).toBe(false);
+        const line = lineItem('line', new Line2D(new Point2D(0, 0), new Point2D(10, 0)));
+        expect(validatePatternPieceFeaturePath([line, line]).errors.some(error => error.includes('duplicated'))).toBe(true);
+        const piece = new PatternPieceElement({ id: 'piece', features: [{ id: 'loop', pathItems: loop }] });
+        expect(getPatternPiecePreviewPaths(piece).features[0]).toMatchObject({
+            path: 'M 0 0 L 10 0 L 10 10 L 0 0 L 10 0'
+        });
+    });
+
     it('accepts a single arc, two points, or one connected point and arc', () => {
         const arc = arcItem('arc', new Arc2D(new Point2D(0, 0), 10, 0, 90));
         const start = pointItem('start', new Point2D(10, 0));
@@ -519,6 +535,38 @@ describe('Pattern piece seam allowance', () => {
 });
 
 describe('PatternPieceElement persistence', () => {
+    it('round-trips an internal line that revisits points', () => {
+        const pointTool = new ToolPointAbsolute('TPA');
+        const services = new DesignServicesContainer({ toolLibrary: [pointTool] });
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const points = [[0, 0], [10, 0], [10, 10]].map(([x, y], index) => {
+            const element = new DrawnDesignElement({
+                id: `point-${index}`, designBoard: board, designServices: services,
+                drawingToolId: pointTool.id, drawingTool: pointTool,
+                inputParameters: [{ id: 'X', value: x }, { id: 'Y', value: y }]
+            });
+            file.addDesignElement(element);
+            element.executeOrderedUpdate(false);
+            return element;
+        });
+        const toItem = (element: DrawnDesignElement): PatternPiecePathItem =>
+            ({ elementId: element.id, kind: 'point', direction: 'forward', element });
+        const piece = file.addPatternPieceElement('Loop', board);
+        piece.boundarySegments = points.map(toItem);
+        piece.features = [{ id: 'loop', pathItems: [points[0], points[1], points[2], points[0]].map(toItem) }];
+        piece.executeOrderedUpdate(false);
+
+        const restoredServices = new DesignServicesContainer({ toolLibrary: [new ToolPointAbsolute('TPA')] });
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), restoredServices);
+        const restoredPiece = restored.designElements.find(element => element instanceof PatternPieceElement) as PatternPieceElement;
+        const items = restoredPiece.features[0].pathItems;
+        expect(items.map(item => item.elementId)).toEqual(['point-0', 'point-1', 'point-2', 'point-0']);
+        expect(items[0].element).toBe(items[3].element);
+        expect(restoredServices.designElementGraph.getDependencies(restoredPiece.id)).toHaveLength(3);
+        expect(exportPatternPieceSvg(restoredPiece)).toContain('d="M 0 0 L 10 0 L 10 10 L 0 0"');
+    });
+
     it('defaults legacy pieces to seam allowance off and persists enabled settings', () => {
         const services = new DesignServicesContainer();
         const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
@@ -673,6 +721,85 @@ describe('PatternPieceElement persistence', () => {
         });
     });
 
+    it('restores printed marker features with their cross and label', () => {
+        const pointTool = new ToolPointAbsolute('TPA');
+        const markerTool = new ToolPrintedMarkerPoint('TPMP');
+        const copyTool = new ToolTranslatedCopy('TTRANSLATED');
+        const services = new DesignServicesContainer({ toolLibrary: [pointTool, markerTool, copyTool] });
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const anchor = new DrawnDesignElement({
+            id: 'marker-anchor',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: pointTool.id,
+            drawingTool: pointTool,
+            inputParameters: [{ id: 'X', value: 10 }, { id: 'Y', value: 20 }]
+        });
+        file.addDesignElement(anchor);
+        anchor.executeOrderedUpdate(false);
+        const marker = new DrawnDesignElement({
+            id: 'printed-marker',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: markerTool.id,
+            drawingTool: markerTool,
+            inputParameters: [
+                { id: 'At', value: anchor },
+                { id: 'MarkerSize', value: 4 },
+                { id: 'Label', value: 'Place here' },
+                { id: 'LabelAngle', value: 35 },
+                { id: 'OffsetX', value: 3 },
+                { id: 'OffsetY', value: -2 }
+            ]
+        });
+        file.addDesignElement(marker);
+        marker.executeOrderedUpdate(false);
+        const operation = file.addTransformOperationElement('TTRANSLATE', [marker], { DeltaX: 10, DeltaY: 0 }, board);
+        const copy = new DrawnDesignElement({
+            id: 'marker-copy',
+            designBoard: board,
+            designServices: services,
+            drawingToolId: copyTool.id,
+            drawingTool: copyTool,
+            inputParameters: [{ id: 'Source', value: marker }, { id: 'Operation', value: operation }]
+        });
+        file.addDesignElement(copy);
+        copy.executeOrderedUpdate(false);
+        const piece = file.addPatternPieceElement('Marked piece', board);
+        piece.features = [marker, copy].map((element, index) => ({
+            id: `marker-feature-${index}`,
+            pathItems: [{ elementId: element.id, kind: 'marker', direction: 'forward', element }]
+        }));
+        piece.executeOrderedUpdate(false);
+
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer({
+            toolLibrary: [new ToolPointAbsolute('TPA'), new ToolPrintedMarkerPoint('TPMP'), new ToolTranslatedCopy('TTRANSLATED')]
+        }));
+        const restoredMarker = restored.designElements.find(element => element.id === marker.id) as DrawnDesignElement;
+        const restoredPiece = restored.designElements.find(element => element instanceof PatternPieceElement) as PatternPieceElement;
+        const item = restoredPiece.features[0].pathItems[0];
+        expect(item).toMatchObject({ elementId: marker.id, kind: 'marker', element: restoredMarker });
+        expect(validatePatternPieceFeaturePath([item]).valid).toBe(true);
+        const shape = restoredMarker.outputShape as ShapeGroup2D;
+        const label = shape.shapes.get('Label') as Text2D;
+        expect(label.text).toBe('Place here');
+        expect(label.rotationD).toBe(35);
+        vi.spyOn(label, 'createSvgOutput').mockReturnValue({
+            node: { querySelector: () => ({ outerHTML: '<text>Place here</text>' }) }
+        } as any);
+        const preview = getPatternPiecePreviewPaths(restoredPiece).features[0];
+        expect(preview.kind).toBe('marker');
+        const svg = renderPatternPieceFeatureSvg(preview);
+        expect(svg).toContain('M 11 18 L 15 18 M 13 16 L 13 20');
+        expect(svg).toContain('<text>Place here</text>');
+        const restoredCopy = restored.designElements.find(element => element.id === copy.id) as DrawnDesignElement;
+        expect(restoredPiece.features[1].pathItems[0]).toMatchObject({ kind: 'marker', element: restoredCopy });
+        const copiedShape = restoredCopy.outputShape as ShapeGroup2D;
+        expect((copiedShape.shapes.get('Label') as Text2D).text).toBe('Place here');
+        expect((copiedShape.shapes.get('Horizontal') as Line2D).start).toEqual(new Point2D(21, 18));
+    });
+
     it('restores Bézier path kinds and referenced curve geometry', () => {
         const pointTool = new ToolPointAbsolute('TPA');
         const bezierTool = new ToolCubicBezier('TCB');
@@ -740,6 +867,75 @@ describe('PatternPieceElement persistence', () => {
             direction: 'reverse',
             element: restoredCurve
         });
+    });
+
+    it('restores spline and stitching-mark outputs used in boundaries and features', () => {
+        const pointTool = new ToolPointAbsolute('TPA');
+        const splineTool = new ToolCatmullRomSpline('TCR');
+        const stitchTool = new ToolStitchingMarkPolyline('TSMP');
+        const services = new DesignServicesContainer({ toolLibrary: [pointTool, splineTool, stitchTool] });
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const makeElement = (id: string, tool: typeof pointTool | typeof splineTool | typeof stitchTool, inputParameters: { id: string; value: any }[]) => {
+            const element = new DrawnDesignElement({
+                id, designBoard: board, designServices: services,
+                drawingToolId: tool.id, drawingTool: tool, inputParameters
+            });
+            file.addDesignElement(element);
+            element.executeOrderedUpdate(false);
+            return element;
+        };
+        const start = makeElement('start', pointTool, [{ id: 'X', value: 0 }, { id: 'Y', value: 0 }]);
+        const end = makeElement('end', pointTool, [{ id: 'X', value: 20 }, { id: 'Y', value: 0 }]);
+        const third = makeElement('third', pointTool, [{ id: 'X', value: 10 }, { id: 'Y', value: 10 }]);
+        const spline = makeElement('spline', splineTool, [
+            { id: 'Points', value: [start, third, end] }, { id: 'Tension', value: 0.5 }
+        ]);
+        const stitch = makeElement('stitch', stitchTool, [
+            { id: 'Sources', value: [start, end] }, { id: 'Centroid', value: third },
+            { id: 'Offset', value: 0 }, { id: 'GapFirst', value: false },
+            { id: 'StitchMarkPitch', value: 5 }
+        ]);
+        expect(spline.outputShape).toBeInstanceOf(CatmullRomSpline2D);
+        expect(stitch.outputShape).toBeInstanceOf(StitchingMarksPath2D);
+
+        for (const [source, kind] of [[spline, 'bezier'], [stitch, 'polyline']] as const) {
+            const item: PatternPiecePathItem = { elementId: source.id, kind, direction: 'forward', element: source };
+            const piece = file.addPatternPieceElement(`${source.id} piece`, board);
+            piece.setBoundarySegments([
+                { elementId: start.id, kind: 'point', direction: 'forward', element: start },
+                item,
+                { elementId: end.id, kind: 'point', direction: 'forward', element: end },
+                { elementId: third.id, kind: 'point', direction: 'forward', element: third }
+            ]);
+            piece.features = [{ id: 'feature', pathItems: [{ ...item, direction: 'reverse' }] }];
+            piece.executeOrderedUpdate(false);
+        }
+
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer({
+            toolLibrary: [new ToolPointAbsolute('TPA'), new ToolCatmullRomSpline('TCR'), new ToolStitchingMarkPolyline('TSMP')]
+        }));
+        for (const [id, kind, Shape] of [
+            ['spline', 'bezier', CatmullRomSpline2D],
+            ['stitch', 'polyline', StitchingMarksPath2D]
+        ] as const) {
+            const original = file.designElements.find(element => element.id === id) as DrawnDesignElement;
+            const source = restored.designElements.find(element => element.id === id) as DrawnDesignElement;
+            const piece = restored.designElements.find(element =>
+                element instanceof PatternPieceElement && element.name === `${id} piece`
+            ) as PatternPieceElement;
+            expect(source.outputShape).toBeInstanceOf(Shape);
+            expect(source.outputShape).toEqual(original.outputShape);
+            expect(piece.boundarySegments[1]).toMatchObject({ elementId: id, kind, element: source });
+            expect(piece.features[0].pathItems[0]).toMatchObject({ elementId: id, kind, direction: 'reverse', element: source });
+            expect(validatePatternPieceBoundary(piece.boundarySegments).valid).toBe(true);
+            expect(validatePatternPieceFeaturePath(piece.features[0].pathItems).valid).toBe(true);
+            if (source.outputShape instanceof StitchingMarksPath2D) {
+                expect(getPatternPiecePreviewPaths(piece).features[0]).toMatchObject({
+                    path: source.outputShape.reversed().pathString
+                });
+            }
+        }
     });
 
     it('restores edge references, piece features, and graph dependencies', () => {
@@ -832,6 +1028,109 @@ describe('PatternPieceElement persistence', () => {
 });
 
 describe('Pattern piece SVG export', () => {
+    it('preserves every stitching circle in previews and exports in either direction', () => {
+        const element = new DrawnDesignElement({ id: 'stitches' });
+        const shape = new ToolStitchingMarkPolyline('TSMP').execute(element, {
+            Sources: [new ReferencePoint2D(new Point2D(0, 0)), new ReferencePoint2D(new Point2D(10, 0))],
+            Centroid: new ReferencePoint2D(new Point2D(0, 10)),
+            Offset: 2,
+            StitchMarkSize: 2.5,
+            StitchMarkPitch: 5,
+            GapFirst: false
+        }) as StitchingMarksPath2D;
+        element.setOutputShape(shape);
+        expect(shape.markCenters).toEqual([new Point2D(0, 2), new Point2D(5, 2), new Point2D(10, 2)]);
+        expect(shape.radius).toBe(1.25);
+        const piece = new PatternPieceElement({
+            id: 'stitch-piece',
+            name: 'Stitch piece',
+            boundarySegments: [
+                pointItem('a', new Point2D(0, 0)),
+                pointItem('b', new Point2D(20, 0)),
+                pointItem('c', new Point2D(20, 10)),
+                pointItem('d', new Point2D(0, 10))
+            ],
+            features: [
+                { id: 'forward', pathItems: [{ elementId: element.id, kind: 'polyline', direction: 'forward', element }] },
+                { id: 'reverse', pathItems: [{ elementId: element.id, kind: 'polyline', direction: 'reverse', element }] }
+            ]
+        });
+        const preview = getPatternPiecePreviewPaths(piece);
+        expect(preview.features[0]).toMatchObject({ kind: 'path', path: shape.pathString });
+        expect(preview.features[1]).toMatchObject({ kind: 'path', path: shape.reversed().pathString });
+        const svg = exportPatternPieceSvg(piece);
+        expect(svg).toContain(`d="${shape.pathString}"`);
+        expect(svg).toContain(`d="${shape.reversed().pathString}"`);
+    });
+
+    it('keeps stitch circles independent of adjacent feature geometry', () => {
+        const shape = new StitchingMarksPath2D([new Point2D(3, 5), new Point2D(8, 5)], 1);
+        const element = new DrawnDesignElement({ id: 'stitches', outputShape: shape });
+        const piece = new PatternPieceElement({
+            id: 'mixed',
+            features: [{
+                id: 'mixed-feature',
+                pathItems: [
+                    pointItem('before', new Point2D(3, 5)),
+                    { elementId: element.id, kind: 'polyline', direction: 'forward', element },
+                    pointItem('after', new Point2D(10, 5))
+                ]
+            }]
+        });
+        const feature = getPatternPiecePreviewPaths(piece).features[0];
+        expect(feature.kind).toBe('path');
+        if (feature.kind !== 'path') throw new Error('Expected path feature');
+        expect(feature.path).toContain(shape.pathString);
+        expect(feature.path).toContain('M 8 5 L 10 5');
+        expect(feature.path).not.toContain('L 3 5');
+    });
+
+    it('preserves stitch circles and the closing edge when used in a boundary', () => {
+        const shape = new StitchingMarksPath2D([new Point2D(10, 0), new Point2D(10, 10)], 1);
+        const element = new DrawnDesignElement({ id: 'stitches', outputShape: shape });
+        const piece = new PatternPieceElement({
+            id: 'stitched-boundary',
+            boundarySegments: [
+                pointItem('a', new Point2D(0, 0)),
+                pointItem('b', new Point2D(10, 0)),
+                { elementId: element.id, kind: 'polyline', direction: 'forward', element },
+                pointItem('c', new Point2D(10, 10)),
+                pointItem('d', new Point2D(0, 10))
+            ]
+        });
+        const path = getPatternPiecePreviewPaths(piece).boundary;
+        expect(path).toContain(shape.pathString);
+        expect(path).toContain('M 10 10 L 0 10 L 0 0');
+    });
+
+    it('does not add empty stitch marks to a piece preview or its bounds', () => {
+        const shape = new StitchingMarksPath2D([], 0.5);
+        const element = new DrawnDesignElement({ id: 'empty-stitches', outputShape: shape });
+        const piece = new PatternPieceElement({
+            id: 'empty-stitch-piece',
+            name: 'Empty stitch piece',
+            boundarySegments: [
+                pointItem('a', new Point2D(100, 100)),
+                pointItem('b', new Point2D(120, 100)),
+                pointItem('c', new Point2D(120, 110)),
+                pointItem('d', new Point2D(100, 110))
+            ],
+            features: [{ id: 'empty', pathItems: [{ elementId: element.id, kind: 'polyline', direction: 'forward', element }] }]
+        });
+        expect(getPatternPiecePreviewPaths(piece).features[0]).toMatchObject({ kind: 'path', path: '' });
+        expect(piece.getBoundingBox()?.min).toEqual(new Point2D(100, 100));
+        expect(exportPatternPieceSvg(piece)).toContain('height="28mm"');
+
+        const feature = piece.features[0];
+        feature.pathItems = [
+            pointItem('start', new Point2D(100, 105)),
+            feature.pathItems[0],
+            pointItem('end', new Point2D(110, 105))
+        ];
+        expect(validatePatternPieceFeaturePath(feature.pathItems).valid).toBe(true);
+        expect(getPatternPiecePreviewPaths(piece).features[0]).toMatchObject({ path: 'M 100 105 L 110 105' });
+    });
+
     it('provides unshifted boundary and feature paths for workspace previews', () => {
         const piece = new PatternPieceElement({
             id: 'preview-piece',

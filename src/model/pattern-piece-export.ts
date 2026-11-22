@@ -6,7 +6,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { Arc2D, isBezierPathShape, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, isBezierPathShape, getShapeBoundingBox, isPrintedMarkerPointShape, Line2D, Polyline2D, ShapeGroup2D, StitchingMarksPath2D, Text2D } from "./shapes";
 
 const COPY_GAP_MM = 10;
 const MARGIN_MM = 5;
@@ -94,13 +94,32 @@ function appendArcPath(arc: Arc2D, direction: PatternPiecePathItem['direction'],
 }
 
 function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
-    const first = getPatternPieceBoundaryEndpoints(items[0]);
-    if (!first) throw new Error(`Unsupported geometry element "${items[0].elementId}".`);
-    let path = `M ${format(first.start.x)} ${format(first.start.y)}`;
+    const pathItems = items.filter(item =>
+        !(item.element?.outputShape instanceof StitchingMarksPath2D) || item.element.outputShape.markCenters.length > 0
+    );
+    if (!pathItems.length) return '';
+    const first = getPatternPieceBoundaryEndpoints(pathItems[0]);
+    if (!first) throw new Error(`Unsupported geometry element "${pathItems[0].elementId}".`);
+    let path = pathItems[0].element?.outputShape instanceof StitchingMarksPath2D
+        ? '' : `M ${format(first.start.x)} ${format(first.start.y)}`;
     let currentPoint = first.start;
-    for (let index = 0; index < items.length; index++) {
-        const item = items[index];
+    let needsMove = false;
+    let hasStitchMarks = false;
+    for (let index = 0; index < pathItems.length; index++) {
+        const item = pathItems[index];
         const shape = item.element?.outputShape;
+        if (shape instanceof StitchingMarksPath2D) {
+            const marks = item.direction === 'reverse' ? shape.reversed() : shape;
+            path += `${path ? ' ' : ''}${marks.pathString}`;
+            currentPoint = marks.end;
+            needsMove = true;
+            hasStitchMarks = true;
+            continue;
+        }
+        if (needsMove) {
+            path += ` M ${format(currentPoint.x)} ${format(currentPoint.y)}`;
+            needsMove = false;
+        }
         if (shape instanceof Polyline2D) {
             const polyline = item.direction === 'reverse' ? shape.reversed() : shape;
             if (distanceBetweenPoints(currentPoint, polyline.start) > 1e-8) {
@@ -136,7 +155,13 @@ function getPathData(items: PatternPiecePathItem[], closed: boolean): string {
             currentPoint = endpoints.end;
         }
     }
-    return closed ? `${path} Z` : path;
+    if (!closed || needsMove) return path;
+    if (hasStitchMarks) {
+        return distanceBetweenPoints(currentPoint, first.start) > 1e-8
+            ? `${path} L ${format(first.start.x)} ${format(first.start.y)}`
+            : path;
+    }
+    return `${path} Z`;
 }
 
 function getFeatureStyle(feature: PatternPieceFeature, styles: DesignStyle[]): LineStyleDescriptor {
@@ -268,6 +293,7 @@ function collectPiecePoints(
         ...piece.boundarySegments,
         ...piece.features.flatMap(feature => feature.pathItems ?? [])
     ]) {
+        if (item.element?.outputShape instanceof StitchingMarksPath2D && !item.element.outputShape.markCenters.length) continue;
         if ((item.kind === 'text' || item.kind === 'marker') && item.element?.outputShape) {
             const bounds = getShapeBoundingBox(item.element.outputShape, textFontSizeMm);
             points.push(bounds.min, bounds.max);
