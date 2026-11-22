@@ -4,6 +4,14 @@
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 1.2.0 - 2026-11-22
+
+### Added
+
 - Allowed repeated points in internal lines for loops and more complex paths.
 - Added parameter templates to text-at-point and printed-marker labels, and assembly instructions.
 - Added design layers to group elements for canvas visibility control, with setup, inspector, and toolbar assignment.
