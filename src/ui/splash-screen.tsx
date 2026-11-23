@@ -15,6 +15,13 @@ export type SplashScreenProps = {
 export function SplashScreen(props: SplashScreenProps) {
     return (
         <main class="splash-screen" aria-labelledby="splash-title">
+            <svg class="splash-routes" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <path class="splash-route splash-route-teal" d="M-100 600 H620 Q690 600 690 530 V260 Q690 230 712 208 L1020 -100" />
+                <path class="splash-route splash-route-green" d="M-100 616 H740 Q810 616 810 546 V270 Q810 200 880 200 H1540" />
+                <path class="splash-route splash-route-yellow" d="M-100 632 H850 Q890 632 918 604 L1132 390 Q1160 362 1200 362 H1540" />
+                <path class="splash-route splash-route-orange" d="M-100 648 H760 Q800 648 828 676 L1152 1000" />
+                <path class="splash-route splash-route-brown" d="M-100 664 H620 Q690 664 690 734 V1000" />
+            </svg>
             <header class="splash-brand">
                 <span class="splash-logomark" aria-hidden="true"><i /><i /></span>
                 <span>Pattern CAD</span>

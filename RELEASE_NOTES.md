@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Refreshed the splash screen with a light drafting-board theme and branching colour lines.
+
 ### Fixed
 
 ## 1.2.0 - 2026-11-22

@@ -1,21 +1,13 @@
 .splash-screen {
-    --ui-surface-base: #1a1a1a;
-    --ui-canvas-label: #172321;
-    --ui-surface: #1e2422;
-    --ui-surface-raised: #293331;
-    --ui-surface-hover: #35413d;
-    --ui-border: #394440;
-    --ui-text-primary: #dce5e2;
-    --ui-text-secondary: #aebcb9;
-    --ui-text-muted: #73817c;
-    --ui-accent: #6ed0bb;
-    --ui-success: #8cc7a1;
-    --ui-warning: #f2a27e;
-    --ui-danger: #ef9999;
-    --ui-info: #5a9fd4;
-    --ui-shadow-rgb: 0, 0, 0;
-    --ui-shadow-strength: 1;
-    --theme-accent-rgb: 110, 208, 187;
+    color-scheme: light;
+    --ui-surface-base: #f4f6f4;
+    --ui-surface-hover: #c3cfcb;
+    --ui-border: #c3cfcb;
+    --ui-text-primary: #444444;
+    --ui-text-secondary: #444444;
+    --ui-success: #00897b;
+    --ui-warning: #6d4c41;
+    --ui-danger: #d32f2f;
     position: fixed;
     z-index: 2000;
     inset: 0;
@@ -27,21 +19,36 @@
     padding: 25px clamp(22px, 5vw, 76px) 18px;
     background-color: var(--ui-surface-base);
     background-image:
-        linear-gradient(rgba(193, 220, 204, 0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(193, 220, 204, 0.035) 1px, transparent 1px);
+        linear-gradient(rgba(76, 96, 87, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(76, 96, 87, 0.06) 1px, transparent 1px);
     background-size: 48px 48px;
     color: var(--ui-text-primary);
     font-family: system-ui, sans-serif;
     animation: splash-enter 360ms ease-out both;
 
-    &::before {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(90deg, rgba(17, 29, 24, 0.2), rgba(17, 29, 24, 0.78));
-        content: "";
-        pointer-events: none;
-    }
 }
+
+.splash-routes {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.splash-route {
+    fill: none;
+    stroke-width: 20;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.25));
+}
+
+.splash-route-teal { stroke: #00897b; }
+.splash-route-green { stroke: #388e3c; }
+.splash-route-yellow { stroke: #fbc02d; }
+.splash-route-orange { stroke: #f57c00; }
+.splash-route-brown { stroke: #6d4c41; }
 
 .splash-brand,
 .splash-layout,
@@ -114,6 +121,9 @@
 
 .splash-intro {
     max-width: 570px;
+    padding: 24px;
+    margin-left: -24px;
+    background: rgba(244, 246, 244, 0.88);
     animation: splash-copy-enter 480ms 70ms ease-out both;
 }
 
@@ -179,7 +189,7 @@
     &:hover,
     &:focus-visible {
         outline: none;
-        background: rgba(183, 219, 195, 0.08);
+        background: rgba(0, 137, 123, 0.08);
         color: var(--ui-text-primary);
     }
 
@@ -190,7 +200,7 @@
 
 .splash-action-primary {
     border-left: 2px solid var(--ui-warning);
-    background: rgba(183, 219, 195, 0.055);
+    background: rgba(0, 137, 123, 0.06);
 }
 
 .splash-action-index {
@@ -217,7 +227,7 @@
     margin-top: 18px;
     color: var(--ui-text-primary);
     font-size: 11px;
-    text-decoration-color: rgba(182, 217, 194, 0.45);
+    text-decoration-color: var(--ui-success);
     text-underline-offset: 4px;
 
     &:hover,
@@ -412,8 +422,10 @@ body.standalone-legal-page #app {
     max-width: 470px;
     flex-direction: column;
     justify-self: end;
-    padding: 18px 0 12px 25px;
-    border-left: 1px solid var(--ui-surface-hover);
+    padding: 18px 18px 12px;
+    border: 1px solid var(--ui-border);
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 8px 8px 0 rgba(0, 137, 123, 0.08);
     color: var(--ui-text-primary);
     animation: splash-copy-enter 560ms 120ms ease-out both;
 }
@@ -434,7 +446,7 @@ body.standalone-legal-page #app {
 }
 
 .splash-drawing-shadow {
-    fill: rgba(130, 177, 147, 0.045);
+    fill: rgba(0, 137, 123, 0.06);
     stroke: none;
 }
 
@@ -485,7 +497,7 @@ body.standalone-legal-page #app {
     justify-content: space-between;
     gap: 12px;
     padding-top: 14px;
-    border-top: 1px solid rgba(139, 160, 145, 0.25);
+    border-top: 1px solid var(--ui-border);
 }
 
 @keyframes splash-enter {
@@ -506,6 +518,7 @@ body.standalone-legal-page #app {
 
     .splash-intro {
         margin: 0 auto;
+        padding: 20px;
     }
 
     .splash-specimen {
@@ -553,7 +566,7 @@ body.standalone-legal-page #app {
     --theme-section-border: #93a1a1;
 }
 
-:root[data-theme^="solarized"] :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"])):not(:focus-visible) {
+:root[data-theme^="solarized"] :is(button, select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"])):not(.splash-action):not(:focus-visible) {
     border-color: var(--theme-control-border);
     box-shadow:
         0 0 0 1px var(--theme-control-border),
