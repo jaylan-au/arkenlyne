@@ -1,34 +1,34 @@
 import { Component, h } from 'preact';
 import type { DrawingTool } from '../../model/model';
-import pointAbsoluteIcon from '../../assets/icon-point-absolute.svg';
-import pointCentroidIcon from '../../assets/icon-point-centroid.svg';
-import textAtPointIcon from '../../assets/icon-text-at-point.svg';
-import pointDeltaXYIcon from '../../assets/icon-point-delta-xy.svg';
-import pointAngleDistanceIcon from '../../assets/icon-point-angle-distance.svg';
-import pointDistanceAlongLineIcon from '../../assets/icon-point-distance-along-line.svg';
-import pointFractionOfLineIcon from '../../assets/icon-point-fraction-of-line.svg';
-import pointBisectorIcon from '../../assets/icon-point-bisector.svg';
-import pointAngleDistanceFromLineIcon from '../../assets/icon-point-angle-distance-line.svg';
-import pointIntersectionXYIcon from '../../assets/icon-point-intersection-xy.svg';
-import pointIntersectionOfLinesIcon from '../../assets/icon-point-intersection-lines.svg';
-import pointArcIntersectionIcon from '../../assets/icon-point-arc-intersection.svg';
-import pointLineArcIntersectionIcon from '../../assets/icon-point-line-arc-intersection.svg';
-import pointTangentToArcEndIcon from '../../assets/icon-point-tangent-arc-end.svg';
-import arcCenterRadiusAnglesIcon from '../../assets/icon-arc-center-radius-angles.svg';
-import arcFrom3PointsIcon from '../../assets/icon-arc-from-3-points.svg';
-import cubicBezierIcon from '../../assets/icon-cubic-bezier.svg';
-import catmullRomSplineIcon from '../../assets/icon-catmull-rom-spline.svg';
-import offsetPolylineIcon from '../../assets/icon-offset-polyline.svg';
-import stitchingMarkPolylineIcon from '../../assets/icon-stitching-mark-polyline.svg';
-import arcBetweenPointsHeightIcon from '../../assets/icon-arc-between-points-height.svg';
-import arcWaveBetweenPointsIcon from '../../assets/icon-arc-wave-between-points.svg';
-import arcFilletBetweenLinesIcon from '../../assets/icon-arc-fillet-between-lines.svg';
-import translateCopyIcon from '../../assets/icon-translate-copy.svg';
-import translateAndRotateIcon from '../../assets/icon-translate-and-rotate.svg';
-import rotateCopyIcon from '../../assets/icon-rotate-copy.svg';
-import reflectCopyIcon from '../../assets/icon-reflect-copy.svg';
-import printedMarkerPointIcon from '../../assets/icon-printed-marker-point.svg';
-import lineSegmentIcon from '../../assets/icon-line-segment.svg';
+import pointAbsoluteIcon from '../../assets/icon-point-absolute.svg?raw';
+import pointCentroidIcon from '../../assets/icon-point-centroid.svg?raw';
+import textAtPointIcon from '../../assets/icon-text-at-point.svg?raw';
+import pointDeltaXYIcon from '../../assets/icon-point-delta-xy.svg?raw';
+import pointAngleDistanceIcon from '../../assets/icon-point-angle-distance.svg?raw';
+import pointDistanceAlongLineIcon from '../../assets/icon-point-distance-along-line.svg?raw';
+import pointFractionOfLineIcon from '../../assets/icon-point-fraction-of-line.svg?raw';
+import pointBisectorIcon from '../../assets/icon-point-bisector.svg?raw';
+import pointAngleDistanceFromLineIcon from '../../assets/icon-point-angle-distance-line.svg?raw';
+import pointIntersectionXYIcon from '../../assets/icon-point-intersection-xy.svg?raw';
+import pointIntersectionOfLinesIcon from '../../assets/icon-point-intersection-lines.svg?raw';
+import pointArcIntersectionIcon from '../../assets/icon-point-arc-intersection.svg?raw';
+import pointLineArcIntersectionIcon from '../../assets/icon-point-line-arc-intersection.svg?raw';
+import pointTangentToArcEndIcon from '../../assets/icon-point-tangent-arc-end.svg?raw';
+import arcCenterRadiusAnglesIcon from '../../assets/icon-arc-center-radius-angles.svg?raw';
+import arcFrom3PointsIcon from '../../assets/icon-arc-from-3-points.svg?raw';
+import cubicBezierIcon from '../../assets/icon-cubic-bezier.svg?raw';
+import catmullRomSplineIcon from '../../assets/icon-catmull-rom-spline.svg?raw';
+import offsetPolylineIcon from '../../assets/icon-offset-polyline.svg?raw';
+import stitchingMarkPolylineIcon from '../../assets/icon-stitching-mark-polyline.svg?raw';
+import arcBetweenPointsHeightIcon from '../../assets/icon-arc-between-points-height.svg?raw';
+import arcWaveBetweenPointsIcon from '../../assets/icon-arc-wave-between-points.svg?raw';
+import arcFilletBetweenLinesIcon from '../../assets/icon-arc-fillet-between-lines.svg?raw';
+import translateCopyIcon from '../../assets/icon-translate-copy.svg?raw';
+import translateAndRotateIcon from '../../assets/icon-translate-and-rotate.svg?raw';
+import rotateCopyIcon from '../../assets/icon-rotate-copy.svg?raw';
+import reflectCopyIcon from '../../assets/icon-reflect-copy.svg?raw';
+import printedMarkerPointIcon from '../../assets/icon-printed-marker-point.svg?raw';
+import lineSegmentIcon from '../../assets/icon-line-segment.svg?raw';
 
 const toolIcons: Record<string, string> = {
     'icon-point-absolute': pointAbsoluteIcon,
@@ -106,10 +106,10 @@ export class ToolPalette extends Component<{
                                     aria-label={tool.description ? `${tool.name}: ${tool.description}` : tool.name}
                                     style={{ width: buttonSize, height: buttonSize }}
                                 >
-                                    <img
+                                    <span
                                         class="tool-icon"
-                                        src={toolIcons[tool.icon]}
-                                        alt=""
+                                        aria-hidden="true"
+                                        dangerouslySetInnerHTML={{ __html: toolIcons[tool.icon] }}
                                         style={{
                                             width: Math.max(0, Math.min(buttonSize - 8, 32)),
                                             height: Math.max(0, Math.min(buttonSize - 8, 32))

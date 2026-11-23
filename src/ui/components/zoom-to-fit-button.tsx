@@ -1,5 +1,5 @@
 import { h } from 'preact';
-import zoomToFitIcon from '../../assets/icon-zoom-to-fit.svg';
+import zoomToFitIcon from '../../assets/icon-zoom-to-fit.svg?raw';
 
 export const ZoomToFitButton = ({ onZoomToFit }: { onZoomToFit?: () => void }) => (
     <button
@@ -9,7 +9,7 @@ export const ZoomToFitButton = ({ onZoomToFit }: { onZoomToFit?: () => void }) =
         title="Zoom to fit all design geometry"
         onClick={onZoomToFit}
     >
-        <img src={zoomToFitIcon} alt="" />
+        <span class="zoom-to-fit-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: zoomToFitIcon }} />
         <span>Zoom to fit all</span>
     </button>
 );

@@ -1,58 +1,97 @@
-:root {
-    color-scheme: dark;
-    --design-area-background: #dce2dd;
-    --design-area-grid: rgba(76, 96, 87, 0.1);
-    --ui-shadow-rgb: 0, 0, 0;
-    --ui-shadow-strength: 1;
-    --ui-surface-base: #1a1a1a;
-    --ui-canvas-label: #172321;
-    --ui-surface: #1e2422;
-    --ui-surface-raised: #293331;
-    --ui-surface-hover: #35413d;
-    --ui-border: #394440;
-    --ui-text-primary: #dce5e2;
-    --ui-text-secondary: #aebcb9;
-    --ui-text-muted: #73817c;
-    --ui-accent: #6ed0bb;
-    --ui-success: #8cc7a1;
-    --ui-warning: #f2a27e;
-    --ui-danger: #ef9999;
-    --ui-info: #5a9fd4;
+@use 'sass:color';
+@use 'sass:list';
+@use 'sass:math';
+
+@function contrast-text($background) {
+    $channels: ();
+    @each $channel in 'red', 'green', 'blue' {
+        $value: math.div(color.channel($background, $channel, $space: rgb), 255);
+        @if $value <= 0.04045 {
+            $value: math.div($value, 12.92);
+        } @else {
+            $value: math.pow(math.div($value + 0.055, 1.055), 2.4);
+        }
+        $channels: list.append($channels, $value);
+    }
+    $luminance: list.nth($channels, 1) * 0.2126 + list.nth($channels, 2) * 0.7152 + list.nth($channels, 3) * 0.0722;
+    @if $luminance > 0.1791 { @return #000000; }
+    @return #ffffff;
 }
 
+:root,
 :root[data-theme="light"] {
+    $accent: #00897b;
+    $button-accent: #006e63;
+    $danger: #d32f2f;
+    $info: #1976d2;
     color-scheme: light;
     --design-area-background: #f4f6f4;
-    --design-area-grid: rgba(76, 96, 87, 0.07);
-    --theme-accent-rgb: 42, 162, 136;
-    --ui-shadow-rgb: 43, 67, 91;
-    --ui-shadow-strength: 1.28;
-    --ui-surface-base: #f4f5f5;
-    --ui-canvas-label: #3e4240;
-    --ui-surface: #e5e6e6;
-    --ui-surface-raised: #e5e6e6;
-    --ui-surface-hover: #cfd3d2;
+    --design-area-grid: rgba(76, 96, 87, 0.06);
+    --theme-accent-rgb: 0, 137, 123;
+    --ui-shadow-rgb: 44, 66, 59;
+    --ui-shadow-strength: 1;
+    --ui-surface-base: #f4f6f4;
+    --ui-canvas-label: #444444;
+    --ui-surface: #ffffff;
+    --ui-surface-raised: #e8f1ee;
+    --ui-surface-hover: #d4e4df;
     --ui-border: #c3cfcb;
-    --ui-text-primary: #3e4240;
-    --ui-text-secondary: #767f7c;
-    --ui-text-muted: #7a7a7a;
-    --ui-accent: #2aa288;
-    --ui-success: #388050;
-    --ui-warning: #b66416;
-    --ui-danger: #b61616;
-    --ui-info: #1c77b0;
+    --ui-text-primary: #444444;
+    --ui-text-secondary: #52605b;
+    --ui-text-muted: #63716a;
+    --ui-accent: #{$accent};
+    --ui-button-accent: #{$button-accent};
+    --ui-success: #388e3c;
+    --ui-warning: #6d4c41;
+    --ui-danger: #{$danger};
+    --ui-info: #{$info};
+    --ui-on-accent: #{contrast-text($button-accent)};
+    --ui-on-danger: #{contrast-text($danger)};
+    --ui-on-info: #{contrast-text($info)};
+    --icon-construction: #888888;
+    --icon-result: #00897b;
+    --icon-cue: #6d4c41;
+    --icon-outline: #444444;
 }
 
 :root[data-theme="dark"] {
+    $accent: #80c4b8;
+    $danger: #f29191;
+    $info: #8bbff0;
     color-scheme: dark;
-    --design-area-background: #dce2dd;
+    --design-area-background: #e2ebe7;
     --design-area-grid: rgba(76, 96, 87, 0.1);
-    --theme-accent-rgb: 110, 208, 187;
+    --theme-accent-rgb: 128, 196, 184;
     --ui-shadow-rgb: 0, 0, 0;
     --ui-shadow-strength: 1;
+    --ui-surface-base: #1b2422;
+    --ui-canvas-label: #444444;
+    --ui-surface: #24312e;
+    --ui-surface-raised: #30413c;
+    --ui-surface-hover: #40564f;
+    --ui-border: #526a62;
+    --ui-text-primary: #f4f6f4;
+    --ui-text-secondary: #c5d5ce;
+    --ui-text-muted: #a6bab1;
+    --ui-accent: #{$accent};
+    --ui-button-accent: #{$accent};
+    --ui-success: #9ac99c;
+    --ui-warning: #f9b575;
+    --ui-danger: #{$danger};
+    --ui-info: #{$info};
+    --ui-on-accent: #{contrast-text($accent)};
+    --ui-on-danger: #{contrast-text($danger)};
+    --ui-on-info: #{contrast-text($info)};
+    --icon-construction: #c5d5ce;
+    --icon-result: #80c4b8;
+    --icon-cue: #f9b575;
+    --icon-outline: #f4f6f4;
 }
 
 :root[data-theme="solarized"] {
+    $accent: #2aa198;
+    $danger: #dc322f;
+    $info: #268bd2;
     color-scheme: light;
     --design-area-background: #fdf6e3;
     --design-area-grid: rgba(101, 123, 131, 0.14);
@@ -68,14 +107,21 @@
     --ui-text-primary: #073642;
     --ui-text-secondary: #657b83;
     --ui-text-muted: #657b83;
-    --ui-accent: #2aa198;
+    --ui-accent: #{$accent};
+    --ui-button-accent: #{$accent};
     --ui-success: #859900;
     --ui-warning: #cb4b16;
-    --ui-danger: #dc322f;
-    --ui-info: #268bd2;
+    --ui-danger: #{$danger};
+    --ui-info: #{$info};
+    --ui-on-accent: #{contrast-text($accent)};
+    --ui-on-danger: #{contrast-text($danger)};
+    --ui-on-info: #{contrast-text($info)};
 }
 
 :root[data-theme="solarized-dark"] {
+    $accent: #2aa198;
+    $danger: #dc322f;
+    $info: #268bd2;
     color-scheme: dark;
     --design-area-background: #eee8d5;
     --design-area-grid: rgba(101, 123, 131, 0.18);
@@ -91,11 +137,19 @@
     --ui-text-primary: #eee8d5;
     --ui-text-secondary: #93a1a1;
     --ui-text-muted: #586e75;
-    --ui-accent: #2aa198;
+    --ui-accent: #{$accent};
+    --ui-button-accent: #{$accent};
     --ui-success: #859900;
     --ui-warning: #cb4b16;
-    --ui-danger: #dc322f;
-    --ui-info: #268bd2;
+    --ui-danger: #{$danger};
+    --ui-info: #{$info};
+    --ui-on-accent: #{contrast-text($accent)};
+    --ui-on-danger: #{contrast-text($danger)};
+    --ui-on-info: #{contrast-text($info)};
+    --icon-construction: #93a1a1;
+    --icon-result: #80c4b8;
+    --icon-cue: #f9b575;
+    --icon-outline: #eee8d5;
 }
 
 /**

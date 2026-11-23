@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Refreshed the Modern light and dark application themes and tool icons, including shadows for page sidebars; Modern light is now the default.
+- Improved the readability of green action buttons in Modern light.
 - Refreshed the splash screen with a light drafting-board theme and branching colour lines.
 
 ### Fixed

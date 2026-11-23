@@ -22,6 +22,8 @@
 }
 
 .design-setup-index {
+    position: relative;
+    z-index: 1;
     display: flex;
     min-width: 0;
     flex-direction: column;
@@ -30,6 +32,7 @@
     padding: 10px 6px;
     border-right: 1px solid var(--ui-surface-raised);
     background: var(--ui-surface);
+    box-shadow: 8px 0 24px rgba(var(--ui-shadow-rgb), calc(0.18 * var(--ui-shadow-strength)));
 
     h2 {
         margin: 0 0 6px;
@@ -205,11 +208,12 @@
 
 .add-parameter-button,
 .parameter-save-button {
-    border-color: var(--ui-accent);
-    background: var(--ui-accent);
+    border-color: var(--ui-button-accent);
+    background: var(--ui-button-accent);
+    color: var(--ui-on-accent);
 
     &:hover:not(:disabled) {
-        background: var(--ui-accent);
+        background: var(--ui-button-accent);
     }
 }
 

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <g stroke="#aebcb9" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+  <g stroke="var(--icon-construction, #888888)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
     <path d="M5 8v11q0 8 8 8h13" />
-    <path d="M9 19q0 10 9 10" stroke="#6ed0bb" />
-    <path d="M5 23h4M22 27v4" stroke="#f2a27e" stroke-dasharray="2 2" />
+    <path d="M9 19q0 10 9 10" stroke="var(--icon-result, #00897b)" />
+    <path d="M5 23h4M22 27v4" stroke="var(--icon-cue, #6d4c41)" stroke-dasharray="2 2" />
   </g>
-  <circle cx="5" cy="8" r="2.1" fill="#aebcb9" />
-  <circle cx="26" cy="27" r="2.1" fill="#aebcb9" />
-  <circle cx="5" cy="19" r="2" fill="#f2a27e" />
-  <circle cx="13" cy="27" r="2" fill="#f2a27e" />
+  <circle cx="5" cy="8" r="2.1" fill="var(--icon-construction, #888888)" />
+  <circle cx="26" cy="27" r="2.1" fill="var(--icon-construction, #888888)" />
+  <circle cx="5" cy="19" r="2" fill="var(--icon-cue, #6d4c41)" />
+  <circle cx="13" cy="27" r="2" fill="var(--icon-cue, #6d4c41)" />
 </svg>

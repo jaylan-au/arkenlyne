@@ -4,6 +4,9 @@
 design file. Configure it early if you want consistent labels, line styles, or output across the
 design.
 
+The interface defaults to Modern light. Choose another theme under **Interface theme**; the
+selection is saved in this browser.
+
 ## Importing and Exporting Settings
 
 Use **Export settings** on Setup to save the setup values as a JSON file, then **Import settings** on

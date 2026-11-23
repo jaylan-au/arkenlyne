@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <path d="M4 24C6.33 19 8.17 6.67 11 9C13.83 8.83 18.17 22.83 21 23C23.83 23.17 25.67 14.33 28 10" stroke="#6ed0bb" stroke-width="1.8" stroke-linecap="round" />
-  <path d="M4 24 11 9 21 23 28 10" stroke="#aebcb9" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-linejoin="round" />
-  <circle cx="4" cy="24" r="2.2" fill="#f2a27e" />
-  <circle cx="11" cy="9" r="2.2" fill="#f2a27e" />
-  <circle cx="21" cy="23" r="2.2" fill="#f2a27e" />
-  <circle cx="28" cy="10" r="2.2" fill="#f2a27e" />
+  <path d="M4 24C6.33 19 8.17 6.67 11 9C13.83 8.83 18.17 22.83 21 23C23.83 23.17 25.67 14.33 28 10" stroke="var(--icon-result, #00897b)" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M4 24 11 9 21 23 28 10" stroke="var(--icon-construction, #888888)" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-linejoin="round" />
+  <circle cx="4" cy="24" r="2.2" fill="var(--icon-cue, #6d4c41)" />
+  <circle cx="11" cy="9" r="2.2" fill="var(--icon-cue, #6d4c41)" />
+  <circle cx="21" cy="23" r="2.2" fill="var(--icon-cue, #6d4c41)" />
+  <circle cx="28" cy="10" r="2.2" fill="var(--icon-cue, #6d4c41)" />
 </svg>

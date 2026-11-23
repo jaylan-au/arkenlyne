@@ -524,6 +524,12 @@
 
     .tool-icon {
         display: block;
+
+        svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
     }
 }
 
@@ -637,7 +643,9 @@
     font-size: 11px;
     cursor: pointer;
 
-    img {
+    .zoom-to-fit-icon,
+    .zoom-to-fit-icon svg {
+        display: block;
         width: 22px;
         height: 22px;
     }
@@ -1033,7 +1041,7 @@
     border: 1px solid var(--ui-info);
     border-radius: 3px;
     background: var(--ui-info);
-    color: var(--ui-text-primary);
+    color: var(--ui-on-info);
     font-size: 11px;
     cursor: pointer;
 
@@ -1072,6 +1080,7 @@
 
     &:hover:not(:disabled) {
         background: var(--ui-danger);
+        color: var(--ui-on-danger);
     }
 
     &:disabled {

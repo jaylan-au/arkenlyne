@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
   <g stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
-    <path d="M4 16h24" stroke="#aebcb9" stroke-dasharray="2.5 2.5" />
-    <path d="M4 16C8 7 12 7 16 16" stroke="#6ed0bb" />
-    <path d="M16 16C20 25 24 25 28 16" stroke="#6ed0bb" />
+    <path d="M4 16h24" stroke="var(--icon-construction, #888888)" stroke-dasharray="2.5 2.5" />
+    <path d="M4 16C8 7 12 7 16 16" stroke="var(--icon-result, #00897b)" />
+    <path d="M16 16C20 25 24 25 28 16" stroke="var(--icon-result, #00897b)" />
   </g>
-  <circle cx="4" cy="16" r="2.2" fill="#aebcb9" />
-  <circle cx="28" cy="16" r="2.2" fill="#aebcb9" />
-  <circle cx="16" cy="16" r="2.7" fill="#6ed0bb" stroke="#172321" stroke-width="1.4" />
-  <path d="m13.5 13.5 2.5 2.5-2.5 2.5" stroke="#f2a27e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="4" cy="16" r="2.2" fill="var(--icon-construction, #888888)" />
+  <circle cx="28" cy="16" r="2.2" fill="var(--icon-construction, #888888)" />
+  <circle cx="16" cy="16" r="2.7" fill="var(--icon-result, #00897b)" stroke="var(--icon-outline, #444444)" stroke-width="1.4" />
+  <path d="m13.5 13.5 2.5 2.5-2.5 2.5" stroke="var(--icon-cue, #6d4c41)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 </svg>

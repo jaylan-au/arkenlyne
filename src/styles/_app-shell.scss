@@ -56,6 +56,7 @@ body {
     width: 350px;
     min-width: 350px;
     height: 100%;
+    box-shadow: -8px 0 24px rgba(var(--ui-shadow-rgb), calc(0.18 * var(--ui-shadow-strength)));
 }
 
 .app-shell {

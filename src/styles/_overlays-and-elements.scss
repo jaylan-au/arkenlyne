@@ -396,9 +396,9 @@
     }
 
     .expression-builder-save {
-        border-color: var(--ui-accent);
-        background: var(--ui-accent);
-        color: var(--ui-text-primary);
+        border-color: var(--ui-button-accent);
+        background: var(--ui-button-accent);
+        color: var(--ui-on-accent);
     }
 
     button:disabled {
@@ -481,16 +481,16 @@
 .json-file-picker {
     min-height: 32px;
     padding: 7px 12px;
-    border: 1px solid var(--ui-accent);
+    border: 1px solid var(--ui-button-accent);
     border-radius: 3px;
-    background: var(--ui-accent);
-    color: var(--ui-text-primary);
+    background: var(--ui-button-accent);
+    color: var(--ui-on-accent);
     font: inherit;
     font-size: 11px;
     cursor: pointer;
 
     &:hover {
-        background: var(--ui-accent);
+        background: var(--ui-button-accent);
     }
 
     &:focus-visible {

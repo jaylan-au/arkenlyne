@@ -8,9 +8,9 @@ export function loadUiTheme(): UiTheme {
         const savedTheme = window.localStorage.getItem(storageKey);
         if (uiThemes.includes(savedTheme as UiTheme)) return savedTheme as UiTheme;
     } catch {
-        return 'dark';
+        return 'light';
     }
-    return 'dark';
+    return 'light';
 }
 
 export function applyUiTheme(theme: UiTheme): void {

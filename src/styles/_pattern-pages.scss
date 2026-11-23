@@ -78,6 +78,7 @@
     border: 1px solid var(--ui-surface-raised);
     border-radius: 4px;
     background: var(--ui-surface);
+    box-shadow: -8px 0 24px rgba(var(--ui-shadow-rgb), calc(0.18 * var(--ui-shadow-strength)));
 
     ul {
         display: grid;
@@ -585,11 +586,12 @@
 
 .pattern-primary-button,
 .pattern-export-button {
-    border-color: var(--ui-accent);
-    background: var(--ui-accent);
+    border-color: var(--ui-button-accent);
+    background: var(--ui-button-accent);
+    color: var(--ui-on-accent);
 
     &:hover:not(:disabled) {
-        background: var(--ui-accent);
+        background: var(--ui-button-accent);
     }
 }
 

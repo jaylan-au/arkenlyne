@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <g stroke="#aebcb9" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+  <g stroke="var(--icon-construction, #888888)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
     <path d="M5 24h22" />
-    <path d="M5 24A11 11 0 0 1 27 24" stroke="#6ed0bb" />
+    <path d="M5 24A11 11 0 0 1 27 24" stroke="var(--icon-result, #00897b)" />
     <path d="M16 24V13" stroke-dasharray="2.5 2.5" />
-    <path d="m14 15 2-2 2 2" stroke="#f2a27e" />
+    <path d="m14 15 2-2 2 2" stroke="var(--icon-cue, #6d4c41)" />
   </g>
-  <circle cx="5" cy="24" r="2.2" fill="#aebcb9" />
-  <circle cx="27" cy="24" r="2.2" fill="#aebcb9" />
-  <circle cx="16" cy="13" r="2.7" fill="#6ed0bb" stroke="#172321" stroke-width="1.4" />
+  <circle cx="5" cy="24" r="2.2" fill="var(--icon-construction, #888888)" />
+  <circle cx="27" cy="24" r="2.2" fill="var(--icon-construction, #888888)" />
+  <circle cx="16" cy="13" r="2.7" fill="var(--icon-result, #00897b)" stroke="var(--icon-outline, #444444)" stroke-width="1.4" />
 </svg>

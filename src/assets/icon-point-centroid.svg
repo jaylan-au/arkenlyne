@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <g stroke="#aebcb9" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+  <g stroke="var(--icon-construction, #888888)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
     <path d="m6 13 3-7 10-1 8 6 1 9-8 7-11-2-4-7Z" stroke-dasharray="2.5 2.5" />
     <path d="m9 6 6 9m10-4-9 4m2 12-2-10M5 18l10-3" stroke-dasharray="1.5 3" />
   </g>
-  <g fill="#aebcb9">
+  <g fill="var(--icon-construction, #888888)">
     <circle cx="6" cy="13" r="1.9" />
     <circle cx="9" cy="6" r="1.9" />
     <circle cx="19" cy="5" r="1.9" />
@@ -13,5 +13,5 @@
     <circle cx="9" cy="25" r="1.9" />
     <circle cx="5" cy="18" r="1.9" />
   </g>
-  <circle cx="16" cy="15" r="3.2" fill="#6ed0bb" stroke="#172321" stroke-width="1.5" />
+  <circle cx="16" cy="15" r="3.2" fill="var(--icon-result, #00897b)" stroke="var(--icon-outline, #444444)" stroke-width="1.5" />
 </svg>
