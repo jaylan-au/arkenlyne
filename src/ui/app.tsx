@@ -263,6 +263,19 @@ export class App extends Component<
         }
     };
 
+    private handleElementNameChange = (name: string): string | undefined => {
+        const { selectedElement } = this.state;
+        if (!selectedElement) return;
+        try {
+            this.props.patternEngine.setDrawnDesignElementName(selectedElement.id, name);
+            this.setState({ selectedElement });
+            this.handleDesignFileSettingsChange();
+            return undefined;
+        } catch (error) {
+            return error instanceof Error ? error.message : 'Could not update the element name.';
+        }
+    };
+
     private handleDesignLayerRenamed = (oldName: string, newName: string) => {
         if (this.state.defaultDesignLayerName === oldName) {
             this.setState({ defaultDesignLayerName: newName });
@@ -774,6 +787,7 @@ export class App extends Component<
                             onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onElementNameChange={this.handleElementNameChange}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
                             onCreationParameterChange={this.handleCreationParameterChange}
                             onSkipOptionalReference={this.handleSkipOptionalReference}
@@ -809,6 +823,7 @@ export class App extends Component<
                             onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
+                            onElementNameChange={this.handleElementNameChange}
                             onDesignElementsSelect={this.handleDesignElementsParameterSelect}
                             onCreationParameterChange={this.handleCreationParameterChange}
                             onSkipOptionalReference={this.handleSkipOptionalReference}

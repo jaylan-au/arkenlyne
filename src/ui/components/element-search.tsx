@@ -36,7 +36,7 @@ export class ElementSearch extends Component<{
                             {results.map(element => (
                                 <li key={element.id}>
                                     <button type="button" onClick={() => this.props.onZoomToElement(element.id)}>
-                                        <span>{element.name || element.id}</span>
+                                        <span>{element.getDisplayName()}</span>
                                         {element.name && element.name !== element.id && <code>{element.id}</code>}
                                     </button>
                                 </li>

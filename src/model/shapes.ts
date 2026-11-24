@@ -687,7 +687,11 @@ export class ReferencePoint2D extends Shape2D {
         );
     }
 
-    public createSvgOutput(style?: ShapeOutputStyle, labelOffset = new Point2D()): G {
+    public createSvgOutput(
+        style?: ShapeOutputStyle,
+        labelOffset = new Point2D(),
+        labelOverride?: string
+    ): G {
         const output = SVG().group();
         const standardStyle = ReferencePoint2D.standardStyle;
         const useLabelOffset = appConfig.features.draggableReferencePointLabels;
@@ -699,7 +703,7 @@ export class ReferencePoint2D extends Shape2D {
             .fill("none")
             .stroke({ color: lineColor, width: this.markerStrokeWidth ?? standardStyle.strokeWidth })
             .attr("data-design-element-selection-target", "true");
-        const label = output.text(this.label ?? "")
+        const label = output.text(labelOverride ?? this.label ?? "")
             .addClass("reference-point-label")
             .attr("data-design-element-selection-target", "true")
             .move(

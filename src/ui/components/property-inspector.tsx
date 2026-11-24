@@ -20,6 +20,7 @@ export class PropertyInspector extends Component<{
     designLayers?: DesignLayer[];
     onParameterChange?: (paramId: string, value: any) => void;
     onParameterCommit?: () => void;
+    onElementNameChange?: (name: string) => string | undefined;
     onDesignElementsSelect?: (paramId: string, value: any, append?: boolean) => void;
     onStyleChange?: (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => void;
     onLayerChange?: (layer: DesignLayer | undefined) => void;
@@ -30,17 +31,38 @@ export class PropertyInspector extends Component<{
 }, {
     isDependencyDialogOpen: boolean;
     expressionBuilder?: { parameterId: string; context: ExpressionBuilderContext; initialExpression: string };
+    nameDraft: string;
+    nameError?: string;
 }> {
     private inspectorRoot?: HTMLDivElement;
+    private lastSelectedElement?: { id: string; name: string };
 
     constructor(props: PropertyInspector['props']) {
         super(props);
-        this.state = { isDependencyDialogOpen: false };
+        this.state = {
+            isDependencyDialogOpen: false,
+            nameDraft: props.selectedElement?.name ?? ''
+        };
+        this.lastSelectedElement = props.selectedElement
+            ? { id: props.selectedElement.id, name: props.selectedElement.name }
+            : undefined;
     }
 
     componentDidUpdate(previousProps: PropertyInspector['props']): void {
-        if (this.props.focusExpressionParameterRequest === previousProps.focusExpressionParameterRequest) return;
-        this.inspectorRoot?.querySelector<HTMLInputElement>('[data-expression-input="true"]')?.focus();
+        const selectedElement = this.props.selectedElement;
+        if (this.lastSelectedElement?.id !== selectedElement?.id ||
+            this.lastSelectedElement?.name !== selectedElement?.name) {
+            this.lastSelectedElement = selectedElement
+                ? { id: selectedElement.id, name: selectedElement.name }
+                : undefined;
+            this.setState({
+                nameDraft: selectedElement?.name ?? '',
+                nameError: undefined
+            });
+        }
+        if (this.props.focusExpressionParameterRequest !== previousProps.focusExpressionParameterRequest) {
+            this.inspectorRoot?.querySelector<HTMLInputElement>('[data-expression-input="true"]')?.focus();
+        }
     }
 
     handleParameterInput = (paramId: string, value: any) => {
@@ -77,6 +99,14 @@ export class PropertyInspector extends Component<{
 
     private removeDesignElement = (paramId: string, elements: DrawnDesignElement[], index: number) => {
         this.updateDesignElementsValue(paramId, elements.filter((_, itemIndex) => itemIndex !== index));
+    };
+
+    private commitElementName = () => {
+        const nameError = this.props.onElementNameChange?.(this.state.nameDraft);
+        this.setState({
+            nameDraft: nameError ? this.state.nameDraft : this.props.selectedElement?.name ?? '',
+            nameError
+        });
     };
 
     private openExpressionBuilder = (paramId: string, currentValue: any) => {
@@ -278,7 +308,7 @@ export class PropertyInspector extends Component<{
                     <div class="param-control-row">
                         <details class={`reference-point-picker ${error ? 'input-error' : ''}`} aria-invalid={!!error}>
                             <summary class="reference-point-picker-button">
-                                <span>{currentReferencePointOwner?.name || currentReferencePointOwner?.id || 'Select reference point'}</span>
+                                <span>{currentReferencePointOwner?.getDisplayName() || 'Select reference point'}</span>
                             </summary>
                             <div class="reference-point-picker-options" role="listbox" aria-label={`${param.name} reference points`}>
                                 {!param.required && (
@@ -311,7 +341,7 @@ export class PropertyInspector extends Component<{
                                             this.handleParameterCommit();
                                         }}
                                     >
-                                        {owner.name || owner.id}
+                                        {owner.getDisplayName()}
                                     </button>
                                 ))}
                             </div>
@@ -347,7 +377,7 @@ export class PropertyInspector extends Component<{
                             <option value="">Select a design element</option>
                             {candidates.map(element => (
                                 <option key={element.id} value={element.id}>
-                                    {element.name || element.id}
+                                    {element instanceof DrawnDesignElement ? element.getDisplayName() : element.name || element.id}
                                 </option>
                             ))}
                         </select>
@@ -366,25 +396,25 @@ export class PropertyInspector extends Component<{
                             <ul class="design-elements-parameter-list">
                                 {selectedDesignElements.map((element, index) => (
                                     <li key={element.id}>
-                                        <span>{element.name || element.id}</span>
+                                        <span>{element.getDisplayName()}</span>
                                         <div class="design-elements-parameter-actions">
                                             <button
                                                 type="button"
-                                                aria-label={`Move ${element.name || element.id} up`}
+                                                aria-label={`Move ${element.getDisplayName()} up`}
                                                 title="Move up"
                                                 disabled={index === 0}
                                                 onClick={() => this.moveDesignElement(param.id, selectedDesignElements, index, -1)}
                                             >Up</button>
                                             <button
                                                 type="button"
-                                                aria-label={`Move ${element.name || element.id} down`}
+                                                aria-label={`Move ${element.getDisplayName()} down`}
                                                 title="Move down"
                                                 disabled={index === selectedDesignElements.length - 1}
                                                 onClick={() => this.moveDesignElement(param.id, selectedDesignElements, index, 1)}
                                             >Down</button>
                                             <button
                                                 type="button"
-                                                aria-label={`Remove ${element.name || element.id}`}
+                                                aria-label={`Remove ${element.getDisplayName()}`}
                                                 title="Remove"
                                                 onClick={() => this.removeDesignElement(param.id, selectedDesignElements, index)}
                                             >Remove</button>
@@ -452,11 +482,37 @@ export class PropertyInspector extends Component<{
         return (
             <div class="property-inspector-root" ref={element => { this.inspectorRoot = element ?? undefined; }}>
                 <div class="inspector-header">
-                    <h3 class="element-id">{selectedElement.name || selectedElement.id}</h3>
+                    <h3 class="element-id">{selectedElement.getDisplayName()}</h3>
                 </div>
                 {selectedElement.localError && (
                     <p class="element-local-error" role="alert">{selectedElement.localError}</p>
                 )}
+
+                <div class="inspector-section">
+                    <div class="section-header">Name</div>
+                    <div class="section-content">
+                        <label class="param-label" for="design-element-name">Element name</label>
+                        <input
+                            id="design-element-name"
+                            type="text"
+                            value={this.state.nameDraft}
+                            placeholder={selectedElement.id}
+                            aria-invalid={!!this.state.nameError}
+                            onInput={event => this.setState({
+                                nameDraft: (event.currentTarget as HTMLInputElement).value,
+                                nameError: undefined
+                            })}
+                            onBlur={this.commitElementName}
+                            onKeyDown={event => {
+                                if (event.key !== 'Enter') return;
+                                event.preventDefault();
+                                (event.currentTarget as HTMLInputElement).blur();
+                            }}
+                        />
+                        {this.state.nameError && <p class="element-local-error" role="alert">{this.state.nameError}</p>}
+                        <p class="param-hint">Names must be unique and cannot match an ID, such as A-1. Leave blank to use the element ID.</p>
+                    </div>
+                </div>
 
                 <div class="inspector-section">
                     <div class="section-header">Tool</div>
@@ -485,7 +541,7 @@ export class PropertyInspector extends Component<{
                                 </div>
                                 <div class="info-row">
                                     <label>Sources</label>
-                                    <span>{transformOperation.sourceElements.map(source => source.name || source.id).join(', ')}</span>
+                                    <span>{transformOperation.sourceElements.map(source => source.getDisplayName()).join(', ')}</span>
                                 </div>
                                 <div class="inspector-actions transform-operation-actions">
                                     <button
@@ -671,7 +727,7 @@ export class PropertyInspector extends Component<{
 
                 <ModalDialog
                     isOpen={this.state.isDependencyDialogOpen}
-                    title={`Dependencies for ${selectedElement.name || selectedElement.id}`}
+                    title={`Dependencies for ${selectedElement.getDisplayName()}`}
                     onClose={() => this.setState({ isDependencyDialogOpen: false })}
                     size="large"
                 >
@@ -681,7 +737,7 @@ export class PropertyInspector extends Component<{
                             {dependencies.length ? (
                                 <ul>
                                     {dependencies.map(element => (
-                                        <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                        <li key={element.id}>{element instanceof DrawnDesignElement ? element.getFullDisplayName() : element.name || element.id}</li>
                                     ))}
                                 </ul>
                             ) : <p class="dependency-empty">No dependencies</p>}
@@ -691,7 +747,7 @@ export class PropertyInspector extends Component<{
                             {dependants.length ? (
                                 <ul>
                                     {dependants.map(element => (
-                                        <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                        <li key={element.id}>{element instanceof DrawnDesignElement ? element.getFullDisplayName() : element.name || element.id}</li>
                                     ))}
                                 </ul>
                             ) : <p class="dependency-empty">No dependent elements</p>}

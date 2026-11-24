@@ -541,6 +541,15 @@ export class DrawnDesignElement extends DesignElement {
         //NB Output shapes are not immediately calculated upon construction, they should be computed based on the drawing tool and input parameters when needed.
     }
 
+    public getDisplayName(): string {
+        return this.name?.trim() || this.id;
+    }
+
+    public getFullDisplayName(): string {
+        const name = this.name?.trim();
+        return name ? `${this.id} (${name})` : this.id;
+    }
+
     public setReferencePoint(point: Point2D) {
         this.referencePoint = point;
     };

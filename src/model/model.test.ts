@@ -48,6 +48,18 @@ describe('Design layer persistence', () => {
     });
 });
 
+describe('DrawnDesignElement display names', () => {
+    it('uses the ID when unnamed and includes both ID and name in the full display name', () => {
+        const element = new DrawnDesignElement({ id: 'point-1' });
+        expect(element.getDisplayName()).toBe('point-1');
+        expect(element.getFullDisplayName()).toBe('point-1');
+
+        element.name = 'Waist point';
+        expect(element.getDisplayName()).toBe('Waist point');
+        expect(element.getFullDisplayName()).toBe('point-1 (Waist point)');
+    });
+});
+
 describe('DrawnDesignElement input updates', () => {
     it('builds a cubic Bézier from live reference-point inputs', () => {
         const designServices = new DesignServicesContainer();

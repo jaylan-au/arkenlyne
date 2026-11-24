@@ -40,6 +40,9 @@ sections can be collapsed.
 	support expressions can use expressions; invalid values and update errors are shown in the
 	workspace. Changes recalculate dependent geometry. An element that other elements depend on
 	cannot be deleted until those dependencies are removed.
+5. To give an element a readable label, enter a unique name among drawn elements in **Property
+	Inspector**. Names cannot match the element ID format (such as `A-1`). Leave the name blank to
+	show the ID. Expressions continue to reference the element by its stable ID.
 
 Keep the source geometry on the canvas: pattern pieces are defined from it later. If the drawing
 gets difficult to navigate, use **Find Element** or **Zoom to fit all**.

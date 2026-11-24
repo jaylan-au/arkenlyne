@@ -71,7 +71,7 @@ export class LayersPanel extends Component<{
                                             disabled={!element.outputShape}
                                             onClick={() => patternEngine.selectDesignElement(element)}
                                         >
-                                            <span>{element.name || element.id}</span>
+                                            <span>{element.getDisplayName()}</span>
                                             {element.name && element.name !== element.id && <code>{element.id}</code>}
                                         </button>
                                     </li>

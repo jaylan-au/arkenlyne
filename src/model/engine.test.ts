@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { A4_VIEW_BOX, createShortDesignName, DesignAreaSelectMode, PatternEngine } from './engine';
-import { DrawnDesignElement, DrawingTool, DesignBoard, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
+import { DrawnDesignElement, DrawingTool, DesignBoard, DesignElement, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
@@ -18,6 +18,73 @@ describe('PatternEngine viewport defaults', () => {
 describe('Generated design names', () => {
     it('creates a short GUID-based name suitable for filenames', () => {
         expect(createShortDesignName()).toMatch(/^design-[a-f0-9]{12}$/);
+    });
+});
+
+describe('PatternEngine drawn design element names', () => {
+    function createNamingEngine(elements: DesignElement[]): PatternEngine {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.currentDesignFile = { designElements: elements } as DesignFile;
+        (engine as any).renderDesignElement = () => {};
+        return engine;
+    }
+
+    it('trims names, permits clearing them, and rerenders the element', () => {
+        const element = new DrawnDesignElement({ id: 'point-1' });
+        element.outputShape = new ReferencePoint2D(new Point2D(0, 0), element.id);
+        let rendered = 0;
+        const engine = createNamingEngine([element]);
+        (engine as any).renderDesignElement = () => { rendered += 1; };
+
+        engine.setDrawnDesignElementName(element.id, ' Waist point ');
+        expect(element.name).toBe('Waist point');
+        expect(element.getDisplayName()).toBe('Waist point');
+        expect(rendered).toBe(1);
+
+        engine.setDrawnDesignElementName(element.id, '');
+        expect(element.name).toBe('');
+        expect(element.getDisplayName()).toBe(element.id);
+        expect(rendered).toBe(2);
+    });
+
+    it('rejects duplicate names case-insensitively among drawn elements only', () => {
+        const first = new DrawnDesignElement({ id: 'point-1', name: 'Waist point' });
+        const second = new DrawnDesignElement({ id: 'point-2', name: 'Hip point' });
+        const parameter = new DesignParameterElement({ id: 'parameter', name: 'Measurement' });
+        const engine = createNamingEngine([first, second, parameter]);
+
+        expect(engine.setDrawnDesignElementName(second.id, 'Measurement')).toBe(second);
+        expect(() => engine.setDrawnDesignElementName(second.id, ' waist POINT '))
+            .toThrow('The name "waist POINT" is already used by another drawn design element.');
+        expect(second.name).toBe('Measurement');
+    });
+
+    it('rejects names matching the generated element ID format', () => {
+        const element = new DrawnDesignElement({ id: 'B-1' });
+        const engine = createNamingEngine([element]);
+
+        expect(() => engine.setDrawnDesignElementName(element.id, 'A-12'))
+            .toThrow('A drawn design element name cannot match the ID format (for example, "A-1").');
+        expect(() => engine.setDrawnDesignElementName(element.id, 'a-12'))
+            .toThrow('A drawn design element name cannot match the ID format (for example, "A-1").');
+        expect(engine.setDrawnDesignElementName(element.id, 'A-12 waist')).toBe(element);
+    });
+
+    it('keeps expression references ID-based while updating their friendly labels', () => {
+        const element = new DrawnDesignElement({ id: 'point-1' });
+        element.setReferencePoint(new Point2D(4, 7));
+        const designServices = new DesignServicesContainer({ designElements: [element] });
+        const engine = createNamingEngine([element]);
+        engine.designServices = designServices;
+
+        engine.setDrawnDesignElementName(element.id, 'Waist point');
+
+        expect(designServices.getExpressionItemsForElements([element])).toContainEqual(
+            expect.objectContaining({
+                expression: 'elements["point-1"].x',
+                displayName: 'Waist point - X coordinate'
+            })
+        );
     });
 });
 
@@ -1739,16 +1806,19 @@ describe('PatternEngine reference-point label dragging', () => {
     it('renders absolute points through the shared output-shape path', () => {
         const point = new DrawnDesignElement({
             id: 'absolute-point',
+            name: 'Origin point',
             drawingTool: new ToolPointAbsolute('TPA')
         });
         const offset = new Point2D(8, -4);
         point.referencePointLabelOffset = offset;
         const output = new ReferencePoint2D(new Point2D(10, 20), point.id);
         let renderedOffset: Point2D | undefined;
+        let renderedLabel: string | undefined;
         let outputAttached = false;
         let leaderMeasuredAfterAttach = false;
-        output.createSvgOutput = (_style, labelOffset) => {
+        output.createSvgOutput = (_style, labelOffset, label) => {
             renderedOffset = labelOffset;
+            renderedLabel = label;
             return {} as any;
         };
         let renderedLeaderLineWidth: number | undefined;
@@ -1780,6 +1850,7 @@ describe('PatternEngine reference-point label dragging', () => {
         (engine as any).renderDesignElement(point);
 
         expect(renderedOffset).toBe(offset);
+        expect(renderedLabel).toBe('Origin point');
         expect(leaderMeasuredAfterAttach).toBe(true);
         expect(renderedLeaderLineWidth).toBe(0.35);
     });

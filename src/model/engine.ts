@@ -752,6 +752,35 @@ export class PatternEngine {
         );
     }
 
+    public setDrawnDesignElementName(id: string, name: string): DrawnDesignElement {
+        const designFile = this.currentDesignFile;
+        if (!designFile) throw new Error("No current design file set.");
+        const element = designFile.designElements.find(candidate => candidate.id === id);
+        if (!(element instanceof DrawnDesignElement)) {
+            throw new Error(`Drawn design element "${id}" was not found.`);
+        }
+
+        const normalizedName = name.trim();
+        if (/^[A-Z]-\d+$/i.test(normalizedName)) {
+            throw new Error('A drawn design element name cannot match the ID format (for example, "A-1").');
+        }
+        const normalizedNameKey = normalizedName.toLowerCase();
+        const duplicate = normalizedName
+            ? designFile.designElements.find(candidate =>
+                candidate instanceof DrawnDesignElement &&
+                candidate.id !== id &&
+                candidate.name?.trim().toLowerCase() === normalizedNameKey
+            )
+            : undefined;
+        if (duplicate) {
+            throw new Error(`The name "${normalizedName}" is already used by another drawn design element.`);
+        }
+
+        element.name = normalizedName;
+        if (element.outputShape) this.renderDesignElement(element);
+        return element;
+    }
+
     public getNextDesignParameterId(): string {
         if (!this.currentDesignFile) throw new Error("No current design file set.");
         return this.currentDesignFile.getNextDesignParameterId();
@@ -1366,7 +1395,11 @@ export class PatternEngine {
                         this.currentDesignFile?.referencePointMarkerStrokeWidth
                     );
                 }
-                const output = element.outputShape.createSvgOutput(element.getEffectiveStyle(), labelOffset);
+                const output = element.outputShape.createSvgOutput(
+                    element.getEffectiveStyle(),
+                    labelOffset,
+                    element.getDisplayName()
+                );
                 elementGroup.add(output);
                 element.outputShape.addLabelLeaderLine(
                     output,

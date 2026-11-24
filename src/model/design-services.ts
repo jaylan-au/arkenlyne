@@ -317,7 +317,7 @@ export class DesignServicesContainer {
                 kind: 'element-output' as const,
                 path: `elements[${JSON.stringify(element.id)}].${output.name}`,
                 expression: `elements[${JSON.stringify(element.id)}].${output.name}`,
-                displayName: `${element.name || element.id} - ${output.displayName}`,
+                displayName: `${element.getDisplayName()} - ${output.displayName}`,
                 description: output.description,
                 value: output.value
             }));

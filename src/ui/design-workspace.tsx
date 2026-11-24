@@ -25,6 +25,7 @@ export type DesignWorkspaceProps = {
     onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
+    onElementNameChange: (name: string) => string | undefined;
     onDesignElementsSelect: (paramId: string, value: any, append?: boolean) => void;
     onCreationParameterChange: (paramId: string, value: any) => void;
     onSkipOptionalReference: () => void;
@@ -69,6 +70,7 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                         designLayers={props.designLayers}
                         onParameterChange={props.onParameterChange}
                         onParameterCommit={props.onParameterCommit}
+                        onElementNameChange={props.onElementNameChange}
                         onDesignElementsSelect={props.onDesignElementsSelect}
                         onStyleChange={props.onStyleChange}
                         onLayerChange={props.onLayerChange}

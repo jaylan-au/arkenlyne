@@ -1,5 +1,5 @@
 import { Component, h } from 'preact';
-import { DesignElement, DesignParameterElement } from '../model/model';
+import { DesignElement, DesignParameterElement, DrawnDesignElement } from '../model/model';
 import { PatternEngine, type ExpressionBuilderContext } from '../model/engine';
 import { ValueExpression } from '../model/value-expression';
 import { ExpressionBuilderModal, ModalDialog } from './ui-components';
@@ -432,7 +432,7 @@ export class DesignParametersPage extends Component<
                             <h3>Depends on</h3>
                             {dependencies.length ? (
                                 <ul>{dependencies.map(element => (
-                                    <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                    <li key={element.id}>{element instanceof DrawnDesignElement ? element.getFullDisplayName() : element.name || element.id}</li>
                                 ))}</ul>
                             ) : <p class="dependency-empty">No dependencies</p>}
                         </section>
@@ -440,7 +440,7 @@ export class DesignParametersPage extends Component<
                             <h3>Depended on by</h3>
                             {dependants.length ? (
                                 <ul>{dependants.map(element => (
-                                    <li key={element.id}>{element.name ? `${element.name} (${element.id})` : element.id}</li>
+                                    <li key={element.id}>{element instanceof DrawnDesignElement ? element.getFullDisplayName() : element.name || element.id}</li>
                                 ))}</ul>
                             ) : <p class="dependency-empty">No dependent elements</p>}
                         </section>

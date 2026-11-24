@@ -302,7 +302,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                         !resolvedInputs.some(([id]) => id === parameter.id) &&
                         !element.inputParameters.some(input => input.id === parameter.id && input.value !== undefined));
                     if (missing.length) throw new Error(`Missing required inputs: ${missing.map(item => item.name).join(', ')}.`);
-                    if (options.name !== undefined) element.name = options.name;
+                    if (options.name !== undefined) engine.setDrawnDesignElementName(element.id, options.name);
                     for (const [id, value] of resolvedInputs) element.setInputParameterValue(id, value, false);
                     engine.applyDataChange(element);
                     return describeElement(element);
@@ -321,7 +321,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const resolvedInputs = Object.entries(inputs ?? {}).map(([parameterId, value]) =>
                     [parameterId, resolveInputValue(engine, tool, parameterId, value, element.id)] as const
                 );
-                if (options.name !== undefined) element.name = options.name;
+                if (options.name !== undefined) engine.setDrawnDesignElementName(element.id, options.name);
                 for (const [parameterId, value] of resolvedInputs) element.setInputParameterValue(parameterId, value, false);
                 engine.applyDataChange(element);
                 return describeElement(element);
