@@ -1106,8 +1106,9 @@ describe('PatternEngine design style operations', () => {
             styleDescriptor: new LineStyleDescriptor({ lineColor: '#112233', lineWidth: 1 })
         });
         const element = new DrawnDesignElement({ id: 'element', designStyle });
+        const piece = new PatternPieceElement({ id: 'piece', boundaryStyleName: 'Original' });
         const designServices = new DesignServicesContainer({ designElements: [element] });
-        const designFile = { styles: [designStyle], designElements: [element] } as DesignFile;
+        const designFile = { styles: [designStyle], designElements: [element, piece] } as DesignFile;
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.designServices = designServices;
         engine.currentDesignFile = designFile;
@@ -1122,6 +1123,7 @@ describe('PatternEngine design style operations', () => {
 
         expect(saved).toBe(designStyle);
         expect(designStyle.styleName).toBe('Renamed');
+        expect(piece.boundaryStyleName).toBe('Renamed');
         expect(element.getEffectiveStyle().lineColor).toBe('#abcdef');
         expect(rendered).toEqual(['element']);
     });
@@ -1132,7 +1134,8 @@ describe('PatternEngine design style operations', () => {
             styleDescriptor: new LineStyleDescriptor({ lineColor: '#445566', lineWidth: 2, dashStyle: '4 2' })
         });
         const element = new DrawnDesignElement({ id: 'element', designStyle });
-        const designFile = { styles: [designStyle], designElements: [element], deleteStyle(name: string) {
+        const piece = new PatternPieceElement({ id: 'piece', boundaryStyleName: 'Accent' });
+        const designFile = { styles: [designStyle], designElements: [element, piece], deleteStyle(name: string) {
             this.styles = this.styles.filter(style => style.styleName !== name);
         } } as unknown as DesignFile;
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
@@ -1144,6 +1147,7 @@ describe('PatternEngine design style operations', () => {
         expect(engine.deleteDesignStyle('Accent')).toBe(true);
         expect(designFile.styles).toEqual([]);
         expect(element.designStyle).toBeUndefined();
+        expect(piece.boundaryStyleName).toBe('');
         expect(element.localStyle).toMatchObject({ lineColor: '#445566', lineWidth: 2, dashStyle: '4 2' });
         expect(rendered).toEqual(['element']);
     });

@@ -84,7 +84,7 @@ For step-by-step workflows, see [Pattern Pieces](/pattern-pieces), [Design Board
   tiling order, layout algorithm, and spacing between packed pieces. Choose whether to print each
   piece's requested quantity and whether large gaps between piece elements are allowed.
 - **Design styles** defines reusable line colors, widths, and dash patterns. Choose **Add design
-  style**, edit the row, then choose **Save**. Piece internal lines can use these styles.
+  style**, edit the row, then choose **Save**. Piece boundaries and internal lines can use these styles.
 - **Layers** groups design elements for visibility. Add and save a layer, then assign it in the
   Property Inspector or select it as the default layer for new elements in the design toolbar.
   Toggle layer visibility in the **Layers** section of the right sidebar on **Design** or **Pieces**.
@@ -122,7 +122,10 @@ work on pieces.
 	item out of the boundary.
 
 The boundary must form a valid closed outline to export. A valid piece can be downloaded as a
-full-size SVG with **Download full-size SVG**.
+full-size SVG with **Download full-size SVG**. Choose **Boundary line style** to use a design style
+instead of the default. When a seam allowance is enabled, this styles the original seamline; the
+allowance's own line style controls the outer cut line.
+Renaming a design style keeps it assigned to the boundary; deleting it restores the default boundary style.
 
 ### Add Internal Details
 

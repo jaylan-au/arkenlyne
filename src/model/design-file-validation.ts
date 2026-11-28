@@ -134,6 +134,9 @@ function checkElement(
         if (checkArray(element.boundarySegments, `${path}.boundarySegments`, false, add)) {
             checkPathItems(element.boundarySegments, `${path}.boundarySegments`, add, references);
         }
+        if (element.boundaryStyleName !== undefined && typeof element.boundaryStyleName !== 'string') {
+            add(`${path}.boundaryStyleName`, 'Must be a string.');
+        }
         if (element.seamAllowanceEnabled !== undefined && typeof element.seamAllowanceEnabled !== 'boolean') {
             add(`${path}.seamAllowanceEnabled`, 'Must be a boolean.');
         }

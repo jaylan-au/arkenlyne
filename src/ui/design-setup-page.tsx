@@ -10,7 +10,14 @@ import {
     TilingOrder
 } from '../model/model';
 import { PatternEngine } from '../model/engine';
-import { DEFAULT_AUTO_SAVE_INTERVAL_MINUTES, MIN_AUTO_SAVE_INTERVAL_MINUTES } from '../model/design-file';
+import {
+    DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
+    MIN_AUTO_SAVE_INTERVAL_MINUTES,
+    DEFAULT_ELEMENT_LABEL_SIZE_MM,
+    DEFAULT_REFERENCE_POINT_MARKER_SIZE_RATIO,
+    DEFAULT_REFERENCE_POINT_MARKER_STROKE_WIDTH,
+    DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH
+} from '../model/design-file';
 import type { UiTheme } from './theme';
 import { parseDesignSettings, serializeDesignSettings } from './design-settings-io';
 import { mergeDesignSetupCollections } from './design-settings-import';
@@ -107,14 +114,14 @@ export class DesignSetupPage extends Component<
             rows: this.getSavedRows(),
             layerRows: this.getSavedLayerRows(),
             elementLabelFontFormat: this.toFontFormatDraft(
-                designFile?.elementLabelFontFormat ?? new FontFaceProperties({ sizeMm: 3 })
+                designFile?.elementLabelFontFormat ?? new FontFaceProperties({ sizeMm: DEFAULT_ELEMENT_LABEL_SIZE_MM })
             ),
             textElementFontFormat: this.toFontFormatDraft(
                 designFile?.textElementFontFormat ?? new FontFaceProperties({ sizeMm: 5 })
             ),
-            referencePointMarkerSizeRatio: String(designFile?.referencePointMarkerSizeRatio ?? 1.5),
-            referencePointMarkerStrokeWidth: String(designFile?.referencePointMarkerStrokeWidth ?? 1),
-            referencePointLeaderLineWidth: String(designFile?.referencePointLeaderLineWidth ?? 0.6),
+            referencePointMarkerSizeRatio: String(designFile?.referencePointMarkerSizeRatio ?? DEFAULT_REFERENCE_POINT_MARKER_SIZE_RATIO),
+            referencePointMarkerStrokeWidth: String(designFile?.referencePointMarkerStrokeWidth ?? DEFAULT_REFERENCE_POINT_MARKER_STROKE_WIDTH),
+            referencePointLeaderLineWidth: String(designFile?.referencePointLeaderLineWidth ?? DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH),
             designName: designFile?.designName ?? '',
             autoSaveIntervalMinutes: String(designFile?.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES),
             printedOutputOptions: this.toPrintedOutputDraft(

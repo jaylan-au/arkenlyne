@@ -39,6 +39,7 @@ export type PatternPieceFeature = {
 
 export class PatternPieceElement extends DesignElement {
     boundarySegments: PatternPiecePathItem[] = [];
+    boundaryStyleName = '';
     quantity = 1;
     visible = true;
     includeInPrint = true;
@@ -55,6 +56,7 @@ export class PatternPieceElement extends DesignElement {
     constructor(init?: Partial<PatternPieceElement>) {
         super(init);
         this.boundarySegments = init?.boundarySegments ?? [];
+        this.boundaryStyleName = init?.boundaryStyleName ?? '';
         this.quantity = init?.quantity ?? 1;
         this.visible = init?.visible ?? true;
         this.includeInPrint = init?.includeInPrint ?? true;
@@ -180,6 +182,7 @@ export class PatternPieceElement extends DesignElement {
             orderInDesign,
             boardId: this.designBoard?.id,
             boundarySegments: this.boundarySegments.map(({ elementId, kind, direction }) => ({ elementId, kind, direction })),
+            boundaryStyleName: this.boundaryStyleName,
             quantity: this.quantity,
             visible: this.visible,
             includeInPrint: this.includeInPrint,

@@ -73,6 +73,36 @@ describe('pattern piece internal-line picker', () => {
         expect(piece.getSeamAllowanceResult()).toEqual({ outlines: [] });
     });
 
+    it('updates and clears the boundary line style', () => {
+        const piece = new PatternPieceElement({ id: 'piece-1' });
+        const style = new DesignStyle({ styleName: 'Outline', styleDescriptor: new LineStyleDescriptor() });
+        const page = new PatternPiecesPage({
+            patternEngine: {
+                currentDesignFile: {
+                    designElements: [piece],
+                    printedOutputOptions: { allowLargePatternPieceGaps: true },
+                    getStyles: () => [style]
+                }
+            }
+        } as never);
+        page.state = { ...page.state, selectedPieceId: piece.id };
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+        const nodes = (node: any): any[] => {
+            if (Array.isArray(node)) return node.flatMap(nodes);
+            if (!node || typeof node !== 'object') return [];
+            return [node, ...nodes(node.props?.children)];
+        };
+        const select = nodes(page.render()).find(node => node.props?.['aria-label'] === 'Boundary line style');
+        expect(nodes(select).filter(node => node.type === 'option').map(node => node.props.value)).toEqual(['', 'Outline']);
+        expect(piece.boundaryStyleName).toBe('');
+        select.props.onChange({ currentTarget: { value: 'Outline' } });
+        expect(piece.boundaryStyleName).toBe('Outline');
+        page['updateBoundaryStyle']('');
+        expect(piece.boundaryStyleName).toBe('');
+    });
+
     it('selects line segments as reversible boundary and internal paths', () => {
         const start = new DrawnDesignElement({ id: 'line-start' });
         start.setReferencePoint(new Point2D(0, 0));

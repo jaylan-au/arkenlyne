@@ -69,7 +69,7 @@ export class PatternPiecePreviewLayer {
                 .attr('transform', `translate(${piece.translationX} ${piece.translationY})`)
                 .attr('cursor', 'move');
             if (paths.boundary) {
-                const seamAllowanceStyle = paths.seamAllowanceStyle;
+                const seamAllowanceStyle = paths.seamAllowanceStyle ?? paths.boundaryStyle;
                 const boundary = group.path(paths.boundary).fill('none').stroke({
                     color: piece.id === selectedPieceId ? '#f2a27e' : seamAllowanceStyle?.lineColor ?? '#6ed0bb',
                     width: piece.id === selectedPieceId ? 1 : seamAllowanceStyle?.lineWidth ?? 0.7,
@@ -79,10 +79,12 @@ export class PatternPiecePreviewLayer {
                 if (dash) boundary.attr('stroke-dasharray', dash);
             }
             if (paths.seamLine) {
+                const style = paths.boundaryStyle;
                 const seamLine = group.path(paths.seamLine)
                     .fill('none')
-                    .stroke({ color: '#172321', width: 0.25, linejoin: 'round' });
-                seamLine.attr('stroke-dasharray', '2 2');
+                    .stroke({ color: style?.lineColor ?? '#172321', width: style?.lineWidth ?? 0.25, linejoin: 'round' });
+                const dash = style ? style.dashStyle : '2 2';
+                if (dash) seamLine.attr('stroke-dasharray', dash);
             }
             for (const feature of paths.features) {
                 const featureGroup = group.group()

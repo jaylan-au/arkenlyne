@@ -242,6 +242,18 @@ export class DrawingToolParameter {
     }
 }
 
+export type SerializedToolInput = { id: string; value?: unknown; [key: string]: unknown };
+export type TransformParameters = Record<string, number | boolean | string | ValueExpression>;
+export type SerializedTransformParameters = Record<string, unknown>;
+
+function fingerprintUnavailableToolData(value: object): string {
+    return JSON.stringify(value, (_key, item) =>
+        item instanceof DesignElement || item instanceof ValueExpression || item instanceof ReferencePoint2D
+            ? serializeDesignValue(item, 0)
+            : item
+    );
+}
+
 
 
 
@@ -277,6 +289,50 @@ export abstract class DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         this.id = id;
         Object.assign(this, init);
+    }
+
+    public static serializeInputParameters(inputs: DesignInputParameter[], orderInDesign: number): SerializedToolInput[] {
+        return inputs.map(input => ({
+            ...Object.fromEntries(Object.entries(input).map(([key, value]) => [key, serializeDesignValue(value, orderInDesign)])),
+            id: input.id
+        }));
+    }
+
+    public static deserializeInputParameters(
+        inputs: SerializedToolInput[],
+        elementsById: Map<string, DesignElement>,
+        designServices: DesignServicesContainer
+    ): DesignInputParameter[] {
+        return inputs.map(input => {
+            const restored = Object.fromEntries(Object.entries(input).map(([key, value]) => [
+                key, restoreDesignValue(value, elementsById, designServices)
+            ]));
+            return { ...restored, id: input.id, value: restored.value };
+        });
+    }
+
+    public serializeInputParameters(inputs: DesignInputParameter[], orderInDesign: number): SerializedToolInput[] {
+        return DrawingTool.serializeInputParameters(inputs, orderInDesign);
+    }
+
+    public deserializeInputParameters(
+        inputs: SerializedToolInput[],
+        elementsById: Map<string, DesignElement>,
+        designServices: DesignServicesContainer
+    ): DesignInputParameter[] {
+        return DrawingTool.deserializeInputParameters(inputs, elementsById, designServices);
+    }
+
+    public serializeTransformParameters(parameters: TransformParameters, orderInDesign: number): SerializedTransformParameters {
+        return serializeDesignValue(parameters, orderInDesign);
+    }
+
+    public deserializeTransformParameters(
+        parameters: SerializedTransformParameters,
+        elementsById: Map<string, DesignElement>,
+        designServices: DesignServicesContainer
+    ): TransformParameters {
+        return restoreDesignValue(parameters, elementsById, designServices);
     }
 
     resolveInputParameterValue(inputParameter: any, toolParameterId: string, elementId: string): any {
@@ -503,6 +559,8 @@ export class DrawnDesignElement extends DesignElement {
     drawingToolId!: string;
     drawingTool: DrawingTool | undefined;
     inputParameters!: DesignInputParameter[];
+    private unavailableToolInputs?: SerializedToolInput[];
+    private unavailableToolInputFingerprint?: string;
     referencePoint!: Point2D;
     referencePointLabelOffset: Point2D;
     designStyle: DesignStyle | undefined;
@@ -768,6 +826,10 @@ export class DrawnDesignElement extends DesignElement {
     }
 
     public toJSONForSave(orderInDesign: number): DesignElementJSON {
+        if (this.unavailableToolInputs && this.unavailableToolInputFingerprint !==
+            fingerprintUnavailableToolData(this.inputParameters)) {
+            throw new Error(`Cannot save changed inputs for unavailable tool "${this.drawingToolId}".`);
+        }
         return {
             type: 'drawn-design-element',
             id: this.id,
@@ -787,11 +849,17 @@ export class DrawnDesignElement extends DesignElement {
                 : undefined,
             outputShape: serializeOutputShape(this.outputShape),
             localStyle: serializeDesignValue(this.localStyle, orderInDesign),
-            inputParameters: this.inputParameters.map(input => Object.fromEntries(
-                Object.entries(input).map(([key, value]) => [key, serializeDesignValue(value, orderInDesign)])
-            ))
+            inputParameters: this.unavailableToolInputs ? structuredClone(this.unavailableToolInputs) : (this.drawingTool
+                ? this.drawingTool.serializeInputParameters(this.inputParameters, orderInDesign)
+                : DrawingTool.serializeInputParameters(this.inputParameters, orderInDesign))
         };
     }
+
+    public preserveUnavailableToolInputs(inputs: SerializedToolInput[]): void {
+        this.unavailableToolInputs = structuredClone(inputs);
+        this.unavailableToolInputFingerprint = fingerprintUnavailableToolData(this.inputParameters);
+    }
+
 }
 
 export class TransformOperationElement extends DesignElement {
@@ -801,7 +869,9 @@ export class TransformOperationElement extends DesignElement {
     referenceElements: DrawnDesignElement[] = [];
     referenceElementIds: string[] = [];
     referenceElementParameterIds: string[] = [];
-    parameters: Record<string, number | boolean | string | ValueExpression> = {};
+    parameters: TransformParameters = {};
+    private unavailableToolParameters?: SerializedTransformParameters;
+    private unavailableToolParameterFingerprint?: string;
 
     constructor(init?: Partial<TransformOperationElement>) {
         super(init);
@@ -945,6 +1015,11 @@ export class TransformOperationElement extends DesignElement {
     }
 
     public toJSONForSave(orderInDesign: number): DesignElementJSON {
+        const tool = this.designServices?.toolLibrary.find(candidate => candidate.id === this.operationToolId && !candidate.isMissingTool);
+        if (this.unavailableToolParameters && this.unavailableToolParameterFingerprint !==
+            fingerprintUnavailableToolData(this.parameters)) {
+            throw new Error(`Cannot save changed parameters for unavailable tool "${this.operationToolId}".`);
+        }
         return {
             type: 'transform-operation-element',
             id: this.id,
@@ -956,9 +1031,17 @@ export class TransformOperationElement extends DesignElement {
             sourceElementIds: this.sourceElements.map(element => element.id),
             referenceElementIds: this.referenceElements.map(element => element.id),
             referenceElementParameterIds: this.referenceElementParameterIds,
-            parameters: serializeDesignValue(this.parameters, orderInDesign)
+            parameters: this.unavailableToolParameters ? structuredClone(this.unavailableToolParameters) : (tool
+                ? tool.serializeTransformParameters(this.parameters, orderInDesign)
+                : serializeDesignValue(this.parameters, orderInDesign))
         };
     }
+
+    public preserveUnavailableToolParameters(parameters: SerializedTransformParameters): void {
+        this.unavailableToolParameters = structuredClone(parameters);
+        this.unavailableToolParameterFingerprint = fingerprintUnavailableToolData(this.parameters);
+    }
+
 }
 
 

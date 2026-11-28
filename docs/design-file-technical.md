@@ -36,6 +36,19 @@ Values that refer to other elements are stored as ID references, not copies of t
 Expressions use a tagged `value-expression` object. Drawn elements also store their computed output
 shape, allowing the saved geometry to be restored independently of the tool definition when needed.
 
+## Tool Input Serialization
+
+Drawing tools can override `serializeInputParameters` and `deserializeInputParameters` for their own
+inputs. Transform tools can similarly override `serializeTransformParameters` and
+`deserializeTransformParameters`. The default implementations preserve the existing JSON format;
+deserializers can also accept older tool-specific input shapes. Call the base implementation when
+handling shared values such as element references and expressions. Tool versions remain diagnostic
+metadata and are not passed to these methods.
+
+The design-file loader still creates elements and resolves references in separate passes; shape
+serialization remains shared across tools. Tool-specific data must be JSON-compatible, and the
+shared `design-element-reference`, `reference-point`, and `value-expression` tags are reserved.
+
 ## Pattern Piece Geometry Compatibility
 
 When adding a tool whose output can be selected for a pattern piece, keep the piece editor's shape
@@ -47,18 +60,20 @@ recognize its shape.
 
 ## When a Tool Is Unavailable
 
-On load, the app matches each drawn element's `drawingToolId` against tools available in the
-current app. If no matching tool exists:
+On load, the app matches each drawn element's `drawingToolId` and each transform operation's
+`operationToolId` against tools available in the current app. If no matching tool exists:
 
 - The design still loads, and the app reports the missing tool ID or IDs.
-- A hidden placeholder stands in for each unavailable tool. It keeps the saved inputs and output
-  geometry where available, but cannot perform the original tool's calculations or be edited as
-  that tool.
-- Elements that depend on unavailable geometry are not recalculated during load. Their saved
-  results are preserved where available, but should not be treated as freshly recomputed geometry.
+- A hidden placeholder stands in for each unavailable drawing tool. Saved inputs and transform
+  parameters are preserved as written, and output geometry is kept where available.
+- Elements that depend on unavailable geometry keep their saved results where available and should
+  not be treated as freshly recomputed geometry. When no output shape was saved, the loader may
+  attempt the existing built-in transform calculation for compatibility with older files.
 - Saving the design again retains the original tool ID, inputs, and cached output data. If a later
   version of the app provides a real tool with that same ID, loading the file there can resolve it
   to that tool and recalculate it.
+- If unavailable tool inputs or parameters are changed, saving reports an error instead of silently
+  discarding the changes. Reload with the tool available before editing them.
 
 Unavailable-tool preservation is a recovery path, not a replacement for the original tool. Keep a
 copy of the JSON file and open it in an app version that includes the required tool before editing

@@ -237,6 +237,13 @@ export class PatternPiecesPage extends Component<
         this.refresh();
     };
 
+    private updateBoundaryStyle = (styleName: string) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.boundaryStyleName = styleName;
+        this.refresh();
+    };
+
     private updateSeamAllowanceEnabled = (enabled: boolean) => {
         const piece = this.getSelectedPiece();
         if (!piece) return;
@@ -568,6 +575,7 @@ export class PatternPiecesPage extends Component<
     render() {
         const pieces = this.getPieces();
         const piece = this.getSelectedPiece();
+        const boundaryStyles = this.props.patternEngine.currentDesignFile?.getStyles() ?? [];
         const featureStyles = this.getAvailableFeatureStyles();
         const selectedFeatureStyleName = featureStyles.some(style => style.styleName === this.state.featureStyleName)
             ? this.state.featureStyleName
@@ -699,6 +707,19 @@ export class PatternPiecesPage extends Component<
                                     )}
                                 </div>
                             </div>
+                            <label class="pattern-piece-field">
+                                <span>Boundary line style</span>
+                                <select value={piece.boundaryStyleName} aria-label="Boundary line style" onChange={event => this.updateBoundaryStyle((event.currentTarget as HTMLSelectElement).value)}>
+                                    <option value="">Default</option>
+                                    {piece.boundaryStyleName && !boundaryStyles.some(style => style.styleName === piece.boundaryStyleName) && (
+                                        <option value={piece.boundaryStyleName}>{piece.boundaryStyleName} (unavailable)</option>
+                                    )}
+                                    {boundaryStyles.map(style => <option key={style.styleName} value={style.styleName}>{style.styleName}</option>)}
+                                </select>
+                            </label>
+                            {piece.boundaryStyleName && !boundaryStyles.some(style => style.styleName === piece.boundaryStyleName) && (
+                                <div class="pattern-boundary-status has-errors" role="alert">The selected boundary line style is unavailable. Choose another style before exporting.</div>
+                            )}
                             {piece.boundarySegments.length ? (
                                 <ol class="pattern-boundary-list">
                                     {piece.boundarySegments.map((segment, index) => (

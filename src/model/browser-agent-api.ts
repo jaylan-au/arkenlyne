@@ -90,6 +90,7 @@ function describeElement(element: DesignElement): Record<string, unknown> {
             visible: element.visible,
             includeInPrint: element.includeInPrint,
             allowCompactionSlicing: element.allowCompactionSlicing,
+            boundaryStyleName: element.boundaryStyleName,
             translationX: element.translationX,
             translationY: element.translationY,
             seamAllowanceEnabled: element.seamAllowanceEnabled,
@@ -372,7 +373,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const allowed = new Set([
                     'name', 'quantity', 'visible', 'includeInPrint', 'allowCompactionSlicing', 'translationX', 'translationY',
                     'seamAllowanceEnabled', 'seamAllowanceMm', 'seamAllowanceCornerRadiusMm',
-                    'seamAllowanceStyleName', 'mirrorCopy', 'boundarySegments', 'features'
+                    'seamAllowanceStyleName', 'mirrorCopy', 'boundaryStyleName', 'boundarySegments', 'features'
                 ]);
                 for (const key of Object.keys(changes)) if (!allowed.has(key)) throw new Error(`Pattern piece field "${key}" cannot be updated through this API.`);
                 const updates: Partial<PatternPieceElement> = {};
@@ -395,6 +396,10 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 if (changes.allowCompactionSlicing !== undefined) {
                     if (typeof changes.allowCompactionSlicing !== 'boolean') throw new Error('Piece allowCompactionSlicing must be a boolean.');
                     updates.allowCompactionSlicing = changes.allowCompactionSlicing;
+                }
+                if (changes.boundaryStyleName !== undefined) {
+                    if (typeof changes.boundaryStyleName !== 'string') throw new Error('Piece boundary style name must be a string.');
+                    updates.boundaryStyleName = changes.boundaryStyleName;
                 }
                 const mirrorCopy = changes.mirrorCopy === undefined
                     ? element.mirrorCopy

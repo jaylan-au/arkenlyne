@@ -327,6 +327,26 @@ describe('Pattern piece print layout', () => {
         expect(printSvg).toContain('stroke="#123456"');
     });
 
+    it('uses the boundary style in packed and tiled output', () => {
+        const piece = rectanglePiece('styled', 40, 700);
+        piece.allowCompactionSlicing = true;
+        piece.boundaryStyleName = 'Outline';
+        const style = new DesignStyle({
+            styleName: 'Outline',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#345678', lineWidth: 0.6, dashStyle: '4 1' })
+        });
+        const options = new PrintedOutputOptions();
+        const layout = buildPatternPiecePrintLayout([piece], options);
+        const compact = compactPatternPrintLayout(layout, options);
+        expect(compact.compactSheets).toBeDefined();
+        const expected = 'data-style="Outline" stroke="#345678" stroke-width="0.6" stroke-dasharray="4 1"';
+        expect(exportPatternPrintLayoutSvg([piece], layout, [style])).toContain(expected);
+        for (const printLayout of [layout, compact]) {
+            expect(exportPatternPrintPageSvgs([piece], printLayout, options, [style]).every(svg => svg.includes(expected))).toBe(true);
+        }
+        expect(() => exportPatternPrintPageSvgs([piece], layout, options)).toThrow('Boundary line style "Outline" is unavailable');
+    });
+
     it('keeps the supplied shared-chain pieces apart in packed print placement', () => {
         const pieces = sourceJsonPieceFixture();
         const firstBounds = pieces[0].getBoundingBox()!;

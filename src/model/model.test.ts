@@ -1385,6 +1385,31 @@ describe('Polyline output persistence', () => {
 });
 
 describe('Design file reference-point marker settings', () => {
+    it('uses the new appearance defaults for new designs and preserves them when saved', () => {
+        const file = new DesignFile({ designServices: new DesignServicesContainer() }, false);
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer());
+        for (const design of [file, restored]) {
+            expect(design.elementLabelFontFormat.sizeMm).toBe(1.5);
+            expect(design.referencePointMarkerSizeRatio).toBe(2);
+            expect(design.referencePointMarkerStrokeWidth).toBe(0.4);
+            expect(design.referencePointLeaderLineWidth).toBe(0.4);
+            expect(design.textElementFontFormat.sizeMm).toBe(5);
+        }
+    });
+
+    it('retains legacy appearance defaults when older files omit settings', () => {
+        const saved = JSON.parse(new DesignFile({}, false).toJSONForSave());
+        delete saved.elementLabelFontFormat;
+        delete saved.referencePointMarkerSizeRatio;
+        delete saved.referencePointMarkerStrokeWidth;
+        delete saved.referencePointLeaderLineWidth;
+        const restored = DesignFile.fromJSONForLoad(saved, new DesignServicesContainer());
+        expect(restored.elementLabelFontFormat.sizeMm).toBe(3);
+        expect(restored.referencePointMarkerSizeRatio).toBe(1.5);
+        expect(restored.referencePointMarkerStrokeWidth).toBe(1);
+        expect(restored.referencePointLeaderLineWidth).toBe(0.6);
+    });
+
     it('saves and restores marker size ratio and outline width', () => {
         const file = new DesignFile({
             designName: 'Marker settings',

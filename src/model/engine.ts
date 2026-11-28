@@ -659,6 +659,9 @@ export class PatternEngine {
         if (!existingStyle) this.currentDesignFile.addStyle(savedStyle);
 
         for (const element of this.currentDesignFile.designElements) {
+            if (element instanceof PatternPieceElement && existingName && element.boundaryStyleName === existingName) {
+                element.boundaryStyleName = normalizedName;
+            }
             if (element instanceof DrawnDesignElement && element.designStyle === savedStyle) {
                 this.renderDesignElement(element);
             }
@@ -672,6 +675,9 @@ export class PatternEngine {
         if (!style) return false;
 
         for (const element of this.currentDesignFile.designElements) {
+            if (element instanceof PatternPieceElement && element.boundaryStyleName === styleName) {
+                element.boundaryStyleName = '';
+            }
             if (element instanceof DrawnDesignElement && element.designStyle === style) {
                 element.localStyle = new LineStyleDescriptor(style.styleDescriptor);
                 element.designStyle = undefined;

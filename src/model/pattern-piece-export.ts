@@ -40,6 +40,9 @@ export type PatternPieceFeaturePreview = {
 
 export type PatternPiecePreviewPaths = {
     boundary: string;
+    boundaryStyle?: LineStyleDescriptor;
+    boundaryStyleName?: string;
+    boundaryStyleError?: string;
     seamLine?: string;
     seamAllowanceStyle?: LineStyleDescriptor;
     seamAllowanceStyleName?: string;
@@ -193,11 +196,17 @@ export function getPatternPiecePreviewPaths(
     const seamAllowanceStyle = seamAllowanceEnabled && !seamAllowance.error
         ? styles.find(style => style.styleName === piece.seamAllowanceStyleName)?.styleDescriptor ?? DEFAULT_INTERNAL_LINE_STYLE
         : undefined;
+    const boundaryStyle = styles.find(style => style.styleName === piece.boundaryStyleName)?.styleDescriptor;
     return {
         boundary: seamAllowanceEnabled && !seamAllowance.error
             ? seamAllowance.outlines.map(outline => outline.pathString).join(' ')
             : boundary,
         seamLine: seamAllowanceEnabled && !seamAllowance.error ? boundary : undefined,
+        boundaryStyle,
+        boundaryStyleName: boundaryStyle ? piece.boundaryStyleName : undefined,
+        boundaryStyleError: piece.boundaryStyleName && !boundaryStyle
+            ? `Boundary line style "${piece.boundaryStyleName}" is unavailable for piece "${piece.name || piece.id}".`
+            : undefined,
         seamAllowanceStyle,
         seamAllowanceStyleName: seamAllowanceEnabled ? piece.seamAllowanceStyleName : undefined,
         seamAllowanceOutlines: seamAllowanceEnabled && !seamAllowance.error ? seamAllowance.outlines : undefined,
@@ -238,8 +247,14 @@ export function getPatternPiecePreviewPaths(
 }
 
 export function renderPatternPieceBoundarySvg(paths: PatternPiecePreviewPaths): string {
+    if (paths.boundaryStyleError) throw new Error(paths.boundaryStyleError);
+    const boundaryStyle = paths.boundaryStyle;
+    const boundaryStyleName = paths.boundaryStyleName;
+    const boundaryAttributes = boundaryStyle
+        ? `${boundaryStyleName ? ` data-style="${escapeXml(boundaryStyleName)}"` : ''} stroke="${escapeXml(boundaryStyle.lineColor)}" stroke-width="${format(boundaryStyle.lineWidth)}"${boundaryStyle.dashStyle ? ` stroke-dasharray="${escapeXml(boundaryStyle.dashStyle)}"` : ''}`
+        : '';
     if (!paths.seamAllowanceStyle) {
-        return `<path d="${paths.boundary}" fill="none" stroke="#172321" stroke-width="0.3" stroke-linejoin="round"/>`;
+        return `<path${boundaryAttributes} d="${paths.boundary}" fill="none"${boundaryStyle ? '' : ' stroke="#172321" stroke-width="0.3"'} stroke-linejoin="round"/>`;
     }
     const style = paths.seamAllowanceStyle;
     const dashAttribute = style.dashStyle ? ` stroke-dasharray="${escapeXml(style.dashStyle)}"` : '';
@@ -248,7 +263,7 @@ export function renderPatternPieceBoundarySvg(paths: PatternPiecePreviewPaths): 
         : '';
     const cutLine = `<path data-role="cut"${styleAttribute} d="${paths.boundary}" fill="none" stroke="${escapeXml(style.lineColor)}" stroke-width="${format(style.lineWidth)}" stroke-linejoin="round"${dashAttribute}/>`;
     const seamLine = paths.seamLine
-        ? `<path data-role="seamline" d="${paths.seamLine}" fill="none" stroke="#172321" stroke-width="0.25" stroke-dasharray="2 2" stroke-linejoin="round"/>`
+        ? `<path data-role="seamline"${boundaryAttributes} d="${paths.seamLine}" fill="none"${boundaryStyle ? '' : ' stroke="#172321" stroke-width="0.25" stroke-dasharray="2 2"'} stroke-linejoin="round"/>`
         : '';
     return `${cutLine}${seamLine}`;
 }

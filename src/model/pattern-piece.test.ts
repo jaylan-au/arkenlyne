@@ -465,6 +465,41 @@ describe('Pattern piece seam allowance', () => {
         expect(piece.getBoundingBox()).toEqual(originalBounds);
     });
 
+    it('styles the original boundary independently of the seam allowance cut line', () => {
+        const boundaryStyle = new DesignStyle({
+            styleName: 'Boundary & seam',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#112233', lineWidth: 0.8, dashStyle: '3 1' })
+        });
+        const allowanceStyle = new DesignStyle({
+            styleName: 'Cut',
+            styleDescriptor: new LineStyleDescriptor({ lineColor: '#445566', lineWidth: 0.4 })
+        });
+        const piece = new PatternPieceElement({
+            id: 'piece',
+            name: 'Styled piece',
+            boundarySegments: squareBoundary('styled'),
+            boundaryStyleName: boundaryStyle.styleName,
+            seamAllowanceStyleName: allowanceStyle.styleName
+        });
+        const styles = [boundaryStyle, allowanceStyle];
+        const styledBoundary = renderPatternPieceBoundarySvg(getPatternPiecePreviewPaths(piece, styles));
+        expect(styledBoundary).toContain('data-style="Boundary &amp; seam" stroke="#112233" stroke-width="0.8" stroke-dasharray="3 1"');
+        expect(exportPatternPieceSvg(piece, false, styles)).toContain(styledBoundary);
+
+        piece.seamAllowanceEnabled = true;
+        piece.seamAllowanceMm = 2;
+        const svg = renderPatternPieceBoundarySvg(getPatternPiecePreviewPaths(piece, styles));
+        expect(svg).toContain('data-role="cut" data-style="Cut"');
+        expect(svg).toContain('stroke="#445566"');
+        expect(svg).toContain('data-role="seamline" data-style="Boundary &amp; seam" stroke="#112233" stroke-width="0.8" stroke-dasharray="3 1"');
+
+        piece.boundaryStyleName = '';
+        expect(renderPatternPieceBoundarySvg(getPatternPiecePreviewPaths(piece, styles)))
+            .toContain('data-role="seamline" d=');
+        piece.boundaryStyleName = 'Missing';
+        expect(() => exportPatternPieceSvg(piece, false, styles)).toThrow('Boundary line style "Missing" is unavailable');
+    });
+
     it('creates an outward cut outline, applies rounding, styles it, and expands bounds', () => {
         const style = new DesignStyle({
             styleName: 'Allowance dashed',
@@ -613,6 +648,7 @@ describe('PatternPieceElement persistence', () => {
         const savedPiece = json.designElements.find((element: any) => element.id === piece.id);
         delete savedPiece.mirrorCopy;
         delete savedPiece.allowCompactionSlicing;
+        delete savedPiece.boundaryStyleName;
         delete savedPiece.seamAllowanceEnabled;
         delete savedPiece.seamAllowanceMm;
         delete savedPiece.seamAllowanceCornerRadiusMm;
@@ -625,6 +661,7 @@ describe('PatternPieceElement persistence', () => {
 
         expect(restoredPiece.seamAllowanceEnabled).toBe(false);
         expect(restoredPiece.allowCompactionSlicing).toBe(false);
+        expect(restoredPiece.boundaryStyleName).toBe('');
         expect(restoredPiece.seamAllowanceMm).toBe(0);
         expect(restoredPiece.seamAllowanceCornerRadiusMm).toBe(0);
 
@@ -634,6 +671,7 @@ describe('PatternPieceElement persistence', () => {
         restoredPiece.seamAllowanceStyleName = 'Dashed';
         restoredPiece.mirrorCopy = true;
         restoredPiece.allowCompactionSlicing = true;
+        restoredPiece.boundaryStyleName = 'Outline';
         const roundTripped = DesignFile.fromJSONForLoad(
             restored.toJSONForSave(),
             new DesignServicesContainer()
@@ -648,7 +686,8 @@ describe('PatternPieceElement persistence', () => {
             seamAllowanceCornerRadiusMm: 2,
             seamAllowanceStyleName: 'Dashed',
             mirrorCopy: true,
-            allowCompactionSlicing: true
+            allowCompactionSlicing: true,
+            boundaryStyleName: 'Outline'
         });
     });
 

@@ -136,10 +136,11 @@ describe('browser agent API opt-in', () => {
             }
         } as unknown as PatternEngine;
         const api = createBrowserAgentApi(engine);
-        expect(api.pieces.list()).toMatchObject({ ok: true, value: [{ allowCompactionSlicing: false }] });
-        expect(api.pieces.update(piece.id, { allowCompactionSlicing: true }))
-            .toMatchObject({ ok: true, value: { allowCompactionSlicing: true } });
+        expect(api.pieces.list()).toMatchObject({ ok: true, value: [{ allowCompactionSlicing: false, boundaryStyleName: '' }] });
+        expect(api.pieces.update(piece.id, { allowCompactionSlicing: true, boundaryStyleName: 'Outline' }))
+            .toMatchObject({ ok: true, value: { allowCompactionSlicing: true, boundaryStyleName: 'Outline' } });
         expect(api.pieces.update(piece.id, { allowCompactionSlicing: 'true' })).toMatchObject({ ok: false });
+        expect(api.pieces.update(piece.id, { boundaryStyleName: 5 })).toMatchObject({ ok: false });
         expect(piece.allowCompactionSlicing).toBe(true);
     });
 

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added an optional design line style for pattern-piece boundaries.
 - Added the design name before the sheet number on printed pattern pages.
 - Added an experimental compact print layout that packs overlapping piece fragments onto fewer sheets.
 - Added an optional mirrored half-outline mode for pattern pieces, including mirrored internal details.
@@ -11,6 +12,8 @@
 
 ### Changed
 
+- Moved tool input serialization behind drawing and transform tool hooks, while preserving existing design-file compatibility.
+- Updated new designs' element label and reference-point marker defaults for smaller labels and thinner lines.
 - Compact printing slices only pieces with **Allow compaction slicing** enabled, and labels fragments with the piece name along their longest bounding-box edge.
 - Aligned compact-fragment join labels along the boundary on the piece-label side, perpendicular to each join line.
 - Refreshed the Modern light and dark application themes and tool icons, including shadows for page sidebars; Modern light is now the default.

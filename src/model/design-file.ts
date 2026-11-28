@@ -26,6 +26,10 @@ import { assertValidDesignFileData } from "./design-file-validation";
 
 export const DEFAULT_AUTO_SAVE_INTERVAL_MINUTES = 10;
 export const MIN_AUTO_SAVE_INTERVAL_MINUTES = 5;
+export const DEFAULT_ELEMENT_LABEL_SIZE_MM = 1.5;
+export const DEFAULT_REFERENCE_POINT_MARKER_SIZE_RATIO = 2;
+export const DEFAULT_REFERENCE_POINT_MARKER_STROKE_WIDTH = 0.4;
+export const DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH = 0.4;
 
 function parseDesignFileJSON(json: string): unknown {
     try {
@@ -92,11 +96,11 @@ export class DesignFile {
     designElements!: DesignElement[];
     designServices!: DesignServicesContainer;
     missingDrawingToolIds: string[] = [];
-    elementLabelFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 3 });
+    elementLabelFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: DEFAULT_ELEMENT_LABEL_SIZE_MM });
     textElementFontFormat: FontFaceProperties = new FontFaceProperties({ sizeMm: 5 });
-    referencePointMarkerSizeRatio = 1.5;
-    referencePointMarkerStrokeWidth = 1;
-    referencePointLeaderLineWidth = 0.6;
+    referencePointMarkerSizeRatio = DEFAULT_REFERENCE_POINT_MARKER_SIZE_RATIO;
+    referencePointMarkerStrokeWidth = DEFAULT_REFERENCE_POINT_MARKER_STROKE_WIDTH;
+    referencePointLeaderLineWidth = DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH;
     autoSaveIntervalMinutes = DEFAULT_AUTO_SAVE_INTERVAL_MINUTES;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
     assemblyInstructions: string[] = [];
@@ -126,7 +130,7 @@ export class DesignFile {
         this.designElements.splice(0, this.designElements.length, ...parameters, ...otherElements);
         this.elementLabelFontFormat = new FontFaceProperties({
             type: this.elementLabelFontFormat?.type ?? 'sans-serif',
-            sizeMm: this.elementLabelFontFormat?.sizeMm ?? 3,
+            sizeMm: this.elementLabelFontFormat?.sizeMm ?? DEFAULT_ELEMENT_LABEL_SIZE_MM,
             color: this.elementLabelFontFormat?.color ?? '#172321'
         });
         this.textElementFontFormat = new FontFaceProperties({
@@ -135,13 +139,13 @@ export class DesignFile {
             color: this.textElementFontFormat?.color ?? '#172321'
         });
         if (!Number.isFinite(this.referencePointMarkerSizeRatio) || this.referencePointMarkerSizeRatio <= 0) {
-            this.referencePointMarkerSizeRatio = 1.5;
+            this.referencePointMarkerSizeRatio = DEFAULT_REFERENCE_POINT_MARKER_SIZE_RATIO;
         }
         if (!Number.isFinite(this.referencePointMarkerStrokeWidth) || this.referencePointMarkerStrokeWidth <= 0) {
-            this.referencePointMarkerStrokeWidth = 1;
+            this.referencePointMarkerStrokeWidth = DEFAULT_REFERENCE_POINT_MARKER_STROKE_WIDTH;
         }
         if (!Number.isFinite(this.referencePointLeaderLineWidth) || this.referencePointLeaderLineWidth <= 0) {
-            this.referencePointLeaderLineWidth = 0.6;
+            this.referencePointLeaderLineWidth = DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH;
         }
         if (!Number.isFinite(this.autoSaveIntervalMinutes) || this.autoSaveIntervalMinutes < 0 ||
             (this.autoSaveIntervalMinutes > 0 && this.autoSaveIntervalMinutes < MIN_AUTO_SAVE_INTERVAL_MINUTES)) {
@@ -407,7 +411,7 @@ export class DesignFile {
             .sort((left: any, right: any) =>
                 (left.element.orderInDesign ?? left.originalOrder) - (right.element.orderInDesign ?? right.originalOrder)
             );
-            const missingDrawingToolIds = new Set<string>();
+        const missingDrawingToolIds = new Set<string>();
 
         const elements: DesignElement[] = orderedRecords.map(({ element, originalOrder }) => {
             const orderInDesign = element.orderInDesign ?? originalOrder;
@@ -426,6 +430,9 @@ export class DesignFile {
                 });
             }
             if (element.type === 'transform-operation-element') {
+                if (!designServices.toolLibrary.some(tool => tool.id === element.operationToolId && !tool.isMissingTool)) {
+                    missingDrawingToolIds.add(element.operationToolId);
+                }
                 return new TransformOperationElement({
                     id: element.id,
                     name: element.name,
@@ -453,6 +460,7 @@ export class DesignFile {
                         kind: segment.kind,
                         direction: segment.direction
                     })),
+                    boundaryStyleName: element.boundaryStyleName ?? '',
                     quantity: element.quantity ?? 1,
                     visible: element.visible ?? true,
                     includeInPrint: element.includeInPrint ?? true,
@@ -530,15 +538,22 @@ export class DesignFile {
             });
         });
 
+        // Missing appearance settings in older files retain their original defaults.
+        const legacyPositive = (value: number | undefined, fallback: number) =>
+            typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
         const designFile = new DesignFile({
             designName: data.designName,
             layers,
             styles,
-            elementLabelFontFormat: data.elementLabelFontFormat,
+            elementLabelFontFormat: new FontFaceProperties({
+                type: data.elementLabelFontFormat?.type ?? 'sans-serif',
+                sizeMm: data.elementLabelFontFormat?.sizeMm ?? 3,
+                color: data.elementLabelFontFormat?.color ?? '#172321'
+            }),
             textElementFontFormat: data.textElementFontFormat,
-            referencePointMarkerSizeRatio: data.referencePointMarkerSizeRatio,
-            referencePointMarkerStrokeWidth: data.referencePointMarkerStrokeWidth,
-            referencePointLeaderLineWidth: data.referencePointLeaderLineWidth,
+            referencePointMarkerSizeRatio: legacyPositive(data.referencePointMarkerSizeRatio, 1.5),
+            referencePointMarkerStrokeWidth: legacyPositive(data.referencePointMarkerStrokeWidth, 1),
+            referencePointLeaderLineWidth: legacyPositive(data.referencePointLeaderLineWidth, 0.6),
             autoSaveIntervalMinutes: data.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
             printedOutputOptions: data.printedOutputOptions,
             assemblyInstructions: data.assemblyInstructions,
@@ -549,11 +564,17 @@ export class DesignFile {
             missingDrawingToolIds: [...missingDrawingToolIds]
         }, false);
         const elementsById = new Map<string, DesignElement>(elements.map(element => [element.id, element]));
+        const unavailableTransformIds = new Set(elements
+            .filter((element): element is TransformOperationElement =>
+                element instanceof TransformOperationElement && !designServices.toolLibrary.some(tool =>
+                    tool.id === element.operationToolId && !tool.isMissingTool
+                )
+            ).map(element => element.id));
         const unavailableElementIds = new Set(elements
             .filter((element): element is DrawnDesignElement =>
                 element instanceof DrawnDesignElement && !!element.drawingTool?.isMissingTool
-            )
-            .map(element => element.id));
+            ).map(element => element.id));
+        for (const id of unavailableTransformIds) unavailableElementIds.add(id);
 
         orderedRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
             const restoredElement = elementsById.get(element.id);
@@ -600,26 +621,39 @@ export class DesignFile {
                     return reference;
                 });
                 restoredElement.setReferenceElements(referenceElements, restoredElement.referenceElementParameterIds);
-                restoredElement.parameters = restoreDesignValue(element.parameters ?? {}, elementsById, designServices);
-            } else if (restoredElement instanceof DrawnDesignElement) {
-                restoredElement.inputParameters = (element.inputParameters ?? []).map((input: any) =>
-                    Object.fromEntries(Object.entries(input).map(([key, value]) => [
-                        key,
-                        restoreDesignValue(value, elementsById, designServices)
-                    ]))
+                const parameters = element.parameters ?? {};
+                const tool = designServices.toolLibrary.find(candidate =>
+                    candidate.id === restoredElement.operationToolId && !candidate.isMissingTool
                 );
+                restoredElement.parameters = tool
+                    ? tool.deserializeTransformParameters(structuredClone(parameters), elementsById, designServices)
+                    : restoreDesignValue(parameters, elementsById, designServices);
+                if (!tool) restoredElement.preserveUnavailableToolParameters(parameters);
+            } else if (restoredElement instanceof DrawnDesignElement) {
+                const inputs = element.inputParameters ?? [];
+                const tool = restoredElement.drawingTool;
+                restoredElement.inputParameters = tool
+                    ? tool.deserializeInputParameters(structuredClone(inputs), elementsById, designServices)
+                    : DrawingTool.deserializeInputParameters(inputs, elementsById, designServices);
             }
             if (restoredElement instanceof DrawnDesignElement) {
                 restoredElement.updateInputParameters();
-                const hasUnavailableDependency = designServices.designElementGraph
+                const unavailableDependencies = designServices.designElementGraph
                     .getDependencies(restoredElement.id)
-                    .some(dependency => unavailableElementIds.has(dependency.id));
-                if (hasUnavailableDependency && !restoredElement.drawingTool?.isMissingTool) {
+                    .filter(dependency => unavailableElementIds.has(dependency.id));
+                const canRebuildLegacyOutput = !restoredElement.outputShape &&
+                    unavailableDependencies.length > 0 &&
+                    unavailableDependencies.every(dependency => unavailableTransformIds.has(dependency.id));
+                if (unavailableDependencies.length && !restoredElement.drawingTool?.isMissingTool && !canRebuildLegacyOutput) {
                     unavailableElementIds.add(restoredElement.id);
                     return;
                 }
                 restoredElement.executeOrderedUpdate(false);
-                if (restoredElement.drawingTool?.isMissingTool) unavailableElementIds.add(restoredElement.id);
+                if (unavailableDependencies.length) unavailableElementIds.add(restoredElement.id);
+                if (restoredElement.drawingTool?.isMissingTool) {
+                    restoredElement.preserveUnavailableToolInputs(element.inputParameters ?? []);
+                    unavailableElementIds.add(restoredElement.id);
+                }
                 return;
             }
             restoredElement?.executeOrderedUpdate(false);
