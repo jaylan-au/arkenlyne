@@ -79,34 +79,45 @@ function renderCompactSheet(
         const clipId = `fragment-${fragmentIndex}`;
         const transform = `translate(${format(x - placement.x - fragment.sourceX)} ${format(y - placement.y - fragment.sourceY)}) ${getFullLayoutPlacementTransform(placement)}`;
         const content = renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat);
-        const label = `P${fragment.placementIndex + 1} ${fragment.index + 1}/${fragment.count}` +
+        const label = `${piece.name || 'Untitled piece'} (copy ${placement.copyIndex}) ${fragment.index + 1}/${fragment.count}` +
             [fragment.previousJoin, fragment.nextJoin].filter(join => join !== undefined).map(join => ` J${join}`).join('');
+        const verticalLabel = placement.height > placement.width;
+        const labelX = verticalLabel ? x - 2 : x + fragment.width / 2;
+        const labelY = verticalLabel ? y + fragment.height / 2 : y - 2;
+        const labelLength = verticalLabel ? fragment.height : fragment.width;
+        const fontSize = Math.min(2.5, labelLength / (label.length * 0.7));
+        const labelRotation = verticalLabel ? ` transform="rotate(-90 ${format(labelX)} ${format(labelY)})"` : '';
         const guides = [
             fragment.previousJoin === undefined ? undefined : {
                 join: fragment.previousJoin,
-                offset: options.tileOverlapMm / 2
+                offset: options.tileOverlapMm / 2,
+                previous: true
             },
             fragment.nextJoin === undefined ? undefined : {
                 join: fragment.nextJoin,
-                offset: (fragment.splitAxis === 'x' ? fragment.width : fragment.height) - options.tileOverlapMm / 2
+                offset: (fragment.splitAxis === 'x' ? fragment.width : fragment.height) - options.tileOverlapMm / 2,
+                previous: false
             }
-        ].filter((guide): guide is { join: number; offset: number } => guide !== undefined);
-        const joinGuides = guides.map(({ join, offset }) => {
+        ].filter((guide): guide is { join: number; offset: number; previous: boolean } => guide !== undefined);
+        const joinGuides = guides.map(({ join, offset, previous }) => {
             if (fragment.splitAxis === 'x') {
                 const joinX = x + offset;
+                const labelX = joinX + (previous ? 0.5 : -0.5);
                 return `<path data-join="${join}" d="M ${format(joinX)} ${format(y)} V ${format(y + fragment.height)} M ${format(joinX)} ${format(y - 2)} v 2 M ${format(joinX)} ${format(y + fragment.height)} v 2"/>` +
-                    `<text x="${format(joinX + 0.5)}" y="${format(y + fragment.height + 3)}" fill="#172321" stroke="none" font-size="2">J${join}</text>`;
+                    `<text data-role="join-label" x="${format(labelX)}" y="${format(y)}" text-anchor="${previous ? 'start' : 'end'}" fill="#172321" stroke="none" font-size="2">J${join}</text>`;
             }
             const joinY = y + offset;
+            const labelX = x;
+            const labelY = joinY + (previous ? 0.5 : -0.5);
             return `<path data-join="${join}" d="M ${format(x)} ${format(joinY)} H ${format(x + fragment.width)} M ${format(x - 2)} ${format(joinY)} h 2 M ${format(x + fragment.width)} ${format(joinY)} h 2"/>` +
-                `<text x="${format(x - 7)}" y="${format(joinY - 0.5)}" fill="#172321" stroke="none" font-size="2">J${join}</text>`;
+                `<text data-role="join-label" x="${format(labelX)}" y="${format(labelY)}" transform="rotate(-90 ${format(labelX)} ${format(labelY)})" text-anchor="${previous ? 'end' : 'start'}" fill="#172321" stroke="none" font-size="2">J${join}</text>`;
         }).join('');
         return `<g data-role="compact-fragment" data-piece-number="${fragment.placementIndex + 1}" data-fragment-number="${fragment.index + 1}">` +
             `<defs><clipPath id="${clipId}"><rect x="${format(x)}" y="${format(y)}" width="${format(fragment.width)}" height="${format(fragment.height)}"/></clipPath></defs>` +
             `<g clip-path="url(#${clipId})">${content}</g>` +
             `<rect data-role="fragment-frame" x="${format(x)}" y="${format(y)}" width="${format(fragment.width)}" height="${format(fragment.height)}" fill="none" stroke="#74837d" stroke-width="0.2" stroke-dasharray="1 1"/>` +
             `<g data-role="fragment-joins" fill="none" stroke="#59665f" stroke-width="0.25" stroke-dasharray="1.5 1.5">${joinGuides}</g>` +
-            `<text x="${format(options.margins.left + fragment.x)}" y="${format(y - 2)}" fill="#172321" font-size="2.5">${escapeXml(label)}</text>` +
+            `<text data-role="fragment-label" x="${format(labelX)}" y="${format(labelY)}"${labelRotation} text-anchor="middle" fill="#172321" font-size="${format(fontSize)}">${escapeXml(label)}</text>` +
             `</g>`;
     }).join('');
 }
@@ -136,7 +147,8 @@ export function exportPatternPrintPageSvgs(
     layout: PatternPrintLayout,
     options: PrintedOutputOptions,
     styles: DesignStyle[] = [],
-    textElementFontFormat?: FontFaceProperties
+    textElementFontFormat?: FontFaceProperties,
+    designName = ''
 ): string[] {
     const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
     const pages: string[] = [];
@@ -186,7 +198,11 @@ export function exportPatternPrintPageSvgs(
                 ? `<path data-role="tile-join" d="${joinGuides}" fill="none" stroke="#59665f" stroke-width="0.25" stroke-dasharray="1.5 1.5"/>`
                 : '';
             const scaleCheck = `<g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(scaleX)} ${format(scaleY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(scaleX)} ${format(scaleY - 1)} v 2 M ${format(scaleX + SCALE_CHECK_LENGTH_MM)} ${format(scaleY - 1)} v 2"/><text x="${format(scaleX)}" y="${format(scaleY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g>`;
-            const tileLabel = `<text x="${format(printableRight)}" y="${format(scaleY + 4)}" text-anchor="end" fill="#172321" font-size="3">${layout.compactSheets ? `Sheet ${pageNumber} · compact fragments` : `Sheet ${pageNumber} · row ${row + 1}, column ${column + 1}`}</text>`;
+            const name = designName.replace(/\s+/g, ' ').trim();
+            const sheetText = layout.compactSheets ? `Sheet ${pageNumber} · compact fragments` : `Sheet ${pageNumber} · row ${row + 1}, column ${column + 1}`;
+            const labelText = name ? `${name} · ${sheetText}` : sheetText;
+            const labelFontSize = name ? Math.min(3, Math.max(0.1, layout.printableWidthMm - 20) / labelText.length) : 3;
+            const tileLabel = `<text data-role="sheet-label" x="${format(printableRight)}" y="${format(scaleY + 4)}" text-anchor="end" fill="#172321" font-size="${format(labelFontSize)}">${escapeXml(labelText)}</text>`;
             const contentClip = `<defs><clipPath id="tile-content"><rect x="${format(printableX)}" y="${format(printableY)}" width="${format(layout.printableWidthMm)}" height="${format(layout.printableHeightMm)}"/></clipPath></defs>`;
             const registrationMarks = layout.compactSheets ? '' : `<path data-role="registration" d="${registration}" fill="none" stroke="#74837d" stroke-width="0.25"/>`;
             pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${format(layout.pageWidthMm)}mm" height="${format(layout.pageHeightMm)}mm" viewBox="0 0 ${format(layout.pageWidthMm)} ${format(layout.pageHeightMm)}"><title>Pattern print sheet ${pageNumber}</title><rect width="100%" height="100%" fill="#ffffff"/>${contentClip}<g clip-path="url(#tile-content)">${contents}</g>${joinLine}${registrationMarks}${scaleCheck}${verticalScale}${tileLabel}</svg>`);

@@ -456,6 +456,7 @@ export class DesignFile {
                     quantity: element.quantity ?? 1,
                     visible: element.visible ?? true,
                     includeInPrint: element.includeInPrint ?? true,
+                    allowCompactionSlicing: element.allowCompactionSlicing ?? false,
                     translationX: element.translationX ?? 0,
                     translationY: element.translationY ?? 0,
                     seamAllowanceEnabled: element.seamAllowanceEnabled ?? false,

@@ -25,6 +25,7 @@ export type PrintPiecePlacement = {
     pieceId: string;
     pieceName: string;
     copyIndex: number;
+    allowCompactionSlicing: boolean;
     x: number;
     y: number;
     width: number;
@@ -248,6 +249,7 @@ function packMaxRects(
             pieceId: item.piece.id,
             pieceName: item.piece.name,
             copyIndex: item.copyIndex,
+            allowCompactionSlicing: item.piece.allowCompactionSlicing,
             x: best.x,
             y: best.y,
             width: best.rotation === 0 ? item.width : item.height,
@@ -347,6 +349,7 @@ function packSkyline(
             pieceId: item.piece.id,
             pieceName: item.piece.name,
             copyIndex: item.copyIndex,
+            allowCompactionSlicing: item.piece.allowCompactionSlicing,
             x: best.x,
             y: best.y,
             width: best.rotation === 0 ? item.width : item.height,

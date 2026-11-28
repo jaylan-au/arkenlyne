@@ -72,7 +72,8 @@ export class PatternPrintPage extends Component<
                         layout,
                         algorithmOptions,
                         this.props.patternEngine.currentDesignFile?.getStyles() ?? [],
-                        this.props.patternEngine.currentDesignFile?.textElementFontFormat
+                        this.props.patternEngine.currentDesignFile?.textElementFontFormat,
+                        this.props.patternEngine.currentDesignFile?.designName
                     )
                     : [];
                 return { algorithm: id, label, layout, pageSvgs };
@@ -122,7 +123,8 @@ export class PatternPrintPage extends Component<
                 layout,
                 options,
                 this.props.patternEngine.currentDesignFile?.getStyles() ?? [],
-                this.props.patternEngine.currentDesignFile?.textElementFontFormat
+                this.props.patternEngine.currentDesignFile?.textElementFontFormat,
+                this.props.patternEngine.currentDesignFile?.designName
             );
             if (!blob.size) throw new Error('PDF generation produced an empty file.');
             const url = URL.createObjectURL(blob);

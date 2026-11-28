@@ -70,6 +70,7 @@ function sourceJsonPieceFixture(): PatternPieceElement[] {
 describe('Pattern piece print layout', () => {
     it.each([0, 10, 25])('compacts long pieces with %i mm overlap and matching joins', overlap => {
         const piece = rectanglePiece('long', 40, 700);
+        piece.allowCompactionSlicing = true;
         const options = new PrintedOutputOptions({ tileOverlapMm: overlap });
         const original = buildPatternPiecePrintLayout([piece], options);
         const compact = compactPatternPrintLayout(original, options);
@@ -120,6 +121,7 @@ describe('Pattern piece print layout', () => {
     it('keeps copies distinct and falls back when compact sheets cannot save paper', () => {
         const options = new PrintedOutputOptions();
         const pieces = [rectanglePiece('long-copies', 40, 700, 2)];
+        pieces[0].allowCompactionSlicing = true;
         const original = buildPatternPiecePrintLayout(pieces, options);
         const compact = compactPatternPrintLayout(original, options);
         expect(compact.compactSheets).toBeDefined();
@@ -139,6 +141,7 @@ describe('Pattern piece print layout', () => {
 
     it('clips rotated pieces and their features correctly when splitting across the horizontal axis', () => {
         const piece = rectanglePiece('horizontal', 40, 1000);
+        piece.allowCompactionSlicing = true;
         piece.features = [{ id: 'label', pathItems: [textItem('label', 'Test', 10, 500)] }];
         const textShape = piece.features[0].pathItems[0].element!.outputShape as Text2D;
         vi.spyOn(textShape, 'createSvgOutput').mockReturnValue({
@@ -170,6 +173,93 @@ describe('Pattern piece print layout', () => {
             expect(fragments![index - 1].sourceX + fragments![index - 1].width - fragments![index].sourceX)
                 .toBeCloseTo(options.tileOverlapMm);
         }
+    });
+
+    it.each([
+        { axis: 'y', overlap: 0 },
+        { axis: 'y', overlap: 10 },
+        { axis: 'x', overlap: 0 },
+        { axis: 'x', overlap: 10 }
+    ] as const)('aligns $axis-split join labels at the boundary with $overlap mm overlap', ({ axis, overlap }) => {
+        const piece = rectanglePiece('long', 40, axis === 'x' ? 1000 : 700);
+        piece.allowCompactionSlicing = true;
+        const options = new PrintedOutputOptions(axis === 'x'
+            ? { pageSize: 'custom', customPageWidthMm: 470, customPageHeightMm: 150, tileOverlapMm: overlap }
+            : { tileOverlapMm: overlap });
+        const layout = compactPatternPrintLayout(buildPatternPiecePrintLayout([piece], options), options);
+        const fragments = layout.compactSheets!.flat();
+        const svg = exportPatternPrintPageSvgs([piece], layout, options).join('');
+        const format = (value: number) => Number(value.toFixed(4)).toString();
+        expect(fragments.length).toBeGreaterThan(1);
+        for (const fragment of fragments) {
+            expect(fragment.splitAxis).toBe(axis);
+            const x = options.margins.left + fragment.x + COMPACT_SIDE_GUTTER_MM;
+            const y = options.margins.top + fragment.y + COMPACT_HEADER_MM;
+            for (const previous of [true, false]) {
+                const join = previous ? fragment.previousJoin : fragment.nextJoin;
+                if (join === undefined) continue;
+                const offset = previous ? overlap / 2 : (axis === 'x' ? fragment.width : fragment.height) - overlap / 2;
+                if (axis === 'x') {
+                    const labelX = x + offset + (previous ? 0.5 : -0.5);
+                    expect(svg).toContain(`<text data-role="join-label" x="${format(labelX)}" y="${format(y)}" text-anchor="${previous ? 'start' : 'end'}" fill="#172321" stroke="none" font-size="2">J${join}</text>`);
+                } else {
+                    const labelX = x;
+                    const labelY = y + offset + (previous ? 0.5 : -0.5);
+                    expect(svg).toContain(`<text data-role="join-label" x="${format(labelX)}" y="${format(labelY)}" transform="rotate(-90 ${format(labelX)} ${format(labelY)})" text-anchor="${previous ? 'end' : 'start'}" fill="#172321" stroke="none" font-size="2">J${join}</text>`);
+                }
+            }
+        }
+    });
+
+    it.each(['maxrects', 'multi-start-maxrects', 'skyline'] as const)('slices only opted-in pieces with %s packing', algorithm => {
+        const options = new PrintedOutputOptions({ layoutAlgorithm: algorithm });
+        const long = rectanglePiece('Long & narrow', 40, 700);
+        const small = rectanglePiece('Small', 30, 30);
+        const original = buildPatternPiecePrintLayout([long, small], options);
+        expect(compactPatternPrintLayout(original, options)).toBe(original);
+
+        long.allowCompactionSlicing = true;
+        const allowed = buildPatternPiecePrintLayout([long, small], options);
+        const compact = compactPatternPrintLayout(allowed, options);
+        const fragments = compact.compactSheets!.flat();
+        const longIndex = allowed.placements.findIndex(placement => placement.pieceId === long.id);
+        const smallIndex = allowed.placements.findIndex(placement => placement.pieceId === small.id);
+        expect(fragments.filter(fragment => fragment.placementIndex === longIndex).length).toBeGreaterThan(1);
+        expect(fragments.filter(fragment => fragment.placementIndex === smallIndex)).toHaveLength(1);
+        expect(fragments.find(fragment => fragment.placementIndex === smallIndex)?.count).toBe(1);
+        const otherLong = rectanglePiece('Not opted in', 40, 700);
+        const mixed = buildPatternPiecePrintLayout([long, otherLong], options);
+        expect(compactPatternPrintLayout(mixed, options)).toBe(mixed);
+    });
+
+    it('labels compact fragments along the longest placed bounding-box edge', () => {
+        const piece = rectanglePiece('Front & back', 40, 700);
+        piece.allowCompactionSlicing = true;
+        const options = new PrintedOutputOptions();
+        const layout = compactPatternPrintLayout(buildPatternPiecePrintLayout([piece], options), options);
+        const pages = exportPatternPrintPageSvgs([piece], layout, options).join('');
+        const labels = [...pages.matchAll(/<text data-role="fragment-label"[^>]*>[^<]*<\/text>/g)].map(match => match[0]);
+        expect(labels).toHaveLength(layout.compactSheets!.flat().length);
+        expect(labels.every(label => label.includes('Front &amp; back (copy 1)'))).toBe(true);
+        expect(labels.every(label => label.includes('rotate(-90'))).toBe(true);
+        const first = layout.compactSheets![0][0];
+        const format = (value: number) => Number(value.toFixed(4)).toString();
+        const labelX = options.margins.left + first.x + COMPACT_SIDE_GUTTER_MM - 2;
+        const labelY = options.margins.top + first.y + COMPACT_HEADER_MM + first.height / 2;
+        expect(labels[0]).toContain(`x="${format(labelX)}" y="${format(labelY)}" transform="rotate(-90 ${format(labelX)} ${format(labelY)})"`);
+
+        const horizontal = rectanglePiece('Horizontal', 40, 1000);
+        horizontal.allowCompactionSlicing = true;
+        const wideOptions = new PrintedOutputOptions({ pageSize: 'custom', customPageWidthMm: 470, customPageHeightMm: 150 });
+        const wideLayout = compactPatternPrintLayout(buildPatternPiecePrintLayout([horizontal], wideOptions), wideOptions);
+        const widePages = exportPatternPrintPageSvgs([horizontal], wideLayout, wideOptions).join('');
+        const wideLabels = [...widePages.matchAll(/<text data-role="fragment-label"[^>]*>[^<]*<\/text>/g)].map(match => match[0]);
+        expect(wideLabels.length).toBeGreaterThan(1);
+        expect(wideLabels.every(label => label.includes('Horizontal (copy 1)') && !label.includes('rotate('))).toBe(true);
+        const firstWide = wideLayout.compactSheets![0][0];
+        const wideX = wideOptions.margins.left + firstWide.x + COMPACT_SIDE_GUTTER_MM + firstWide.width / 2;
+        const wideY = wideOptions.margins.top + firstWide.y + COMPACT_HEADER_MM - 2;
+        expect(wideLabels[0]).toContain(`x="${format(wideX)}" y="${format(wideY)}"`);
     });
 
     it('packs and exports a mirrored half-outline as one closed piece', () => {
@@ -506,6 +596,23 @@ describe('Pattern piece print layout', () => {
         expect(pages[1]).toContain('data-copy-index="1"');
         expect(pages[0]).toContain('translate(10 10)');
         expect(pages[1]).toContain('translate(-162 10)');
+    });
+
+    it('prints the escaped design name beside every sheet number in tiled and compact layouts', () => {
+        const piece = rectanglePiece('long', 40, 700);
+        piece.allowCompactionSlicing = true;
+        const options = new PrintedOutputOptions();
+        const tiled = buildPatternPiecePrintLayout([piece], options);
+        const compact = compactPatternPrintLayout(tiled, options);
+        expect(compact.compactSheets).toBeDefined();
+        for (const layout of [tiled, compact]) {
+            const pages = exportPatternPrintPageSvgs([piece], layout, options, [], undefined, ' Coat & "vest" ');
+            expect(pages.length).toBeGreaterThan(0);
+            pages.forEach((page, index) => {
+                expect(page).toMatch(new RegExp(`<text data-role="sheet-label"[^>]*text-anchor="end"[^>]*>Coat &amp; &quot;vest&quot; · Sheet ${index + 1} ·`));
+            });
+        }
+        expect(exportPatternPrintPageSvgs([piece], tiled, options)[0]).toContain('>Sheet 1 · row 1, column 1</text>');
     });
 
     it('exports a multi-tile packed layout as one full-size SVG without sheet tiling', () => {

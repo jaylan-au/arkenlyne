@@ -223,6 +223,13 @@ export class PatternPiecesPage extends Component<
         this.refresh();
     };
 
+    private updateCompactionSlicing = (allow: boolean) => {
+        const piece = this.getSelectedPiece();
+        if (!piece) return;
+        piece.allowCompactionSlicing = allow;
+        this.refresh();
+    };
+
     private updatePieceMirrorCopy = (mirrorCopy: boolean) => {
         const piece = this.getSelectedPiece();
         if (!piece) return;
@@ -647,6 +654,10 @@ export class PatternPiecesPage extends Component<
                         <label class="pattern-piece-visibility">
                             <input type="checkbox" checked={piece.includeInPrint} onChange={event => this.updatePiecePrintInclusion((event.currentTarget as HTMLInputElement).checked)} />
                             <span>Include in print layout</span>
+                        </label>
+                        <label class="pattern-piece-visibility">
+                            <input type="checkbox" checked={piece.allowCompactionSlicing} onChange={event => this.updateCompactionSlicing((event.currentTarget as HTMLInputElement).checked)} />
+                            <span>Allow compaction slicing</span>
                         </label>
                         <label class="pattern-piece-visibility">
                             <input type="checkbox" checked={piece.mirrorCopy} onChange={event => this.updatePieceMirrorCopy((event.currentTarget as HTMLInputElement).checked)} />

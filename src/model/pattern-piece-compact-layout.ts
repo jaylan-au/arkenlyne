@@ -27,6 +27,7 @@ export function compactPatternPrintLayout(layout: PatternPrintLayout, options: P
         const fitsHeight = placement.height <= availableHeight + 1e-8;
         if (!fitsWidth && !fitsHeight) return layout;
         const splitAxis = fitsWidth && fitsHeight ? undefined : fitsWidth ? 'y' : 'x';
+        if (splitAxis && !placement.allowCompactionSlicing) return layout;
         const extent = splitAxis === 'x' ? placement.width : placement.height;
         const limit = splitAxis === 'x' ? availableWidth : availableHeight;
         const step = limit - options.tileOverlapMm;

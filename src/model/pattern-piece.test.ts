@@ -612,6 +612,7 @@ describe('PatternPieceElement persistence', () => {
         const json = file.toJSONDataForSave() as any;
         const savedPiece = json.designElements.find((element: any) => element.id === piece.id);
         delete savedPiece.mirrorCopy;
+        delete savedPiece.allowCompactionSlicing;
         delete savedPiece.seamAllowanceEnabled;
         delete savedPiece.seamAllowanceMm;
         delete savedPiece.seamAllowanceCornerRadiusMm;
@@ -623,6 +624,7 @@ describe('PatternPieceElement persistence', () => {
         ) as PatternPieceElement;
 
         expect(restoredPiece.seamAllowanceEnabled).toBe(false);
+        expect(restoredPiece.allowCompactionSlicing).toBe(false);
         expect(restoredPiece.seamAllowanceMm).toBe(0);
         expect(restoredPiece.seamAllowanceCornerRadiusMm).toBe(0);
 
@@ -631,6 +633,7 @@ describe('PatternPieceElement persistence', () => {
         restoredPiece.seamAllowanceCornerRadiusMm = 2;
         restoredPiece.seamAllowanceStyleName = 'Dashed';
         restoredPiece.mirrorCopy = true;
+        restoredPiece.allowCompactionSlicing = true;
         const roundTripped = DesignFile.fromJSONForLoad(
             restored.toJSONForSave(),
             new DesignServicesContainer()
@@ -644,7 +647,8 @@ describe('PatternPieceElement persistence', () => {
             seamAllowanceMm: 8,
             seamAllowanceCornerRadiusMm: 2,
             seamAllowanceStyleName: 'Dashed',
-            mirrorCopy: true
+            mirrorCopy: true,
+            allowCompactionSlicing: true
         });
     });
 

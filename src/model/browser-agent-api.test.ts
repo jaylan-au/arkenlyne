@@ -127,6 +127,22 @@ describe('browser agent API opt-in', () => {
         expect(piece.getSeamAllowanceResult().error).toBe('The cut boundary cannot produce a closed seam allowance.');
     });
 
+    it('exposes and validates the compaction slicing setting', () => {
+        const piece = new PatternPieceElement({ id: 'A-1', name: 'Piece' });
+        const engine = {
+            currentDesignFile: {
+                designElements: [piece],
+                printedOutputOptions: { allowLargePatternPieceGaps: false }
+            }
+        } as unknown as PatternEngine;
+        const api = createBrowserAgentApi(engine);
+        expect(api.pieces.list()).toMatchObject({ ok: true, value: [{ allowCompactionSlicing: false }] });
+        expect(api.pieces.update(piece.id, { allowCompactionSlicing: true }))
+            .toMatchObject({ ok: true, value: { allowCompactionSlicing: true } });
+        expect(api.pieces.update(piece.id, { allowCompactionSlicing: 'true' })).toMatchObject({ ok: false });
+        expect(piece.allowCompactionSlicing).toBe(true);
+    });
+
     it('updates mirrored-piece settings when its half-outline is valid', () => {
         const pointAt = (id: string, x: number, y: number) => {
             const element = new DrawnDesignElement({

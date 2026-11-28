@@ -154,15 +154,18 @@ preview. The summary shows included pieces, placed copies, sheet count, page siz
 algorithm. If a piece needs attention, return to **Pieces** and fix its boundary or print inclusion,
 then recalculate.
 
-To reduce paper for long, narrow pieces, enable **Compact fragments to save sheets (experimental)** before
+To reduce paper for long, narrow pieces, enable **Allow compaction slicing** on each piece that may be
+split (it is off by default), then enable **Compact fragments to save sheets (experimental)** before
 generating layouts. Compact sheets may contain several separate fragments. Their labels identify the
-piece copy (`P`), fragment number, and matching joins (`J`). Cut out the fragments, then align matching
+piece name, copy, fragment number, and matching joins (`J`). Cut out the fragments, then align matching
 numbered dashed join lines and tape them together. The overlap and spacing use the settings in Setup;
 with zero overlap, join the fragments edge to edge. If compaction cannot reduce the sheet count, the
-standard tile grid is used. Changing the option clears the preview until layouts are generated again.
+standard tile grid is used, including when a piece that cannot be sliced is too large for a compact
+sheet. Changing the option clears the preview until layouts are generated again.
 
 Use the sheet controls to review the tiled preview. **Download tiled PDF** creates a multi-page
-printout, including compact fragments when selected; **Download full packed SVG** always exports the
+printout with the design name before the sheet number on the same line, including compact fragments when selected;
+**Download full packed SVG** always exports the
 original complete pieces in one full-size vector layout.
 
 ![The Print workspace for comparing layouts and exporting tiled output.]( /guide-images/print.png )

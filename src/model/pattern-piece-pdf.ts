@@ -10,9 +10,10 @@ export async function createPatternPiecesPdf(
     layout: PatternPrintLayout,
     options: PrintedOutputOptions,
     styles: DesignStyle[] = [],
-    textElementFontFormat?: FontFaceProperties
+    textElementFontFormat?: FontFaceProperties,
+    designName = ''
 ): Promise<Blob> {
-    const pageSvgs = exportPatternPrintPageSvgs(pieces, layout, options, styles, textElementFontFormat);
+    const pageSvgs = exportPatternPrintPageSvgs(pieces, layout, options, styles, textElementFontFormat, designName);
     if (!pageSvgs.length) throw new Error('There are no printable pieces in this layout.');
 
     const pdf = new jsPDF({

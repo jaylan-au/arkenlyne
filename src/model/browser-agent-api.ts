@@ -89,6 +89,7 @@ function describeElement(element: DesignElement): Record<string, unknown> {
             quantity: element.quantity,
             visible: element.visible,
             includeInPrint: element.includeInPrint,
+            allowCompactionSlicing: element.allowCompactionSlicing,
             translationX: element.translationX,
             translationY: element.translationY,
             seamAllowanceEnabled: element.seamAllowanceEnabled,
@@ -369,7 +370,7 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 const element = getElement(engine, id);
                 if (!(element instanceof PatternPieceElement)) throw new Error(`Element "${id}" is not a pattern piece.`);
                 const allowed = new Set([
-                    'name', 'quantity', 'visible', 'includeInPrint', 'translationX', 'translationY',
+                    'name', 'quantity', 'visible', 'includeInPrint', 'allowCompactionSlicing', 'translationX', 'translationY',
                     'seamAllowanceEnabled', 'seamAllowanceMm', 'seamAllowanceCornerRadiusMm',
                     'seamAllowanceStyleName', 'mirrorCopy', 'boundarySegments', 'features'
                 ]);
@@ -390,6 +391,10 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                 if (changes.includeInPrint !== undefined) {
                     if (typeof changes.includeInPrint !== 'boolean') throw new Error('Piece includeInPrint must be a boolean.');
                     updates.includeInPrint = changes.includeInPrint;
+                }
+                if (changes.allowCompactionSlicing !== undefined) {
+                    if (typeof changes.allowCompactionSlicing !== 'boolean') throw new Error('Piece allowCompactionSlicing must be a boolean.');
+                    updates.allowCompactionSlicing = changes.allowCompactionSlicing;
                 }
                 const mirrorCopy = changes.mirrorCopy === undefined
                     ? element.mirrorCopy

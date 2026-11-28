@@ -49,13 +49,16 @@ describe('validateDesignFileData', () => {
         piece.seamAllowanceMm = 8;
         piece.seamAllowanceCornerRadiusMm = 2;
         piece.seamAllowanceStyleName = 'Black';
+        piece.allowCompactionSlicing = true;
         expect(validateDesignFileData(data)).toEqual([]);
 
         piece.seamAllowanceMm = -1;
         piece.seamAllowanceCornerRadiusMm = Infinity;
         piece.seamAllowanceEnabled = 'true';
+        piece.allowCompactionSlicing = 'true';
         expect(pathsOf(data)).toEqual([
             'designElements[1].seamAllowanceEnabled',
+            'designElements[1].allowCompactionSlicing',
             'designElements[1].seamAllowanceMm',
             'designElements[1].seamAllowanceCornerRadiusMm'
         ]);

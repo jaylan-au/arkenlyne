@@ -42,6 +42,7 @@ export class PatternPieceElement extends DesignElement {
     quantity = 1;
     visible = true;
     includeInPrint = true;
+    allowCompactionSlicing = false;
     translationX = 0;
     translationY = 0;
     features: PatternPieceFeature[] = [];
@@ -57,6 +58,7 @@ export class PatternPieceElement extends DesignElement {
         this.quantity = init?.quantity ?? 1;
         this.visible = init?.visible ?? true;
         this.includeInPrint = init?.includeInPrint ?? true;
+        this.allowCompactionSlicing = init?.allowCompactionSlicing ?? false;
         this.translationX = init?.translationX ?? 0;
         this.translationY = init?.translationY ?? 0;
         this.features = init?.features ?? [];
@@ -181,6 +183,7 @@ export class PatternPieceElement extends DesignElement {
             quantity: this.quantity,
             visible: this.visible,
             includeInPrint: this.includeInPrint,
+            allowCompactionSlicing: this.allowCompactionSlicing,
             translationX: this.translationX,
             translationY: this.translationY,
             seamAllowanceEnabled: this.seamAllowanceEnabled,
