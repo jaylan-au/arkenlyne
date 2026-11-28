@@ -1328,6 +1328,7 @@ export class PatternEngine {
         this.primaryGroup.clear();
         this.selectionOverlayGroup?.clear();
         this.renderedElementGroups.clear();
+        this.canvas.viewbox(this.defaultViewBox);
         for (const element of designFile.designElements) {
             element.executeOrderedUpdate(false);
             this.renderDesignElement(element);

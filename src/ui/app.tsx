@@ -516,10 +516,21 @@ export class App extends Component<
     };
 
     handleStartNewDesign = () => {
+        this.props.patternEngine.cancelDesignAreaSelection();
         this.props.patternEngine.newDesignFile();
+        syncElementLabelCss(this.props.patternEngine);
         this.pendingParameterIds.clear();
+        this.pendingTransformOperation = undefined;
         this.setState(
-            { selectedElement: undefined, creationSession: undefined, showSplash: false },
+            {
+                selectedElement: undefined,
+                creationSession: undefined,
+                defaultDesignStyleName: '',
+                defaultDesignLayerName: '',
+                isFileMenuOpen: false,
+                showSplash: false,
+                splashError: undefined
+            },
             () => {
                 this.resetAutosaveTimer();
                 route('/design', true);
@@ -716,9 +727,9 @@ export class App extends Component<
                             aria-expanded={isFileMenuOpen}
                             onClick={() => this.setState({ isFileMenuOpen: !isFileMenuOpen })}
                         >
-                            <span />
-                            <span />
-                            <span />
+                            <svg viewBox="0 0 20 20" aria-hidden="true">
+                                <path d="M3 5h14M3 10h14M3 15h14" />
+                            </svg>
                         </button>
                         {isFileMenuOpen && (
                             <div class="file-menu-popup" role="menu">
@@ -751,6 +762,9 @@ export class App extends Component<
                                     }}
                                 >
                                     Restore/Manage Auto-Saves
+                                </button>
+                                <button type="button" role="menuitem" onClick={this.handleStartNewDesign}>
+                                    New File
                                 </button>
                                 <button type="button" role="menuitem" onClick={this.handleFileDownload}>
                                     Save File (JSON)

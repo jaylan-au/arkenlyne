@@ -1,16 +1,97 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { route } from 'preact-router';
 import { App, loadAutosavePreference } from './app';
 import { syncElementLabelCss } from './design-setup-page';
+import { PatternEngine } from '../model/engine';
+import { DesignFile, DesignServicesContainer, DrawnDesignElement } from '../model/model';
+import { ToolPointAbsolute } from '../model/point-tools';
+
+vi.mock('preact-router', async importOriginal => ({
+    ...await importOriginal<typeof import('preact-router')>(),
+    route: vi.fn()
+}));
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+});
 
 describe('autosave preference', () => {
-    afterEach(() => {
-        vi.unstubAllGlobals();
-    });
-
     it('defaults the browser-wide autosave preference to off', () => {
         vi.stubGlobal('localStorage', { getItem: () => null });
 
         expect(loadAutosavePreference()).toBe(false);
+    });
+});
+
+describe('new file menu action', () => {
+    it('replaces the design and clears an in-progress selection and design-specific UI state', () => {
+        const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
+        vi.stubGlobal('localStorage', storage);
+        vi.stubGlobal('window', { localStorage: storage, location: { pathname: '/design', search: '?nosplash=1' } });
+        vi.stubGlobal('document', { documentElement: { dataset: {} } });
+
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ toolLibrary: [new ToolPointAbsolute('TPA')] });
+        const oldElement = new DrawnDesignElement({ id: 'old' });
+        const oldFile = new DesignFile({ designServices: engine.designServices }, false);
+        oldFile.designElements.push(oldElement);
+        engine.currentDesignFile = oldFile;
+        engine.selectedDesignElement = oldElement;
+        engine.defaultViewBox = { x: -105, y: -148.5, width: 210, height: 297 };
+        engine.displayElement = { style: { setProperty: vi.fn() } } as never;
+        Object.assign(engine, {
+            primaryGroup: { clear: vi.fn() },
+            selectionOverlayGroup: { clear: vi.fn() },
+            renderedElementGroups: new Map(),
+            canvas: { node: { style: {} }, viewbox: vi.fn() },
+            activeDesignAreaSelection: { onSelect: vi.fn() },
+            renderDesignElement: vi.fn()
+        });
+
+        const app = new App({ patternEngine: engine });
+        app.state = {
+            ...app.state,
+            isFileMenuOpen: true,
+            selectedElement: oldElement,
+            defaultDesignStyleName: 'Old style',
+            defaultDesignLayerName: 'Old layer'
+        };
+        app.setState = ((update: any, callback?: () => void) => {
+            app.state = { ...app.state, ...(typeof update === 'function' ? update(app.state, app.props) : update) };
+            callback?.();
+        }) as typeof app.setState;
+        const resetAutosave = vi.spyOn((app as any).autosaveScheduler, 'reset').mockImplementation(() => {});
+        (app as any).pendingParameterIds.add('X');
+        (app as any).pendingTransformOperation = {};
+
+        const nodes = (node: any): any[] => {
+            if (Array.isArray(node)) return node.flatMap(nodes);
+            if (!node || typeof node !== 'object') return [];
+            return [node, ...nodes(node.props?.children)];
+        };
+        const newFile = nodes(app.render()).find(node => node.props?.role === 'menuitem' && node.props.children === 'New File');
+        expect(newFile).toBeDefined();
+        newFile.props.onClick();
+
+        expect(engine.currentDesignFile).not.toBe(oldFile);
+        expect(engine.currentDesignFile?.designElements).toHaveLength(1);
+        expect(engine.currentDesignFile?.designElements[0]).toMatchObject({ drawingToolId: 'TPA' });
+        expect(engine.selectedDesignElement).toBeUndefined();
+        expect((engine as any).activeDesignAreaSelection).toBeUndefined();
+        expect(app.state).toMatchObject({
+            selectedElement: undefined,
+            creationSession: undefined,
+            defaultDesignStyleName: '',
+            defaultDesignLayerName: '',
+            isFileMenuOpen: false
+        });
+        expect((app as any).pendingParameterIds.size).toBe(0);
+        expect((app as any).pendingTransformOperation).toBeUndefined();
+        expect(engine.canvas.viewbox).toHaveBeenCalledWith(engine.defaultViewBox);
+        expect(engine.displayElement.style.setProperty).toHaveBeenCalledWith('--element-label-font-size', '1.5mm');
+        expect(resetAutosave).toHaveBeenCalledOnce();
+        expect(route).toHaveBeenCalledWith('/design', true);
     });
 });
 

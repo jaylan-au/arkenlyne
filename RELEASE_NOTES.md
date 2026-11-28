@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added a New File option to the file menu.
 - Added an optional design line style for pattern-piece boundaries.
 - Added the design name before the sheet number on printed pattern pages.
 - Added an experimental compact print layout that packs overlapping piece fragments onto fewer sheets.

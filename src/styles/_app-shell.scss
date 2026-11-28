@@ -109,21 +109,22 @@ body {
     display: grid;
     width: 32px;
     height: 32px;
-    align-content: center;
-    justify-items: center;
-    gap: 4px;
+    place-items: center;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 3px;
     background: transparent;
+    color: var(--ui-text-primary);
     cursor: pointer;
 
-    span {
-        display: block;
-        width: 15px;
-        height: 1.5px;
-        border-radius: 1px;
-        background: var(--ui-text-primary);
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
     }
 
     &:hover,
