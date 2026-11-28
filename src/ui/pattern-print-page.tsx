@@ -7,6 +7,7 @@ import {
     PRINT_LAYOUT_ALGORITHMS
 } from '../model/pattern-piece-layout';
 import { exportPatternPrintLayoutSvg, exportPatternPrintPageSvgs } from '../model/pattern-piece-tile-export';
+import { compactPatternPrintLayout } from '../model/pattern-piece-compact-layout';
 import { resolveParameterTextTemplate } from '../model/text-templates';
 
 type AlgorithmLayoutResult = {
@@ -21,6 +22,7 @@ type PatternPrintPageState = {
     sheetIndex: number;
     exporting: boolean;
     assemblyExporting: boolean;
+    compact: boolean;
     layout?: PatternPrintLayout;
     options?: PrintedOutputOptions;
     pageSvgs: string[];
@@ -34,7 +36,7 @@ export class PatternPrintPage extends Component<
 > {
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
-        this.state = { sheetIndex: 0, exporting: false, assemblyExporting: false, pageSvgs: [], algorithmResults: [] };
+        this.state = { sheetIndex: 0, exporting: false, assemblyExporting: false, compact: false, pageSvgs: [], algorithmResults: [] };
     }
 
     private getPieces(): PatternPieceElement[] {
@@ -58,11 +60,12 @@ export class PatternPrintPage extends Component<
         const algorithmResults = PRINT_LAYOUT_ALGORITHMS.map(({ id, label }) => {
             try {
                 const algorithmOptions = new PrintedOutputOptions({ ...options, layoutAlgorithm: id });
-                const layout = buildPatternPiecePrintLayout(
+                const baseLayout = buildPatternPiecePrintLayout(
                     pieces,
                     algorithmOptions,
                     this.props.patternEngine.currentDesignFile?.textElementFontFormat.sizeMm ?? 4
                 );
+                const layout = this.state.compact ? compactPatternPrintLayout(baseLayout, algorithmOptions) : baseLayout;
                 const pageSvgs = layout.placements.length
                     ? exportPatternPrintPageSvgs(
                         pieces,
@@ -130,7 +133,7 @@ export class PatternPrintPage extends Component<
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            const sheetCount = layout.tileColumns * layout.tileRows;
+            const sheetCount = layout.compactSheets?.length ?? layout.tileColumns * layout.tileRows;
             this.setState({ message: `PDF download started (${sheetCount} ${sheetCount === 1 ? 'sheet' : 'sheets'}).` });
         } catch (error) {
             this.setState({ message: error instanceof Error ? error.message : 'Could not create the PDF.' });
@@ -212,6 +215,18 @@ export class PatternPrintPage extends Component<
         this.setState({ sheetIndex: Math.min(Math.max(sheetIndex, 0), sheetCount - 1) });
     };
 
+    private setCompact = (compact: boolean) => {
+        this.setState({
+            compact,
+            layout: undefined,
+            options: undefined,
+            pageSvgs: [],
+            algorithmResults: [],
+            sheetIndex: 0,
+            message: undefined
+        });
+    };
+
     render() {
         const pieces = this.getPieces();
         const { layout, options, pageSvgs, algorithmResults } = this.state;
@@ -255,6 +270,13 @@ export class PatternPrintPage extends Component<
                         {this.state.assemblyExporting ? 'Preparing instructions…' : 'Download assembly instructions PDF'}
                     </button>
                 </header>
+                <div class="pattern-print-options">
+                    <label>
+                        <input type="checkbox" checked={this.state.compact} onChange={event => this.setCompact(event.currentTarget.checked)} />
+                        Compact fragments to save sheets (experimental)
+                    </label>
+                    <span>May split pieces; match numbered join lines to reassemble. Uses the sheet overlap and spacing from Setup.</span>
+                </div>
                 <div class="pattern-print-summary" aria-label="Print layout summary">
                     <span>{includedCount} included {includedCount === 1 ? 'piece' : 'pieces'}</span>
                     <span>{copyCount} placed {copyCount === 1 ? 'copy' : 'copies'}</span>
@@ -266,6 +288,9 @@ export class PatternPrintPage extends Component<
                         {' · '}{PRINT_LAYOUT_ALGORITHMS.find(item => item.id === options.layoutAlgorithm)?.label ?? options.layoutAlgorithm}
                     </span>}
                 </div>
+                {this.state.compact && !!layout?.placements.length && !layout.compactSheets ? (
+                    <p class="pattern-print-compact-notice">The standard tile grid is shown because compact fragments did not reduce the sheet count or could not fit.</p>
+                ) : null}
                 {this.state.message && <p class="pattern-print-error" role="alert">{this.state.message}</p>}
                 {algorithmResults.length > 0 && (
                     <section class="pattern-print-comparison" aria-labelledby="pattern-layout-comparison-title">
@@ -278,7 +303,7 @@ export class PatternPrintPage extends Component<
                                 const isSelected = options?.layoutAlgorithm === result.algorithm;
                                 const resultLayout = result.layout;
                                 const resultSheetCount = resultLayout
-                                    ? resultLayout.tileColumns * resultLayout.tileRows
+                                    ? resultLayout.compactSheets?.length ?? resultLayout.tileColumns * resultLayout.tileRows
                                     : 0;
                                 return (
                                     <article
@@ -295,7 +320,7 @@ export class PatternPrintPage extends Component<
                                             <>
                                                 <dl class="pattern-print-comparison-metrics">
                                                     <div><dt>Sheets</dt><dd>{resultSheetCount}</dd></div>
-                                                    <div><dt>Grid</dt><dd>{resultLayout.tileColumns} × {resultLayout.tileRows}</dd></div>
+                                                    <div><dt>Grid</dt><dd>{resultLayout.compactSheets ? 'Compact' : `${resultLayout.tileColumns} × ${resultLayout.tileRows}`}</dd></div>
                                                     <div><dt>Layout</dt><dd>{resultLayout.layoutWidthMm.toFixed(1)} × {resultLayout.layoutHeightMm.toFixed(1)} mm</dd></div>
                                                 </dl>
                                                 <button

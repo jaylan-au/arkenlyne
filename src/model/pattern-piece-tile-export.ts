@@ -4,6 +4,10 @@ import {
     PatternPrintLayout,
     PRINT_PAGE_CALIBRATION_GUTTER_MM
 } from './pattern-piece-layout';
+import {
+    COMPACT_HEADER_MM,
+    COMPACT_SIDE_GUTTER_MM
+} from './pattern-piece-compact-layout';
 
 const SCALE_CHECK_LENGTH_MM = 50;
 
@@ -58,6 +62,55 @@ function renderPlacedPiece(
     return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
 }
 
+function renderCompactSheet(
+    fragments: NonNullable<PatternPrintLayout['compactSheets']>[number],
+    piecesById: Map<string, PatternPieceElement>,
+    layout: PatternPrintLayout,
+    options: PrintedOutputOptions,
+    styles: DesignStyle[],
+    textElementFontFormat?: FontFaceProperties
+): string {
+    return fragments.map((fragment, fragmentIndex) => {
+        const placement = layout.placements[fragment.placementIndex];
+        const piece = piecesById.get(placement.pieceId);
+        if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
+        const x = options.margins.left + fragment.x + COMPACT_SIDE_GUTTER_MM;
+        const y = options.margins.top + fragment.y + COMPACT_HEADER_MM;
+        const clipId = `fragment-${fragmentIndex}`;
+        const transform = `translate(${format(x - placement.x - fragment.sourceX)} ${format(y - placement.y - fragment.sourceY)}) ${getFullLayoutPlacementTransform(placement)}`;
+        const content = renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat);
+        const label = `P${fragment.placementIndex + 1} ${fragment.index + 1}/${fragment.count}` +
+            [fragment.previousJoin, fragment.nextJoin].filter(join => join !== undefined).map(join => ` J${join}`).join('');
+        const guides = [
+            fragment.previousJoin === undefined ? undefined : {
+                join: fragment.previousJoin,
+                offset: options.tileOverlapMm / 2
+            },
+            fragment.nextJoin === undefined ? undefined : {
+                join: fragment.nextJoin,
+                offset: (fragment.splitAxis === 'x' ? fragment.width : fragment.height) - options.tileOverlapMm / 2
+            }
+        ].filter((guide): guide is { join: number; offset: number } => guide !== undefined);
+        const joinGuides = guides.map(({ join, offset }) => {
+            if (fragment.splitAxis === 'x') {
+                const joinX = x + offset;
+                return `<path data-join="${join}" d="M ${format(joinX)} ${format(y)} V ${format(y + fragment.height)} M ${format(joinX)} ${format(y - 2)} v 2 M ${format(joinX)} ${format(y + fragment.height)} v 2"/>` +
+                    `<text x="${format(joinX + 0.5)}" y="${format(y + fragment.height + 3)}" fill="#172321" stroke="none" font-size="2">J${join}</text>`;
+            }
+            const joinY = y + offset;
+            return `<path data-join="${join}" d="M ${format(x)} ${format(joinY)} H ${format(x + fragment.width)} M ${format(x - 2)} ${format(joinY)} h 2 M ${format(x + fragment.width)} ${format(joinY)} h 2"/>` +
+                `<text x="${format(x - 7)}" y="${format(joinY - 0.5)}" fill="#172321" stroke="none" font-size="2">J${join}</text>`;
+        }).join('');
+        return `<g data-role="compact-fragment" data-piece-number="${fragment.placementIndex + 1}" data-fragment-number="${fragment.index + 1}">` +
+            `<defs><clipPath id="${clipId}"><rect x="${format(x)}" y="${format(y)}" width="${format(fragment.width)}" height="${format(fragment.height)}"/></clipPath></defs>` +
+            `<g clip-path="url(#${clipId})">${content}</g>` +
+            `<rect data-role="fragment-frame" x="${format(x)}" y="${format(y)}" width="${format(fragment.width)}" height="${format(fragment.height)}" fill="none" stroke="#74837d" stroke-width="0.2" stroke-dasharray="1 1"/>` +
+            `<g data-role="fragment-joins" fill="none" stroke="#59665f" stroke-width="0.25" stroke-dasharray="1.5 1.5">${joinGuides}</g>` +
+            `<text x="${format(options.margins.left + fragment.x)}" y="${format(y - 2)}" fill="#172321" font-size="2.5">${escapeXml(label)}</text>` +
+            `</g>`;
+    }).join('');
+}
+
 export function exportPatternPrintLayoutSvg(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
@@ -87,18 +140,22 @@ export function exportPatternPrintPageSvgs(
 ): string[] {
     const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
     const pages: string[] = [];
-    for (let row = 0; row < layout.tileRows; row++) {
-        for (let column = 0; column < layout.tileColumns; column++) {
+    const sheetCount = layout.compactSheets?.length ?? layout.tileRows * layout.tileColumns;
+    for (let sheetIndex = 0; sheetIndex < sheetCount; sheetIndex++) {
+            const row = Math.floor(sheetIndex / layout.tileColumns);
+            const column = sheetIndex % layout.tileColumns;
             const tileX = column * layout.tileStepXmm;
             const tileY = row * layout.tileStepYmm;
-            const contents = layout.placements.map(placement => {
+            const contents = layout.compactSheets
+                ? renderCompactSheet(layout.compactSheets[sheetIndex], piecesById, layout, options, styles, textElementFontFormat)
+                : layout.placements.map(placement => {
                 const piece = piecesById.get(placement.pieceId);
                 if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
                 const transform = getPlacementTransform(placement, options, tileX, tileY);
                 return renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat);
             }).join('');
 
-            const pageNumber = row * layout.tileColumns + column + 1;
+            const pageNumber = sheetIndex + 1;
             const printableX = options.margins.left;
             const printableY = options.margins.top;
             const printableRight = printableX + layout.printableWidthMm;
@@ -119,7 +176,7 @@ export function exportPatternPrintPageSvgs(
                 [printableX + 2, printableBottom - 2],
                 [printableRight - 2, printableBottom - 2]
             ].map(([x, y]) => `M ${format(x - 2)} ${format(y)} h 4 M ${format(x)} ${format(y - 2)} v 4`).join(' ');
-            const joinGuides = [
+            const joinGuides = layout.compactSheets ? '' : [
                 ...(column > 0 ? [`M ${format(printableX + options.tileOverlapMm / 2)} ${format(printableY)} V ${format(printableBottom)}`] : []),
                 ...(column < layout.tileColumns - 1 ? [`M ${format(printableRight - options.tileOverlapMm / 2)} ${format(printableY)} V ${format(printableBottom)}`] : []),
                 ...(row > 0 ? [`M ${format(printableX)} ${format(printableY + options.tileOverlapMm / 2)} H ${format(printableRight)}`] : []),
@@ -129,10 +186,10 @@ export function exportPatternPrintPageSvgs(
                 ? `<path data-role="tile-join" d="${joinGuides}" fill="none" stroke="#59665f" stroke-width="0.25" stroke-dasharray="1.5 1.5"/>`
                 : '';
             const scaleCheck = `<g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(scaleX)} ${format(scaleY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(scaleX)} ${format(scaleY - 1)} v 2 M ${format(scaleX + SCALE_CHECK_LENGTH_MM)} ${format(scaleY - 1)} v 2"/><text x="${format(scaleX)}" y="${format(scaleY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g>`;
-            const tileLabel = `<text x="${format(printableRight)}" y="${format(scaleY + 4)}" text-anchor="end" fill="#172321" font-size="3">Sheet ${pageNumber} · row ${row + 1}, column ${column + 1}</text>`;
+            const tileLabel = `<text x="${format(printableRight)}" y="${format(scaleY + 4)}" text-anchor="end" fill="#172321" font-size="3">${layout.compactSheets ? `Sheet ${pageNumber} · compact fragments` : `Sheet ${pageNumber} · row ${row + 1}, column ${column + 1}`}</text>`;
             const contentClip = `<defs><clipPath id="tile-content"><rect x="${format(printableX)}" y="${format(printableY)}" width="${format(layout.printableWidthMm)}" height="${format(layout.printableHeightMm)}"/></clipPath></defs>`;
-            pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${format(layout.pageWidthMm)}mm" height="${format(layout.pageHeightMm)}mm" viewBox="0 0 ${format(layout.pageWidthMm)} ${format(layout.pageHeightMm)}"><title>Pattern print sheet ${pageNumber}</title><rect width="100%" height="100%" fill="#ffffff"/>${contentClip}<g clip-path="url(#tile-content)">${contents}</g>${joinLine}<path data-role="registration" d="${registration}" fill="none" stroke="#74837d" stroke-width="0.25"/>${scaleCheck}${verticalScale}${tileLabel}</svg>`);
-        }
+            const registrationMarks = layout.compactSheets ? '' : `<path data-role="registration" d="${registration}" fill="none" stroke="#74837d" stroke-width="0.25"/>`;
+            pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${format(layout.pageWidthMm)}mm" height="${format(layout.pageHeightMm)}mm" viewBox="0 0 ${format(layout.pageWidthMm)} ${format(layout.pageHeightMm)}"><title>Pattern print sheet ${pageNumber}</title><rect width="100%" height="100%" fill="#ffffff"/>${contentClip}<g clip-path="url(#tile-content)">${contents}</g>${joinLine}${registrationMarks}${scaleCheck}${verticalScale}${tileLabel}</svg>`);
     }
     return pages;
 }

@@ -48,6 +48,22 @@ export type PatternPrintLayout = {
     layoutHeightMm: number;
     placements: PrintPiecePlacement[];
     invalidPieces: InvalidPrintPiece[];
+    compactSheets?: CompactPrintFragment[][];
+};
+
+export type CompactPrintFragment = {
+    placementIndex: number;
+    index: number;
+    count: number;
+    sourceX: number;
+    sourceY: number;
+    width: number;
+    height: number;
+    x: number;
+    y: number;
+    previousJoin?: number;
+    nextJoin?: number;
+    splitAxis?: 'x' | 'y';
 };
 
 type PrintItem = {
@@ -59,7 +75,7 @@ type PrintItem = {
     height: number;
 };
 
-type Rect = { x: number; y: number; width: number; height: number };
+export type Rect = { x: number; y: number; width: number; height: number };
 type InternalPlacement = PrintPiecePlacement & { packedWidth: number; packedHeight: number };
 type PackedCandidate = {
     placements: InternalPlacement[];
@@ -116,7 +132,7 @@ function pruneFreeRects(rectangles: Rect[]): Rect[] {
     return result;
 }
 
-function splitFreeRectangles(freeRects: Rect[], used: Rect): Rect[] {
+export function splitFreeRectangles(freeRects: Rect[], used: Rect): Rect[] {
     const split: Rect[] = [];
     for (const free of freeRects) {
         if (!intersects(free, used)) {

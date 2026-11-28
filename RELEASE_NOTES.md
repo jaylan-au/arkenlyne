@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added an experimental compact print layout that packs overlapping piece fragments onto fewer sheets.
 - Added an optional mirrored half-outline mode for pattern pieces, including mirrored internal details.
 - Added unique editable names for drawn design elements, shown in canvas labels and expression suggestions; names cannot match the element ID format.
 
