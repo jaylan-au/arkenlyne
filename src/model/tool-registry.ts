@@ -30,6 +30,7 @@ import {
     ToolTranslatedCopy,
     ToolStitchingMarkPolyline
 } from "./tools";
+import { ToolImageReference } from "./image-reference-tool";
 import { ToolLineSegment } from "./line-tools";
 
 /** Creates the built-in drawing tools in the order they appear in the tool library. */
@@ -44,6 +45,7 @@ export function createDefaultDrawingTools(): DrawingTool[] {
         new ToolPointAtCentroid('TPAC'),
         new ToolTextAtPoint('TTAP'),
         new ToolPrintedMarkerPoint('TPMP'),
+        new ToolImageReference('TIMR'),
         new ToolPointDeltaXY('TPDXY'),
         new ToolPointAtAngleAndDistance('TPAAD'),
         new ToolPointTangentToArcEnd('TPTAE'),

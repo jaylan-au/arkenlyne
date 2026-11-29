@@ -47,6 +47,12 @@ sections can be collapsed.
 Keep the source geometry on the canvas: pattern pieces are defined from it later. If the drawing
 gets difficult to navigate, use **Find Element** or **Zoom to fit all**.
 
+Use **Image Reference** in the **Images** tool category to add an SVG or bitmap as a tracing guide.
+The image is placed below the design on the **Reference Images** layer. Select it on the canvas to
+edit its X/Y position and uniform scale in **Property Inspector**. Images are not included in
+pattern-piece boundaries or internal features. The **Fade (%)** setting defaults to `50` to make
+the image less distracting; increase it to fade the image further.
+
 ## Reuse Measurements
 
 Use **Parameters** for measurements that should be named, reused, or easy to adjust in one place.

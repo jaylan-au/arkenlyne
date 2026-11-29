@@ -2,7 +2,7 @@ import { Component, h } from 'preact';
 import { DrawingToolParameter, ToolInputParameterType, DrawnDesignElement, DesignElement, DesignLayer, DesignStyle, LineStyleDescriptor, TransformOperationElement } from '../../model/model';
 import { ValueExpression } from '../../model/value-expression';
 import type { ExpressionBuilderContext } from '../../model/engine';
-import { ReferencePoint2D } from '../../model/shapes';
+import { ImageReference2D, ReferencePoint2D } from '../../model/shapes';
 import { ToolTranslatedCopy } from '../../model/tools';
 import { ModalDialog } from './modal-dialog';
 import { ExpressionBuilderModal } from './expression-builder-modal';
@@ -478,6 +478,7 @@ export class PropertyInspector extends Component<{
         const hasDependants = (designServices?.designElementGraph.getDependants(selectedElement.id).length ?? 0) > 0;
         const deleteTooltip = 'Cannot delete this element because other elements depend on it.';
         const localStyle = selectedElement.localStyle;
+        const isImageReference = selectedElement.outputShape instanceof ImageReference2D;
 
         return (
             <div class="property-inspector-root" ref={element => { this.inspectorRoot = element ?? undefined; }}>
@@ -618,7 +619,7 @@ export class PropertyInspector extends Component<{
                     </div>
                 </div>
 
-                {!isMissingTool && <div class="inspector-section">
+                {!isMissingTool && !isImageReference && <div class="inspector-section">
                     <div class="section-header">Style</div>
                     <div class="section-content element-style-controls">
                         <label class="param-label" for="design-element-style">Design style</label>

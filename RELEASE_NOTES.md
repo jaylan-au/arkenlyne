@@ -5,6 +5,8 @@
 ### Added
 
 - Added marker types and independent orientation angles to printed markers.
+- Added image references that can be positioned and uniformly scaled beneath design elements.
+- Added a 50% default fade setting for image references.
 - Added a New File option to the file menu.
 - Added an optional design line style for pattern-piece boundaries.
 - Added the design name before the sheet number on printed pattern pages.

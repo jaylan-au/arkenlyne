@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
+import { Arc2D, CubicBezier2D, ImageReference2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
 import { GeometryUtils, Point2D, Transform2D } from './geometry';
 
 describe('Arc endpoint geometry', () => {
@@ -13,6 +13,27 @@ describe('Arc endpoint geometry', () => {
         expect(endPoint.x).toBeCloseTo(3);
         expect(endPoint.y).toBeCloseTo(9);
         expect(GeometryUtils.arcEndTangentAngleD(90, sweepDirection)).toBe(expectedTangent);
+    });
+
+    describe('Image reference geometry', () => {
+        it('uses the top-left point and scaled image dimensions for bounds', () => {
+            const image = new ImageReference2D('data:image/png;base64,abc', 40, 20, 10, 15, 2);
+            const bounds = image.getBoundingBox();
+            expect(bounds.min).toEqual(new Point2D(10, 15));
+            expect(bounds.max).toEqual(new Point2D(90, 55));
+            expect(image.opacity).toBe(0.5);
+        });
+
+        it('transforms its bounds with rigid transforms', () => {
+            const image = new ImageReference2D('data:image/png;base64,abc', 10, 5, 0, 0, 1)
+                .transformed(Transform2D.rotationAround(new Point2D(0, 0), 90));
+            const bounds = image.getBoundingBox();
+            expect(bounds.min.x).toBeCloseTo(-5);
+            expect(bounds.min.y).toBeCloseTo(0);
+            expect(bounds.max.x).toBeCloseTo(0);
+            expect(bounds.max.y).toBeCloseTo(10);
+            expect(image.fade).toBe(50);
+        });
     });
 });
 

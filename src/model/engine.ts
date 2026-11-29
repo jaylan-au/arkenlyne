@@ -4,7 +4,7 @@ import { DrawingTool } from "./model";
 import { createDefaultDrawingTools } from "./tool-registry";
 import { buildShapeSvgOutput } from "./engine/shape-svg";
 import { createTransformedCopies } from "./engine/transform-copies";
-import { ReferencePoint2D, Shape2D } from "./shapes";
+import { ImageReference2D, ReferencePoint2D, Shape2D } from "./shapes";
 import { BoundingBox2D, Point2D } from "./geometry";
 import { ValueExpression } from "./value-expression";
 import { PatternPiecePreviewLayer } from "./engine/pattern-piece-preview-layer";
@@ -1388,6 +1388,7 @@ export class PatternEngine {
         }
         this.updateDesignElementSelectableClass(element.id, elementGroup);
         this.renderedElementGroups.set(element.id, elementGroup);
+        if (element.outputShape instanceof ImageReference2D) elementGroup.back();
         const labelOffset = appConfig.features.draggableReferencePointLabels
             ? element.referencePointLabelOffset
             : new Point2D();

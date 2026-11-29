@@ -1,7 +1,7 @@
 import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
-import { Point2D } from "./geometry";
-import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, getArcEndpoints, Line2D, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D, Text2D } from "./shapes";
+import { Point2D, Transform2D } from "./geometry";
+import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, getArcEndpoints, ImageReference2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
@@ -51,6 +51,25 @@ export function restoreDesignValue(value: any, elementsById: Map<string, DesignE
 }
 
 export function serializeOutputShape(shape: Shape2D | undefined): Record<string, any> | undefined {
+    if (shape instanceof ImageReference2D) {
+        return {
+            type: 'ImageReference',
+            intrinsicWidth: shape.intrinsicWidth,
+            intrinsicHeight: shape.intrinsicHeight,
+            x: shape.x,
+            y: shape.y,
+            scale: shape.scale,
+            fade: shape.fade,
+            transform: {
+                a: shape.transform.a,
+                b: shape.transform.b,
+                c: shape.transform.c,
+                d: shape.transform.d,
+                e: shape.transform.e,
+                f: shape.transform.f
+            }
+        };
+    }
     if (shape instanceof StitchingMarksPath2D) {
         return {
             type: 'StitchingMarksPath',
@@ -124,6 +143,28 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         ? new Point2D(value.x, value.y)
         : undefined;
     const center = point(data?.center);
+    if (data?.type === 'ImageReference' &&
+        [data.intrinsicWidth, data.intrinsicHeight, data.x, data.y, data.scale].every(Number.isFinite) &&
+        data.intrinsicWidth > 0 && data.intrinsicHeight > 0 && data.scale > 0) {
+        const transformData = data.transform;
+        const transform = transformData &&
+            ['a', 'b', 'c', 'd', 'e', 'f'].every(key => Number.isFinite(transformData[key]))
+            ? new Transform2D(
+                transformData.a, transformData.b, transformData.c,
+                transformData.d, transformData.e, transformData.f
+            )
+            : new Transform2D(1, 0, 0, 1, 0, 0);
+        return new ImageReference2D(
+            '',
+            data.intrinsicWidth,
+            data.intrinsicHeight,
+            data.x,
+            data.y,
+            data.scale,
+            Number.isFinite(data.fade) && data.fade >= 0 && data.fade <= 100 ? data.fade : 50,
+            transform
+        );
+    }
     if (data?.type === 'StitchingMarksPath' && Array.isArray(data.markCenters) &&
         Number.isFinite(data.radius) && data.radius > 0) {
         const markCenters = data.markCenters.map(point);

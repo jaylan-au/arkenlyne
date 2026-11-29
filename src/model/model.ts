@@ -3,7 +3,7 @@ import type { DesignBoard } from "./design-file";
 import type { DesignServicesContainer } from "./design-services";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
 import { Point2D, BoundingBox2D } from "./geometry";
-import { Arc2D, Circle2D, getShapeBoundingBox, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, getShapeBoundingBox, ImageReference2D, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import { getParameterTextTemplateReferences, getParameterValuesFromScope, resolveParameterTextTemplate } from "./text-templates";
 
@@ -211,12 +211,13 @@ export class IdPrefixGenerator {
 
 export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeof ToolInputParameterType];
 
-export type DrawnDesignElementOutputShapeType = 'Arc' | 'Bezier' | 'Circle' | 'Group' | 'Line' | 'Point' | 'Polyline' | 'Text';
+export type DrawnDesignElementOutputShapeType = 'Arc' | 'Bezier' | 'Circle' | 'Group' | 'ImageReference' | 'Line' | 'Point' | 'Polyline' | 'Text';
 
 export function getDrawnDesignElementOutputShapeType(shape: Shape2D | undefined): DrawnDesignElementOutputShapeType | undefined {
     if (shape instanceof Arc2D) return 'Arc';
     if (isBezierPathShape(shape)) return 'Bezier';
     if (shape instanceof Circle2D) return 'Circle';
+    if (shape instanceof ImageReference2D) return 'ImageReference';
     if (shape instanceof Line2D) return 'Line';
     if (shape instanceof Polyline2D) return 'Polyline';
     if (shape instanceof ReferencePoint2D) return 'Point';

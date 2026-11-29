@@ -122,7 +122,10 @@ describe('PatternEngine design element clicks', () => {
         engine.loadTools();
 
         expect(engine.getToolLibrary().map(tool => tool.id)).toEqual([
-            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT', 'TPA', 'TPAC', 'TTAP', 'TPMP', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL', 'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TLSEG', 'TACRA', 'TA3P', 'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL', 'TSMP'
+            'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT',
+            'TPA', 'TPAC', 'TTAP', 'TPMP', 'TIMR', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL',
+            'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TLSEG', 'TACRA', 'TA3P',
+            'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL', 'TSMP'
         ]);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TCB')).toBeInstanceOf(ToolCubicBezier);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TA3P')).toBeInstanceOf(ToolArcFrom3Points);
@@ -135,6 +138,7 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TTAP')).toBeInstanceOf(ToolTextAtPoint);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TPMP')).toBeInstanceOf(ToolPrintedMarkerPoint);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TIMR')?.name).toBe('Image Reference');
     });
 
     it('selects a drawn design element in single design-element selection mode', () => {

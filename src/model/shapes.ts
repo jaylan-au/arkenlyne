@@ -419,6 +419,71 @@ export class ShapeGroup2D extends Shape2D {
     }
 }
 
+export class ImageReference2D extends Shape2D {
+    constructor(
+        public readonly dataUrl: string,
+        public readonly intrinsicWidth: number,
+        public readonly intrinsicHeight: number,
+        public readonly x: number,
+        public readonly y: number,
+        public readonly scale: number,
+        public readonly fade = 50,
+        public readonly transform = new Transform2D(1, 0, 0, 1, 0, 0)
+    ) {
+        super();
+    }
+
+    public get opacity(): number {
+        return 1 - this.fade / 100;
+    }
+
+    public getBoundingBox(): BoundingBox2D {
+        const width = this.intrinsicWidth * this.scale;
+        const height = this.intrinsicHeight * this.scale;
+        const corners = [
+            new Point2D(this.x, this.y),
+            new Point2D(this.x + width, this.y),
+            new Point2D(this.x, this.y + height),
+            new Point2D(this.x + width, this.y + height)
+        ].map(point => this.transform.applyToPoint(point));
+        return new BoundingBox2D(
+            new Point2D(Math.min(...corners.map(point => point.x)), Math.min(...corners.map(point => point.y))),
+            new Point2D(Math.max(...corners.map(point => point.x)), Math.max(...corners.map(point => point.y)))
+        );
+    }
+
+    public createSvgOutput(): G {
+        const output = SVG().group();
+        const image = output.image(this.dataUrl)
+            .move(this.x, this.y)
+            .size(this.intrinsicWidth * this.scale, this.intrinsicHeight * this.scale)
+            .attr({
+                opacity: this.opacity,
+                "pointer-events": "all",
+                "data-design-element-selection-target": "true"
+            });
+        if (this.transform.a !== 1 || this.transform.b !== 0 || this.transform.c !== 0 ||
+            this.transform.d !== 1 || this.transform.e !== 0 || this.transform.f !== 0) {
+            image.attr("transform", `matrix(${this.transform.a} ${this.transform.b} ${this.transform.c} ${this.transform.d} ${this.transform.e} ${this.transform.f})`);
+        }
+        return output;
+    }
+
+    public transformed(transform: Transform2D): ImageReference2D {
+        assertRigidTransform(transform);
+        return new ImageReference2D(
+            this.dataUrl,
+            this.intrinsicWidth,
+            this.intrinsicHeight,
+            this.x,
+            this.y,
+            this.scale,
+            this.fade,
+            this.transform.then(transform)
+        );
+    }
+}
+
 export class Circle2D extends Shape2D {
     center: Point2D;
     radius: number;

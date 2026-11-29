@@ -2,6 +2,8 @@ import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '.
 import { DrawnDesignElement, DrawingTool, DrawingToolParameter, DesignStyle, ToolInputParameterType } from '../model/model';
 import { ReferencePoint2D } from '../model/shapes';
 import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateAndRotate, ToolTranslateCopy } from '../model/tools';
+import { REFERENCE_IMAGE_LAYER_NAME, ToolImageReference } from '../model/image-reference-tool';
+import { importImageReferenceFile } from './image-reference-import';
 
 export type ToolCreationSession = {
     tool: DrawingTool;
@@ -36,6 +38,11 @@ export class ToolCreationController {
 
     start = (tool: DrawingTool) => {
         this.engine.cancelDesignAreaSelection();
+        if (tool instanceof ToolImageReference) {
+            this.callbacks.setSession(undefined);
+            this.selectImageFile(tool);
+            return;
+        }
         const referenceParameters = tool.getToolParameters().filter(
             parameter => parameter.inputType === ToolInputParameterType.REFERENCEPOINT
         );
@@ -79,6 +86,49 @@ export class ToolCreationController {
                 ? this.beginNextSingleElementSelection
                 : this.beginNextDesignElementsSelection);
     };
+
+    private selectImageFile(tool: ToolImageReference): void {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*,.svg,.bmp';
+        input.onchange = () => {
+            const file = input.files?.[0];
+            if (file) void this.createImageReference(tool, file);
+        };
+        input.click();
+    }
+
+    private async createImageReference(tool: ToolImageReference, file: File): Promise<void> {
+        try {
+            const imported = await importImageReferenceFile(file);
+            const element = this.engine.startNewDesignElement(
+                tool,
+                this.engine.currentDesignBoard
+            ) as DrawnDesignElement;
+            const rawName = imported.name.replace(/\.[^.]+$/, '').trim() || 'Image Reference';
+            const fileName = /^[A-Z]-\d+$/i.test(rawName) ? `Image ${rawName}` : rawName;
+            let elementName = fileName;
+            let suffix = 2;
+            while (this.engine.currentDesignFile?.designElements.some(candidate =>
+                candidate instanceof DrawnDesignElement &&
+                candidate.name?.trim().toLowerCase() === elementName.toLowerCase()
+            )) {
+                elementName = `${fileName} (${suffix++})`;
+            }
+            this.engine.setDrawnDesignElementName(element.id, elementName);
+            element.setInputParameterValue('ImageData', imported.dataUrl, false);
+            element.setInputParameterValue('ImageWidth', imported.widthMm, false);
+            element.setInputParameterValue('ImageHeight', imported.heightMm, false);
+            if (!this.engine.currentDesignFile?.layers.some(layer => layer.layerName === REFERENCE_IMAGE_LAYER_NAME)) {
+                this.engine.saveDesignLayer(REFERENCE_IMAGE_LAYER_NAME);
+            }
+            this.engine.assignDesignLayer(element, REFERENCE_IMAGE_LAYER_NAME);
+            this.engine.applyDataChange(element);
+            this.callbacks.onCreated(element);
+        } catch (error) {
+            this.callbacks.onError(error instanceof Error ? error.message : 'Could not add the image reference.');
+        }
+    }
 
     updateCreationParameter = (paramId: string, value: any) => {
         const session = this.callbacks.getSession();
@@ -213,6 +263,13 @@ export class ToolCreationController {
     }
 
     private applyDefaultLayer(element: DrawnDesignElement): void {
+        if (element.drawingTool instanceof ToolImageReference) {
+            if (!this.engine.currentDesignFile?.layers.some(layer => layer.layerName === REFERENCE_IMAGE_LAYER_NAME)) {
+                this.engine.saveDesignLayer(REFERENCE_IMAGE_LAYER_NAME);
+            }
+            this.engine.assignDesignLayer(element, REFERENCE_IMAGE_LAYER_NAME);
+            return;
+        }
         const layer = this.engine.currentDesignFile?.layers.find(
             item => item.layerName === this.callbacks.getDefaultLayerName()
         );
