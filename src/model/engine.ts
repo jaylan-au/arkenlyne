@@ -497,6 +497,7 @@ export class PatternEngine {
         const selectionMode = this.activeDesignAreaSelection;
         const selectedInBox = this.designServices.designElements.filter((element): element is DrawnDesignElement => {
             if (!(element instanceof DrawnDesignElement) || !element.outputShape) return false;
+            if (!this.isDesignElementLayerVisible(element)) return false;
             if (selectionMode && (!selectionMode.allowMultiple || !this.isDesignElementSelectable(element))) return false;
 
             const node = this.renderedElementGroups.get(element.id)?.node;
@@ -752,10 +753,11 @@ export class PatternEngine {
     }
 
     private updateRenderedLayerVisibility(element: DrawnDesignElement): void {
+        const visible = this.isDesignElementLayerVisible(element);
         this.renderedElementGroups.get(element.id)?.attr(
             "visibility",
-            this.isDesignElementLayerVisible(element) ? "visible" : "hidden"
-        );
+            visible ? "visible" : "hidden"
+        ).attr("display", visible ? "inline" : "none");
     }
 
     public setDrawnDesignElementName(id: string, name: string): DrawnDesignElement {
@@ -1080,6 +1082,7 @@ export class PatternEngine {
         const selection = this.activeDesignAreaSelection;
         return !!selection &&
             element instanceof DrawnDesignElement &&
+            this.isDesignElementLayerVisible(element) &&
             (selection.mode === DesignAreaSelectMode.DESIGN_ELEMENTS
                 ? !!element.outputShape
                 : element.hasReferencePoint()) &&
@@ -1379,7 +1382,9 @@ export class PatternEngine {
         const elementGroup = this.primaryGroup.group()
             .attr("data-design-element-id", element.id);
         elementGroup.addClass("design-element");
-        elementGroup.attr("visibility", this.isDesignElementLayerVisible(element) ? "visible" : "hidden");
+        const visible = this.isDesignElementLayerVisible(element);
+        elementGroup.attr("visibility", visible ? "visible" : "hidden")
+            .attr("display", visible ? "inline" : "none");
         if (this.selectedDesignElement?.id === element.id) {
             elementGroup.addClass("design-element-selected");
         }

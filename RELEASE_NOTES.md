@@ -26,6 +26,8 @@
 
 ### Fixed
 
+- Hidden-layer elements no longer block canvas selection of visible elements underneath.
+
 ## 1.2.0 - 2026-11-22
 
 ### Added

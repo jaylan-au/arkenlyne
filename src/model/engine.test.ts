@@ -1222,9 +1222,13 @@ describe('PatternEngine design layers', () => {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
         engine.currentDesignFile = designFile;
         const visibility: string[] = [];
-        (engine as any).renderedElementGroups = new Map([[element.id, {
-            attr: (_name: string, value: string) => visibility.push(value)
-        }]]);
+        const elementGroup = {
+            attr(name: string, value: string) {
+                if (name === 'visibility' || name === 'display') visibility.push(`${name}:${value}`);
+                return this;
+            }
+        };
+        (engine as any).renderedElementGroups = new Map([[element.id, elementGroup]]);
         (engine as any).renderDesignElement = () => {
             throw new Error('Layer changes must not rerender or reorder design elements.');
         };
@@ -1233,7 +1237,11 @@ describe('PatternEngine design layers', () => {
         expect(engine.setDesignLayerVisibility('Draft', true)).toBe(true);
         expect(engine.deleteDesignLayer('Temporary')).toBe(true);
 
-        expect(visibility).toEqual(['hidden', 'visible', 'visible']);
+        expect(visibility).toEqual([
+            'visibility:hidden', 'display:none',
+            'visibility:visible', 'display:inline',
+            'visibility:visible', 'display:inline'
+        ]);
         expect(element.designLayers).toEqual([hiddenLayer]);
         expect(designFile.layers).toEqual([hiddenLayer]);
     });
@@ -1276,6 +1284,26 @@ describe('PatternEngine design layers', () => {
 
         expect(engine.selectDesignElement(element)).toBe(true);
         expect(engine.selectedDesignElements).toEqual([element]);
+    });
+
+    it('excludes hidden-layer elements from canvas area selection', () => {
+        const hiddenLayer = new DesignLayer({ layerName: 'Hidden', visible: false });
+        const hiddenElement = new DrawnDesignElement({ id: 'hidden', designLayers: [hiddenLayer] });
+        const visibleElement = new DrawnDesignElement({ id: 'visible' });
+        hiddenElement.outputShape = new Arc2D(new Point2D(0, 0), 1, 0, 90);
+        visibleElement.outputShape = new Arc2D(new Point2D(0, 0), 1, 0, 90);
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer({ designElements: [hiddenElement, visibleElement] });
+        engine.selectedDesignElements = [];
+        (engine as any).renderedElementGroups = new Map(
+            [hiddenElement, visibleElement].map(element => [
+                element.id,
+                { node: { getBBox: () => ({ x: 0, y: 0, width: 1, height: 1 }) }, addClass: () => {} }
+            ])
+        );
+
+        expect(engine.selectDesignElementsInBox({ minX: 0, minY: 0, maxX: 1, maxY: 1 }))
+            .toEqual([visibleElement]);
     });
 });
 
