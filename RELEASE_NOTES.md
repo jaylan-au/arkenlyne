@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.0 - 2026-11-29
+
 ### Added
 
 - Added marker types and independent orientation angles to printed markers.
