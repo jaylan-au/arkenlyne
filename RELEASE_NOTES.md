@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added marker types and independent orientation angles to printed markers.
 - Added a New File option to the file menu.
 - Added an optional design line style for pattern-piece boundaries.
 - Added the design name before the sheet number on printed pattern pages.

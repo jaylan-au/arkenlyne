@@ -302,7 +302,7 @@ export function renderPatternPieceFeatureSvg(
     if (feature.kind === 'text') return `<g${roleAttribute}${styleAttribute}>${textSvg}</g>`;
 
     const marker = shape as ShapeGroup2D;
-    const lines = [marker.shapes.get('Horizontal'), marker.shapes.get('Vertical')]
+    const lines = Array.from(marker.shapes.values())
         .filter((line): line is Line2D => line instanceof Line2D)
         .map(line => `M ${format(line.start.x)} ${format(line.start.y)} L ${format(line.end.x)} ${format(line.end.y)}`)
         .join(' ');

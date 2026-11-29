@@ -208,7 +208,8 @@ describe('PatternEngine design element clicks', () => {
     it('uses the documented printed marker defaults and rejects invalid size', () => {
         const tool = new ToolPrintedMarkerPoint('TPMP');
         expect(tool.toolParameters.map(parameter => [parameter.id, parameter.defaultValue])).toEqual([
-            ['At', undefined], ['MarkerSize', 5], ['Label', ''], ['LabelAngle', 0], ['OffsetX', 0], ['OffsetY', 0]
+            ['At', undefined], ['MarkerSize', 5], ['MarkerType', 0], ['MarkerAngle', 0],
+            ['Label', ''], ['LabelAngle', 0], ['OffsetX', 0], ['OffsetY', 0]
         ]);
         expect(() => tool.execute(new DrawnDesignElement({ id: 'invalid-marker' }), {
             At: new ReferencePoint2D(new Point2D(0, 0)),
@@ -218,6 +219,52 @@ describe('PatternEngine design element clicks', () => {
             OffsetX: 0,
             OffsetY: 0
         })).toThrow(/positive marker size/);
+    });
+
+    it.each([
+        [1, [['Horizontal', -8, 0, 0, 0], ['ArrowUpper', -2, -2, 0, 0], ['ArrowLower', -2, 2, 0, 0]]],
+        [2, [['Horizontal', -4, 0, 4, 0], ['ArrowUpper', -2, -2, 0, 0], ['ArrowLower', -2, 2, 0, 0],
+            ['OpposingArrowUpper', 2, -2, 0, 0], ['OpposingArrowLower', 2, 2, 0, 0]]],
+        [3, [['Horizontal', -8, 0, 0, 0], ['ArrowUpper', -2, -2, 0, 0], ['ArrowLower', -2, 2, 0, 0],
+            ['Vertical', 0, -4, 0, 4]]]
+    ])('creates marker type %i at the offset point and rotates only its lines', (markerType, expectedLines) => {
+        const output = new ToolPrintedMarkerPoint('TPMP').execute(new DrawnDesignElement({ id: 'marker' }), {
+            At: new ReferencePoint2D(new Point2D(10, 20)),
+            MarkerSize: 8, MarkerType: markerType, MarkerAngle: 90,
+            Label: 'Label', LabelAngle: 15, OffsetX: 3, OffsetY: -2
+        }) as ShapeGroup2D;
+        expect(output.shapes.size).toBe(expectedLines.length + 1);
+        for (const [name, x1, y1, x2, y2] of expectedLines) {
+            const line = output.shapes.get(name as string) as Line2D;
+            expect(line.start.x).toBeCloseTo(13 - (y1 as number));
+            expect(line.start.y).toBeCloseTo(18 + (x1 as number));
+            expect(line.end.x).toBeCloseTo(13 - (y2 as number));
+            expect(line.end.y).toBeCloseTo(18 + (x2 as number));
+        }
+        const label = output.shapes.get('Label') as Text2D;
+        expect(label.position).toEqual(new Point2D(19, 12));
+        expect(label.rotationD).toBe(15);
+    });
+
+    it('rotates a cross and rejects unsupported marker types or angles', () => {
+        const tool = new ToolPrintedMarkerPoint('TPMP');
+        const element = new DrawnDesignElement({ id: 'marker' });
+        const inputs = {
+            At: new ReferencePoint2D(new Point2D(0, 0)), MarkerSize: 8,
+            Label: '', LabelAngle: 0, OffsetX: 0, OffsetY: 0
+        };
+        const cross = tool.execute(element, { ...inputs, MarkerAngle: 45 }) as ShapeGroup2D;
+        expect((cross.shapes.get('Horizontal') as Line2D).end.x).toBeCloseTo(Math.sqrt(8));
+        expect((cross.shapes.get('Horizontal') as Line2D).end.y).toBeCloseTo(Math.sqrt(8));
+        const expressionMarker = tool.execute(element, {
+            ...inputs, MarkerType: new ValueExpression('1 + 1'), MarkerAngle: new ValueExpression('45 * 2')
+        }) as ShapeGroup2D;
+        expect(expressionMarker.shapes.get('OpposingArrowUpper')).toBeInstanceOf(Line2D);
+        expect((expressionMarker.shapes.get('Horizontal') as Line2D).end.y).toBeCloseTo(4);
+        for (const markerType of [-1, 4, 1.5, null]) {
+            expect(() => tool.execute(element, { ...inputs, MarkerType: markerType })).toThrow(/Marker type/);
+        }
+        expect(() => tool.execute(element, { ...inputs, MarkerAngle: Infinity })).toThrow(/marker angle/);
     });
 
     it('preserves event listeners when design services are reset', () => {

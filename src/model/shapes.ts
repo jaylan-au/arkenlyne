@@ -762,7 +762,7 @@ export class ReferencePoint2D extends Shape2D {
 export function isPrintedMarkerPointShape(shape: Shape2D | undefined): shape is ShapeGroup2D {
     return shape instanceof ShapeGroup2D &&
         shape.shapes.get("Horizontal") instanceof Line2D &&
-        shape.shapes.get("Vertical") instanceof Line2D &&
+        (shape.shapes.get("Vertical") instanceof Line2D || shape.shapes.get("ArrowUpper") instanceof Line2D) &&
         shape.shapes.get("Label") instanceof Text2D;
 }
 

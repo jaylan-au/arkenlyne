@@ -860,6 +860,10 @@ describe('PatternPieceElement persistence', () => {
             toolLibrary: [new ToolPointAbsolute('TPA'), new ToolPrintedMarkerPoint('TPMP'), new ToolTranslatedCopy('TTRANSLATED')]
         }));
         const restoredMarker = restored.designElements.find(element => element.id === marker.id) as DrawnDesignElement;
+        expect(restoredMarker.inputParameters).toEqual(expect.arrayContaining([
+            expect.objectContaining({ id: 'MarkerType', value: 0 }),
+            expect.objectContaining({ id: 'MarkerAngle', value: 0 })
+        ]));
         const restoredPiece = restored.designElements.find(element => element instanceof PatternPieceElement) as PatternPieceElement;
         const item = restoredPiece.features[0].pathItems[0];
         expect(item).toMatchObject({ elementId: marker.id, kind: 'marker', element: restoredMarker });
@@ -881,6 +885,32 @@ describe('PatternPieceElement persistence', () => {
         const copiedShape = restoredCopy.outputShape as ShapeGroup2D;
         expect((copiedShape.shapes.get('Label') as Text2D).text).toBe('Place here');
         expect((copiedShape.shapes.get('Horizontal') as Line2D).start).toEqual(new Point2D(21, 18));
+
+        for (const type of [1, 2, 3]) {
+            restoredMarker.inputParameters.find(input => input.id === 'MarkerType')!.value = type;
+            restoredMarker.inputParameters.find(input => input.id === 'MarkerAngle')!.value = 90;
+            restoredMarker.executeOrderedUpdate(false);
+            const roundTrip = DesignFile.fromJSONForLoad(restored.toJSONForSave(), new DesignServicesContainer({
+                toolLibrary: [new ToolPointAbsolute('TPA'), new ToolPrintedMarkerPoint('TPMP'), new ToolTranslatedCopy('TTRANSLATED')]
+            }));
+            const roundTripMarker = roundTrip.designElements.find(element => element.id === marker.id) as DrawnDesignElement;
+            const roundTripPiece = roundTrip.designElements.find(element => element instanceof PatternPieceElement) as PatternPieceElement;
+            expect(roundTripMarker.inputParameters).toEqual(expect.arrayContaining([
+                expect.objectContaining({ id: 'MarkerType', value: type }),
+                expect.objectContaining({ id: 'MarkerAngle', value: 90 })
+            ]));
+            const markerShape = roundTripMarker.outputShape as ShapeGroup2D;
+            const markerLabel = markerShape.shapes.get('Label') as Text2D;
+            vi.spyOn(markerLabel, 'createSvgOutput').mockReturnValue({
+                node: { querySelector: () => ({ outerHTML: '<text>Place here</text>' }) }
+            } as any);
+            expect(validatePatternPieceFeaturePath([roundTripPiece.features[0].pathItems[0]]).valid).toBe(true);
+            const markerSvg = renderPatternPieceFeatureSvg(getPatternPiecePreviewPaths(roundTripPiece).features[0]);
+            expect(markerSvg).toContain('M 14 17 L 13 18');
+            expect(markerSvg).toContain('M 12 17 L 13 18');
+            if (type === 2) expect(markerSvg).toContain('M 14 19 L 13 18');
+            if (type === 3) expect(markerSvg).toContain('M 15 18 L 11 18');
+        }
     });
 
     it('restores Bézier path kinds and referenced curve geometry', () => {
