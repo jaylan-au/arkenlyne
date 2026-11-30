@@ -1,0 +1,1435 @@
+{
+  "formatVersion": 2,
+  "toolVersions": {
+    "TPA": 1,
+    "TPDXY": 1,
+    "TACRA": 1,
+    "TLSEG": 2,
+    "TSMP": 1
+  },
+  "designName": "Lesson 3 AirTag keychain",
+  "layers": [],
+  "styles": [
+    {
+      "styleName": "Outline",
+      "styleDescriptor": {
+        "lineWidth": 0.5,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      }
+    },
+    {
+      "styleName": "Guide",
+      "styleDescriptor": {
+        "lineWidth": 0.25,
+        "lineColor": "#888888",
+        "dashStyle": "3 2"
+      }
+    },
+    {
+      "styleName": "Cutout",
+      "styleDescriptor": {
+        "lineWidth": 0.5,
+        "lineColor": "#d32f2f",
+        "dashStyle": ""
+      }
+    },
+    {
+      "styleName": "Stitch",
+      "styleDescriptor": {
+        "lineWidth": 0.35,
+        "lineColor": "#1976d2",
+        "dashStyle": ""
+      }
+    }
+  ],
+  "elementLabelFontFormat": {
+    "type": "sans-serif",
+    "sizeMm": 1.5,
+    "color": "#172321"
+  },
+  "textElementFontFormat": {
+    "type": "sans-serif",
+    "sizeMm": 5,
+    "color": "#172321"
+  },
+  "referencePointMarkerSizeRatio": 2,
+  "referencePointMarkerStrokeWidth": 0.4,
+  "referencePointLeaderLineWidth": 0.4,
+  "autoSaveIntervalMinutes": 10,
+  "printedOutputOptions": {
+    "pageSize": "A4",
+    "customPageWidthMm": 210,
+    "customPageHeightMm": 297,
+    "margins": {
+      "top": 10,
+      "bottom": 10,
+      "left": 10,
+      "right": 10
+    },
+    "tileOverlapMm": 10,
+    "tilingOrder": "width-first",
+    "layoutAlgorithm": "maxrects",
+    "packingGapMm": 5,
+    "printPieceCopies": true,
+    "allowLargePatternPieceGaps": true
+  },
+  "assemblyInstructions": [],
+  "assemblyNotes": "",
+  "designBoards": [
+    {
+      "id": "board-tutorial",
+      "boardName": "Board 1",
+      "idPrefix": "A"
+    }
+  ],
+  "designElements": [
+    {
+      "type": "design-parameter-element",
+      "id": "2",
+      "name": "length",
+      "description": "",
+      "orderInDesign": 0,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "20",
+        "orderInDesign": 0
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "3",
+      "name": "tagDiameter",
+      "description": "",
+      "orderInDesign": 1,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "32",
+        "orderInDesign": 1
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "4",
+      "name": "clearance",
+      "description": "",
+      "orderInDesign": 2,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "1",
+        "orderInDesign": 2
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "5",
+      "name": "border",
+      "description": "",
+      "orderInDesign": 3,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "8",
+        "orderInDesign": 3
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "1",
+      "name": "radius",
+      "description": "",
+      "orderInDesign": 4,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "params.tagDiameter / 2 + params.clearance + params.border",
+        "orderInDesign": 4
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "6",
+      "name": "holeDiameter",
+      "description": "",
+      "orderInDesign": 5,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "6",
+        "orderInDesign": 5
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "7",
+      "name": "windowInset",
+      "description": "",
+      "orderInDesign": 6,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "3",
+        "orderInDesign": 6
+      }
+    },
+    {
+      "type": "design-parameter-element",
+      "id": "8",
+      "name": "stitchInset",
+      "description": "",
+      "orderInDesign": 7,
+      "valueExpression": {
+        "type": "value-expression",
+        "expression": "4",
+        "orderInDesign": 7
+      }
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-1",
+      "name": "Origin",
+      "orderInDesign": 8,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPA",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 0,
+        "y": 0
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 0,
+          "y": 0
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "X",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "Y",
+          "inputType": "NUMBER",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-2",
+      "name": "Left centre",
+      "orderInDesign": 9,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 25,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 25,
+          "y": 25
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-1"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius",
+            "orderInDesign": 9
+          }
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius",
+            "orderInDesign": 9
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-3",
+      "name": "Right centre",
+      "orderInDesign": 10,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 45,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 45,
+          "y": 25
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.length",
+            "orderInDesign": 10
+          }
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-4",
+      "name": "Top left",
+      "orderInDesign": 11,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 25,
+        "y": 0
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 25,
+          "y": 0
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "-params.radius",
+            "orderInDesign": 11
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-5",
+      "name": "Top right",
+      "orderInDesign": 12,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 45,
+        "y": 0
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 45,
+          "y": 0
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-3"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "-params.radius",
+            "orderInDesign": 12
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-6",
+      "name": "Bottom right",
+      "orderInDesign": 13,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 45,
+        "y": 50
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 45,
+          "y": 50
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-3"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius",
+            "orderInDesign": 13
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-7",
+      "name": "Bottom left",
+      "orderInDesign": 14,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 25,
+        "y": 50
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 25,
+          "y": 50
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius",
+            "orderInDesign": 14
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-8",
+      "name": "Left cap",
+      "orderInDesign": 15,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TACRA",
+      "designStyleName": "Outline",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 25,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Arc",
+        "center": {
+          "x": 25,
+          "y": 25
+        },
+        "radius": 25,
+        "startAngleD": 90,
+        "endAngleD": 270,
+        "sweepDirection": 1,
+        "isFullCircle": false
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Center",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "Radius",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius",
+            "orderInDesign": 15
+          }
+        },
+        {
+          "id": "StartAngle",
+          "inputType": "NUMBER",
+          "value": 90
+        },
+        {
+          "id": "EndAngle",
+          "inputType": "NUMBER",
+          "value": 270
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-9",
+      "name": "Right cap",
+      "orderInDesign": 16,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TACRA",
+      "designStyleName": "Outline",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 45,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Arc",
+        "center": {
+          "x": 45,
+          "y": 25
+        },
+        "radius": 25,
+        "startAngleD": 270,
+        "endAngleD": 90,
+        "sweepDirection": 1,
+        "isFullCircle": false
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Center",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-3"
+          }
+        },
+        {
+          "id": "Radius",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius",
+            "orderInDesign": 16
+          }
+        },
+        {
+          "id": "StartAngle",
+          "inputType": "NUMBER",
+          "value": 270
+        },
+        {
+          "id": "EndAngle",
+          "inputType": "NUMBER",
+          "value": 90
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-10",
+      "name": "Top edge",
+      "orderInDesign": 17,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TLSEG",
+      "designStyleName": "Outline",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 35,
+        "y": 0
+      },
+      "outputShape": {
+        "type": "Polyline",
+        "start": {
+          "x": 25,
+          "y": 0
+        },
+        "end": {
+          "x": 45,
+          "y": 0
+        },
+        "segments": [
+          {
+            "type": "Line",
+            "start": {
+              "x": 25,
+              "y": 0
+            },
+            "end": {
+              "x": 45,
+              "y": 0
+            }
+          }
+        ]
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Start",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-4"
+          }
+        },
+        {
+          "id": "End",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-5"
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-11",
+      "name": "Bottom edge",
+      "orderInDesign": 18,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TLSEG",
+      "designStyleName": "Outline",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 35,
+        "y": 50
+      },
+      "outputShape": {
+        "type": "Polyline",
+        "start": {
+          "x": 45,
+          "y": 50
+        },
+        "end": {
+          "x": 25,
+          "y": 50
+        },
+        "segments": [
+          {
+            "type": "Line",
+            "start": {
+              "x": 45,
+              "y": 50
+            },
+            "end": {
+              "x": 25,
+              "y": 50
+            }
+          }
+        ]
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Start",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-6"
+          }
+        },
+        {
+          "id": "End",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-7"
+          }
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-12",
+      "name": "Spine",
+      "orderInDesign": 19,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TLSEG",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 35,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Polyline",
+        "start": {
+          "x": 25,
+          "y": 25
+        },
+        "end": {
+          "x": 45,
+          "y": 25
+        },
+        "segments": [
+          {
+            "type": "Line",
+            "start": {
+              "x": 25,
+              "y": 25
+            },
+            "end": {
+              "x": 45,
+              "y": 25
+            }
+          }
+        ]
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Start",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "End",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-3"
+          }
+        }
+      ]
+    },
+    {
+      "type": "pattern-piece-element",
+      "id": "A-13",
+      "name": "Capsule",
+      "description": "Printable pattern piece",
+      "orderInDesign": 20,
+      "boardId": "board-tutorial",
+      "boundarySegments": [
+        {
+          "elementId": "A-8",
+          "kind": "arc",
+          "direction": "forward"
+        },
+        {
+          "elementId": "A-10",
+          "kind": "polyline",
+          "direction": "forward"
+        },
+        {
+          "elementId": "A-9",
+          "kind": "arc",
+          "direction": "forward"
+        },
+        {
+          "elementId": "A-11",
+          "kind": "polyline",
+          "direction": "forward"
+        }
+      ],
+      "boundaryStyleName": "Outline",
+      "quantity": 1,
+      "visible": true,
+      "includeInPrint": true,
+      "allowCompactionSlicing": false,
+      "translationX": 0,
+      "translationY": 0,
+      "seamAllowanceEnabled": false,
+      "seamAllowanceMm": 0,
+      "seamAllowanceCornerRadiusMm": 0,
+      "seamAllowanceStyleName": "Black",
+      "mirrorCopy": false,
+      "features": [
+        {
+          "id": "feature-1",
+          "styleName": "Guide",
+          "pathItems": [
+            {
+              "elementId": "A-12",
+              "kind": "polyline",
+              "direction": "forward"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-14",
+      "name": "Hole centre",
+      "orderInDesign": 21,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TPDXY",
+      "designStyleName": "Guide",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 59,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Point",
+        "point": {
+          "x": 59,
+          "y": 25
+        },
+        "pointRadius": 4
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "From",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-3"
+          }
+        },
+        {
+          "id": "DeltaX",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.radius - params.border - params.holeDiameter / 2",
+            "orderInDesign": 21
+          }
+        },
+        {
+          "id": "DeltaY",
+          "inputType": "NUMBER",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-15",
+      "name": "Keyring hole",
+      "orderInDesign": 22,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TACRA",
+      "designStyleName": "Cutout",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 59,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Arc",
+        "center": {
+          "x": 59,
+          "y": 25
+        },
+        "radius": 3,
+        "startAngleD": 0,
+        "endAngleD": 360,
+        "sweepDirection": 1,
+        "isFullCircle": true
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Center",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-14"
+          }
+        },
+        {
+          "id": "Radius",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.holeDiameter / 2",
+            "orderInDesign": 22
+          }
+        },
+        {
+          "id": "StartAngle",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "EndAngle",
+          "inputType": "NUMBER",
+          "value": 360
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-16",
+      "name": "Tag window",
+      "orderInDesign": 23,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TACRA",
+      "designStyleName": "Cutout",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 25,
+        "y": 25
+      },
+      "outputShape": {
+        "type": "Arc",
+        "center": {
+          "x": 25,
+          "y": 25
+        },
+        "radius": 13,
+        "startAngleD": 0,
+        "endAngleD": 360,
+        "sweepDirection": 1,
+        "isFullCircle": true
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Center",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "Radius",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.tagDiameter / 2 - params.windowInset",
+            "orderInDesign": 23
+          }
+        },
+        {
+          "id": "StartAngle",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "EndAngle",
+          "inputType": "NUMBER",
+          "value": 360
+        }
+      ]
+    },
+    {
+      "type": "drawn-design-element",
+      "id": "A-17",
+      "name": "Stitch line",
+      "orderInDesign": 24,
+      "boardId": "board-tutorial",
+      "drawingToolId": "TSMP",
+      "designStyleName": "Stitch",
+      "referencePointLabelOffset": {
+        "x": 0,
+        "y": 0
+      },
+      "referencePoint": {
+        "x": 25,
+        "y": 46
+      },
+      "outputShape": {
+        "type": "StitchingMarksPath",
+        "markCenters": [
+          {
+            "x": 21.9937517042709,
+            "y": 45.78370686822795
+          },
+          {
+            "x": 19.04943015699586,
+            "y": 45.13928296994533
+          },
+          {
+            "x": 16.22768645611812,
+            "y": 44.08000301592813
+          },
+          {
+            "x": 13.586646676125383,
+            "y": 42.627687480336164
+          },
+          {
+            "x": 11.180714508936612,
+            "y": 40.8122531132184
+          },
+          {
+            "x": 9.05945058343491,
+            "y": 38.671096675031094
+          },
+          {
+            "x": 7.266551548930909,
+            "y": 36.24832458783419
+          },
+          {
+            "x": 5.838949952769745,
+            "y": 33.59384437184765
+          },
+          {
+            "x": 4.8060534540139415,
+            "y": 30.76233658318028
+          },
+          {
+            "x": 4.189139044902774,
+            "y": 27.81212843014145
+          },
+          {
+            "x": 4.000914758729749,
+            "y": 24.803992270902544
+          },
+          {
+            "x": 4.24525789266934,
+            "y": 21.799893742671088
+          },
+          {
+            "x": 4.917135137991377,
+            "y": 18.86171531009686
+          },
+          {
+            "x": 6.002706262928516,
+            "y": 16.04998152697859
+          },
+          {
+            "x": 7.47960921239752,
+            "y": 13.422612270045798
+          },
+          {
+            "x": 9.317420751706594,
+            "y": 11.033729627384517
+          },
+          {
+            "x": 11.478283165289632,
+            "y": 8.932543018824969
+          },
+          {
+            "x": 13.91768410088356,
+            "y": 7.1623355140817
+          },
+          {
+            "x": 16.58537349486862,
+            "y": 5.7595722298297005
+          },
+          {
+            "x": 19.426398690709572,
+            "y": 4.753149172153314
+          },
+          {
+            "x": 22.382236427734846,
+            "y": 4.163797997722291
+          },
+          {
+            "x": 25.392021150350644,
+            "y": 4
+          },
+          {
+            "x": 28.40863328106593,
+            "y": 4
+          },
+          {
+            "x": 31.42524541178122,
+            "y": 4
+          },
+          {
+            "x": 34.44185754249651,
+            "y": 4
+          },
+          {
+            "x": 37.458469673211795,
+            "y": 4
+          },
+          {
+            "x": 40.47508180392708,
+            "y": 4
+          },
+          {
+            "x": 43.491693934642356,
+            "y": 4
+          },
+          {
+            "x": 46.507009583117,
+            "y": 4.054143079921666
+          },
+          {
+            "x": 49.489985337699295,
+            "y": 4.485614031435276
+          },
+          {
+            "x": 52.380470331300494,
+            "y": 5.339667915093774
+          },
+          {
+            "x": 55.11892246376763,
+            "y": 6.598711779544921
+          },
+          {
+            "x": 57.648931412439836,
+            "y": 8.23681014474295
+          },
+          {
+            "x": 59.918380647896186,
+            "y": 10.220219255872685
+          },
+          {
+            "x": 61.8805210003715,
+            "y": 12.508082182626369
+          },
+          {
+            "x": 63.49493366207405,
+            "y": 15.053270445242795
+          },
+          {
+            "x": 64.72836278818741,
+            "y": 17.803354830362824
+          },
+          {
+            "x": 65.5554005455206,
+            "y": 20.70168539852981
+          },
+          {
+            "x": 65.95901049725191,
+            "y": 23.68855843588666
+          },
+          {
+            "x": 65.93087854238382,
+            "y": 26.702446311628094
+          },
+          {
+            "x": 65.47158418078504,
+            "y": 29.681264906948968
+          },
+          {
+            "x": 64.59058857587223,
+            "y": 32.56365250728141
+          },
+          {
+            "x": 63.30603966083248,
+            "y": 35.29023381347714
+          },
+          {
+            "x": 61.644398303070375,
+            "y": 37.80484303413158
+          },
+          {
+            "x": 59.63989322764803,
+            "y": 40.05568086414777
+          },
+          {
+            "x": 57.333815927938424,
+            "y": 41.99638151653852
+          },
+          {
+            "x": 54.773670087871324,
+            "y": 43.58696782730979
+          },
+          {
+            "x": 52.012193037117314,
+            "y": 44.79467475888916
+          },
+          {
+            "x": 49.10626939659301,
+            "y": 45.59462433846764
+          },
+          {
+            "x": 46.11575929247927,
+            "y": 45.970338127966514
+          },
+          {
+            "x": 43.0996727842917,
+            "y": 46
+          },
+          {
+            "x": 40.08306065357641,
+            "y": 46
+          },
+          {
+            "x": 37.06644852286112,
+            "y": 46
+          },
+          {
+            "x": 34.049836392145835,
+            "y": 46
+          },
+          {
+            "x": 31.033224261430547,
+            "y": 46
+          },
+          {
+            "x": 28.016612130715288,
+            "y": 46
+          },
+          {
+            "x": 25,
+            "y": 46
+          }
+        ],
+        "radius": 0.5
+      },
+      "localStyle": {
+        "lineWidth": 1,
+        "lineColor": "#000000",
+        "dashStyle": ""
+      },
+      "inputParameters": [
+        {
+          "id": "Sources",
+          "inputType": "DESIGN_ELEMENTS",
+          "value": [
+            {
+              "type": "design-element-reference",
+              "id": "A-8"
+            },
+            {
+              "type": "design-element-reference",
+              "id": "A-9"
+            }
+          ]
+        },
+        {
+          "id": "Centroid",
+          "inputType": "REFERENCEPOINT",
+          "value": {
+            "type": "design-element-reference",
+            "id": "A-2"
+          }
+        },
+        {
+          "id": "Offset",
+          "inputType": "NUMBER",
+          "value": {
+            "type": "value-expression",
+            "expression": "params.stitchInset",
+            "orderInDesign": 24
+          }
+        },
+        {
+          "id": "CornerRadius",
+          "inputType": "NUMBER",
+          "value": 0
+        },
+        {
+          "id": "Closed",
+          "inputType": "BOOLEAN",
+          "value": true
+        },
+        {
+          "id": "StitchMarkSize",
+          "inputType": "NUMBER",
+          "value": 1
+        },
+        {
+          "id": "StitchMarkPitch",
+          "inputType": "NUMBER",
+          "value": 3
+        },
+        {
+          "id": "GapFirst",
+          "inputType": "BOOLEAN",
+          "value": true
+        },
+        {
+          "id": "ForceGapLast",
+          "inputType": "BOOLEAN",
+          "value": false
+        },
+        {
+          "id": "ForceWholeStitches",
+          "inputType": "BOOLEAN",
+          "value": true
+        },
+        {
+          "id": "ForceStitchAdjustmentCount",
+          "inputType": "NUMBER",
+          "value": -1
+        }
+      ]
+    }
+  ]
+}
