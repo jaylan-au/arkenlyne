@@ -576,7 +576,13 @@ export class DesignFile {
             ).map(element => element.id));
         for (const id of unavailableTransformIds) unavailableElementIds.add(id);
 
-        orderedRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
+        // Pieces only consume geometry, so restore them last; otherwise a piece ordered before a
+        // marker it references sees an unexecuted source shape and fails validation.
+        const restoreRecords = [
+            ...orderedRecords.filter(({ element }) => element.type !== 'pattern-piece-element'),
+            ...orderedRecords.filter(({ element }) => element.type === 'pattern-piece-element')
+        ];
+        restoreRecords.forEach(({ element }: { element: any; originalOrder: number }) => {
             const restoredElement = elementsById.get(element.id);
             if (restoredElement instanceof PatternPieceElement) {
                 const restorePathItems = (items: PatternPiecePathItem[]) => items.map(item => {

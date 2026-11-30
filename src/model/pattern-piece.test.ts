@@ -811,6 +811,7 @@ describe('PatternPieceElement persistence', () => {
         const services = new DesignServicesContainer({ toolLibrary: [pointTool, markerTool, copyTool] });
         const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
         const file = new DesignFile({ designServices: services, designBoards: [board] }, false);
+        const piece = file.addPatternPieceElement('Marked piece', board);
         const anchor = new DrawnDesignElement({
             id: 'marker-anchor',
             designBoard: board,
@@ -849,7 +850,6 @@ describe('PatternPieceElement persistence', () => {
         });
         file.addDesignElement(copy);
         copy.executeOrderedUpdate(false);
-        const piece = file.addPatternPieceElement('Marked piece', board);
         piece.features = [marker, copy].map((element, index) => ({
             id: `marker-feature-${index}`,
             pathItems: [{ elementId: element.id, kind: 'marker', direction: 'forward', element }]
