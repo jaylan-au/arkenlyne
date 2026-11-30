@@ -18,7 +18,17 @@ design-file actions.
 | **Pieces** | Define cut boundaries and internal details for printable parts. |
 | **Print** | Compare layouts, preview tiled pages, and export output. |
 
-![The Design workspace, with the canvas, categorized tool palette, navigation, and property inspector.]( /guide-images/design-workspace.png )
+![The light-theme Design workspace, numbered to identify its main controls.](/guide-images/design-workspace.png)
+
+The numbered markers identify:
+
+1. **Main navigation** — switch between Setup, Parameters, Design, Pieces, and Print; open file actions from the menu.
+2. **Drawing canvas** — view and edit the design geometry.
+3. **Tool Palette** — choose categorized construction tools.
+4. **Property Inspector** — edit the selected element; it shows a prompt when nothing is selected.
+5. **Design toolbar** — set the ID prefix, default style, and default layer for new elements.
+6. **Layers** — show or hide groups of design elements.
+7. **Find Element** — search by element ID or name.
 
 On **Design**, the canvas occupies the main workspace. The floating **Tool Palette** groups
 construction operations by category; hover a tool to read its name and description. Drag the palette
@@ -154,6 +164,8 @@ ordered instructions and design notes. The PDF uses the page size and margins co
 and continues onto additional pages as needed. Assembly steps can also use placeholders such as
 <code v-pre>{{params.waist}}</code>; their values are substituted when the PDF is generated, not in
 the editor.
+
+![The Assembly Instructions editor, with the current pattern pieces listed beside the steps and design notes.](/guide-images/assembly-instructions.png)
 
 ## Preview and Export
 
