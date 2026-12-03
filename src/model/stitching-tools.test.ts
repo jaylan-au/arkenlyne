@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Point2D } from "./geometry";
-import { DrawnDesignElement } from "./model";
+import { DesignBoard, DesignFile, DesignServicesContainer, DrawnDesignElement } from "./model";
 import { restoreOutputShape, serializeOutputShape } from "./model-serialization";
+import { ToolCubicBezier } from "./bezier-tools";
+import { ToolOffsetPolyLine } from "./offset-tools";
+import { ToolPointAbsolute } from "./point-tools";
+import { ToolCatmullRomSpline } from "./spline-tools";
 import { ToolStitchingMarkPolyline } from "./stitching-tools";
 import { ReferencePoint2D, StitchingMarksPath2D } from "./shapes";
 
@@ -142,5 +146,75 @@ describe("ToolStitchingMarkPolyline", () => {
         expect(() => element.executeOrderedUpdate()).not.toThrow();
         expect(element.outputShape).toBeUndefined();
         expect(element.localError).toContain("adjustment count");
+    });
+
+    it("loads path tools with incomplete point inputs as element-local errors", () => {
+        const pointTool = new ToolPointAbsolute("TPA");
+        const offsetTool = new ToolOffsetPolyLine("TOPL");
+        const stitchingTool = new ToolStitchingMarkPolyline("TSMP");
+        const splineTool = new ToolCatmullRomSpline("TCR");
+        const bezierTool = new ToolCubicBezier("TCB");
+        const services = new DesignServicesContainer({
+            toolLibrary: [pointTool, offsetTool, stitchingTool, splineTool, bezierTool]
+        });
+        const board = new DesignBoard({ boardName: "Main", idPrefix: "A" });
+        const file = new DesignFile({ designName: "Single-point stitching path", designServices: services, designBoards: [board] });
+        const point = new DrawnDesignElement({
+            id: "A-1",
+            designBoard: board,
+            designServices: services,
+            drawingTool: services.toolLibrary.find(tool => tool.id === "TPA"),
+            inputParameters: [{ id: "X", value: 0 }, { id: "Y", value: 0 }]
+        });
+        point.executeOrderedUpdate(false);
+        file.addDesignElement(point);
+        const addInvalidElement = (
+            id: string,
+            drawingTool: ToolOffsetPolyLine | ToolStitchingMarkPolyline | ToolCatmullRomSpline | ToolCubicBezier,
+            inputParameters: { id: string; value: any }[]
+        ) => file.addDesignElement(new DrawnDesignElement({
+            id,
+            designBoard: board,
+            designServices: services,
+            drawingTool,
+            inputParameters
+        }));
+        addInvalidElement("A-2", offsetTool, [
+            { id: "Sources", value: [point] },
+            { id: "Centroid", value: new ReferencePoint2D(new Point2D(1, 1)) }
+        ]);
+        addInvalidElement("A-3", stitchingTool, [
+            { id: "Sources", value: [point] },
+            { id: "Centroid", value: new ReferencePoint2D(new Point2D(1, 1)) }
+        ]);
+        addInvalidElement("A-4", splineTool, [
+            { id: "Points", value: [point] },
+            { id: "Tension", value: 0.5 }
+        ]);
+        addInvalidElement("A-5", bezierTool, []);
+
+        const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer({
+            toolLibrary: [
+                new ToolPointAbsolute("TPA"),
+                new ToolOffsetPolyLine("TOPL"),
+                new ToolStitchingMarkPolyline("TSMP"),
+                new ToolCatmullRomSpline("TCR"),
+                new ToolCubicBezier("TCB")
+            ]
+        }));
+        const invalidElements = restored.designElements.filter(
+            (element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && element.id !== "A-1"
+        );
+
+        expect(invalidElements).toHaveLength(4);
+        expect(invalidElements.every(element => element.outputShape === undefined)).toBe(true);
+        expect(invalidElements.every(element => !!element.localError)).toBe(true);
+        expect(invalidElements.map(element => element.localError)).toEqual([
+            "At least two distinct base points or one arc are required.",
+            "At least two distinct base points or one arc are required.",
+            "At least two design elements with reference points are required to create a Catmull-Rom spline.",
+            "Four reference points are required to create a cubic Bézier curve."
+        ]);
     });
 });

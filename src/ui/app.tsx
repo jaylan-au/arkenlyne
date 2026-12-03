@@ -27,6 +27,11 @@ export { loadAutosavePreference } from './app-support/autosave-preference';
 
 export const RECOVERABLE_ERROR_EVENT = 'pattern-cad:recoverable-error';
 
+type DesignActivationResult = {
+    missingTools: string[];
+    elementErrors: { id: string; name?: string; drawingToolId: string; message: string }[];
+};
+
 declare global {
     interface Window {
         patternCad?: ReturnType<typeof createBrowserAgentApi>;
@@ -497,9 +502,11 @@ export class App extends Component<
         try {
             const json = await this.autosaveStore.load(candidate.key);
             if (!json) throw new Error('This saved design is no longer available.');
-            this.activateDesignFromJSON(json);
+            const result = this.activateDesignFromJSON(json);
             this.setState({ isAutosaveManagerOpen: false, restoreCandidate: undefined });
-            this.showToast(`Restored ${candidate.designName}.`, 'success');
+            if (!this.showDesignLoadWarnings(`Restored ${candidate.designName}`, result)) {
+                this.showToast(`Restored ${candidate.designName}.`, 'success');
+            }
         } catch (error) {
             this.showToast(error instanceof Error ? `Could not restore saved design: ${error.message}` : 'Could not restore saved design.', 'error');
         }
@@ -546,19 +553,30 @@ export class App extends Component<
         const templateJson = appConfig.splash.templateDesignJson;
         if (!templateJson) return;
         try {
-            const missingTools = this.activateDesignFromJSON(templateJson, appConfig.splash.templateDesignName);
-            if (missingTools.length) {
-                this.showToast(`Loaded template with unavailable tools preserved: ${missingTools.join(', ')}`, 'error');
-            }
+            const result = this.activateDesignFromJSON(templateJson, appConfig.splash.templateDesignName);
+            this.showDesignLoadWarnings('Loaded template', result);
         } catch (error) {
             this.setState({ splashError: error instanceof Error ? error.message : 'Could not load the template design.' });
         }
     };
 
-    activateDesignFromJSON = (json: string, fallbackDesignName?: string): string[] => {
+    activateDesignFromJSON = (json: string, fallbackDesignName?: string): DesignActivationResult => {
         const designFile = this.props.patternEngine.loadDesignFileFromJSON(json);
         if (!designFile.designName?.trim()) {
             designFile.designName = fallbackDesignName?.trim() || createShortDesignName();
+        }
+        const elementErrors = designFile.designElements
+            .filter((element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && !!element.localError
+            )
+            .map(element => ({
+                id: element.id,
+                name: element.name,
+                drawingToolId: element.drawingToolId,
+                message: element.localError!
+            }));
+        if (elementErrors.length) {
+            console.error(`Design "${designFile.designName}" loaded with element errors.`, elementErrors);
         }
         syncElementLabelCss(this.props.patternEngine);
         this.pendingParameterIds.clear();
@@ -574,20 +592,29 @@ export class App extends Component<
             this.resetAutosaveTimer();
             route('/design', true);
         });
-        return designFile.missingDrawingToolIds;
+        return { missingTools: designFile.missingDrawingToolIds, elementErrors };
     };
+
+    private showDesignLoadWarnings(label: string, result: DesignActivationResult): boolean {
+        const warnings = [];
+        if (result.elementErrors.length) warnings.push(`${result.elementErrors.length} design element error(s)`);
+        if (result.missingTools.length) {
+            warnings.push(`unavailable tools preserved: ${result.missingTools.join(', ')}`);
+        }
+        if (!warnings.length) return false;
+        const consoleHint = result.elementErrors.length ? '; see console for details' : '';
+        this.showToast(`${label}; ${warnings.join('; ')}${consoleHint}.`, 'error');
+        return true;
+    }
 
     handleJSONFileLoad = async (file?: File) => {
         if (!file) return;
         try {
             const json = await file.text();
-            const missingTools = this.activateDesignFromJSON(json, getFilenameWithoutExtension(file.name));
-            this.showToast(
-                missingTools.length
-                    ? `Loaded ${file.name}; unavailable tools preserved: ${missingTools.join(', ')}`
-                    : `Loaded ${file.name}`,
-                missingTools.length ? 'error' : 'success'
-            );
+            const result = this.activateDesignFromJSON(json, getFilenameWithoutExtension(file.name));
+            if (!this.showDesignLoadWarnings(`Loaded ${file.name}`, result)) {
+                this.showToast(`Loaded ${file.name}`, 'success');
+            }
         } catch (error) {
             this.setState({ isFileDropActive: false });
             this.showToast(error instanceof Error ? error.message : 'Could not load the design file.', 'error');

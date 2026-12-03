@@ -7,7 +7,7 @@ import {
     ToolInputParameterType
 } from "./model";
 import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D } from "./shapes";
-import { ToolOffsetPolyLine } from "./offset-tools";
+import { ToolOffsetPolyLine, validatePolylineSources } from "./offset-tools";
 
 type PathSegment = Line2D | Arc2D;
 
@@ -134,6 +134,10 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
         }));
     }
 
+    public validateCreationInputParameters(inputParameters: Record<string, any>): string | undefined {
+        return validatePolylineSources(inputParameters.Sources);
+    }
+
     public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
         const sources = this.resolveInputParameterValue(inputParameters.Sources, "Sources", designElement.id);
         const centroid = this.resolveInputParameterValue(inputParameters.Centroid, "Centroid", designElement.id);
@@ -158,7 +162,7 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
             !Number.isFinite(pitch) || pitch <= 0 ||
             typeof gapFirst !== "boolean" || typeof forceGapLast !== "boolean" ||
             typeof forceWholeStitches !== "boolean") {
-            throw new Error("Ordered base points or arcs, an offset direction point, and valid stitch measurements are required.");
+            throw new DrawingToolLocalError("Ordered base points or arcs, an offset direction point, and valid stitch measurements are required.");
         }
 
         const pathBuilder = new ToolOffsetPolyLine("TOPL", { designServices: this.designServices });

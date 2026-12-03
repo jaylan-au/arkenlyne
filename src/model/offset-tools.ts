@@ -1,6 +1,30 @@
-import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from "./model";
+import { DrawingTool, DrawingToolLocalError, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from "./model";
 import { Shape2D, ReferencePoint2D, Arc2D, Line2D, Polyline2D } from "./shapes";
 import { Point2D } from "./geometry";
+
+export function validatePolylineSources(sources: unknown): string | undefined {
+    if (!Array.isArray(sources)) return "Ordered base points or arcs are required.";
+    const points: Point2D[] = [];
+    let hasArc = false;
+    for (const source of sources) {
+        const shape = source instanceof DrawnDesignElement ? source.outputShape : source;
+        if (shape instanceof ReferencePoint2D) {
+            if (!Number.isFinite(shape.point.x) || !Number.isFinite(shape.point.y)) {
+                return "Base reference point coordinates must be finite.";
+            }
+            points.push(shape.point);
+        } else if (shape instanceof Arc2D && !shape.isFullCircle) {
+            hasArc = true;
+        } else {
+            return "Base elements must be reference points or non-full-circle arcs.";
+        }
+    }
+    if (hasArc) return undefined;
+    const hasDistinctPoints = points.some((point, index) =>
+        points.slice(index + 1).some(other => Math.hypot(point.x - other.x, point.y - other.y) > 1e-8)
+    );
+    return hasDistinctPoints ? undefined : "At least two distinct base points or one arc are required.";
+}
 
 export class ToolOffsetPolyLine extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
@@ -53,6 +77,10 @@ export class ToolOffsetPolyLine extends DrawingTool {
         }));
     }
 
+    public validateCreationInputParameters(inputParameters: Record<string, any>): string | undefined {
+        return validatePolylineSources(inputParameters.Sources);
+    }
+
     public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
         const sources = this.resolveInputParameterValue(inputParameters.Sources, "Sources", designElement.id);
         const centroid = this.resolveInputParameterValue(inputParameters.Centroid, "Centroid", designElement.id);
@@ -63,11 +91,13 @@ export class ToolOffsetPolyLine extends DrawingTool {
         const closed = inputParameters.Closed === undefined
             ? true
             : this.resolveInputParameterValue(inputParameters.Closed, "Closed", designElement.id);
+        const sourceError = validatePolylineSources(sources);
+        if (sourceError) throw new DrawingToolLocalError(sourceError);
         if (!Array.isArray(sources) || sources.length < 1 || !(centroid instanceof ReferencePoint2D) ||
             !Number.isFinite(offset) || !Number.isFinite(startOffset) || !Number.isFinite(endOffset) ||
             !Number.isFinite(cornerRadius) || typeof closed !== "boolean" ||
             startOffset < 0 || endOffset < 0 || cornerRadius < 0) {
-            throw new Error("Ordered base points or arcs, a centroid reference point, and finite offsets are required.");
+            throw new DrawingToolLocalError("Ordered base points or arcs, a centroid reference point, and finite offsets are required.");
         }
 
         const baseSegments: (Line2D | Arc2D)[] = [];
@@ -123,7 +153,9 @@ export class ToolOffsetPolyLine extends DrawingTool {
             currentPointFromReferencePoint = false;
         }
 
-        if (baseSegments.length === 0) throw new Error("At least two distinct base points or one arc are required.");
+        if (baseSegments.length === 0) {
+            throw new DrawingToolLocalError("At least two distinct base points or one arc are required.");
+        }
         const basePointAt = (segment: Line2D | Arc2D, atEnd: boolean): Point2D => {
             if (segment instanceof Line2D) return atEnd ? segment.end : segment.start;
             const angle = (atEnd ? segment.endAngleD : segment.startAngleD) * Math.PI / 180;

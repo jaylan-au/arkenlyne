@@ -124,3 +124,56 @@ describe('design route rendering', () => {
         expect(refreshDesignElementRendering).toHaveBeenCalledOnce();
     });
 });
+
+describe('recoverable design load errors', () => {
+    it('logs invalid elements and exposes an error toast after loading the rest of the design', () => {
+        const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
+        vi.stubGlobal('localStorage', storage);
+        vi.stubGlobal('window', { localStorage: storage, location: { pathname: '/design', search: '?nosplash=1' } });
+        vi.stubGlobal('document', { documentElement: { dataset: {} } });
+
+        const element = new DrawnDesignElement({ id: 'A-1', drawingToolId: 'TOPL' });
+        element.localError = 'At least two distinct base points or one arc are required.';
+        const designFile = {
+            designName: 'Recoverable errors',
+            designElements: [element],
+            missingDrawingToolIds: []
+        };
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadDesignFileFromJSON = vi.fn(() => {
+            engine.currentDesignFile = designFile as unknown as DesignFile;
+            return designFile as unknown as DesignFile;
+        });
+        const app = new App({ patternEngine: engine });
+        app.setState = ((update: any, callback?: () => void) => {
+            app.state = { ...app.state, ...(typeof update === 'function' ? update(app.state, app.props) : update) };
+            callback?.();
+        }) as typeof app.setState;
+        vi.spyOn(app as any, 'resetAutosaveTimer').mockImplementation(() => {});
+        app.showToast = vi.fn();
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+            const result = app.activateDesignFromJSON('{}');
+
+            expect(result.elementErrors).toEqual([{
+                id: 'A-1',
+                name: undefined,
+                drawingToolId: 'TOPL',
+                message: element.localError
+            }]);
+            expect(consoleError).toHaveBeenCalledWith(
+                'Design "Recoverable errors" loaded with element errors.',
+                result.elementErrors
+            );
+            expect((app as any).showDesignLoadWarnings('Loaded broken.json', result)).toBe(true);
+            expect(app.showToast).toHaveBeenCalledWith(
+                'Loaded broken.json; 1 design element error(s); see console for details.',
+                'error'
+            );
+        } finally {
+            consoleError.mockRestore();
+        }
+    });
+});

@@ -278,6 +278,24 @@ export class ToolCreationController {
 
     private createElement = (session: ToolCreationSession) => {
         try {
+            const inputParameters = Object.fromEntries([
+                ...session.referenceParameters.map((parameter, index) => [
+                    parameter.id,
+                    session.referenceSelections[index]
+                ]),
+                ...session.singleElementParameters.map((parameter, index) => [
+                    parameter.id,
+                    session.singleElementSelections[index]
+                ]),
+                ...session.elementParameters.map((parameter, index) => [
+                    parameter.id,
+                    session.elementSelections[index] ?? []
+                ]),
+                ...Object.entries(session.creationValues ?? {})
+            ]);
+            const validationError = session.tool.validateCreationInputParameters(inputParameters);
+            if (validationError) throw new Error(validationError);
+
             const referenceValues = session.referenceSelections.map(selection => {
                 if (!selection) return undefined;
                 if (selection instanceof DrawnDesignElement) return selection;

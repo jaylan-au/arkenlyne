@@ -446,6 +446,10 @@ export abstract class DrawingTool {
      */
     public abstract execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D;
 
+    public validateCreationInputParameters(_inputParameters: Record<string, any>): string | undefined {
+        return undefined;
+    }
+
     /**
      * Initializes the input parameters required by the drawing tool. Returns an array of DesignInputParameter objects, with default values if applicable.
      * Override this method in derived classes if custom initialization of input parameters is needed.
