@@ -1,4 +1,4 @@
-import { DrawingTool, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from "./model";
+import { DrawingTool, DrawingToolLocalError, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from "./model";
 import { Shape2D, ReferencePoint2D, Arc2D, Polyline2D } from "./shapes";
 import { Point2D, GeometryUtils } from "./geometry";
 
@@ -326,9 +326,14 @@ export class ToolFilletBetweenLines extends DrawingTool {
             throw new Error("Both line points, the corner point, and fillet radius are required.");
         }
 
-        const arc = Arc2D.fromArcTypeR2D(
-            GeometryUtils.filletBetweenLines(pointA.point, corner.point, pointC.point, radius)
-        );
+        let arc: Arc2D;
+        try {
+            arc = Arc2D.fromArcTypeR2D(
+                GeometryUtils.filletBetweenLines(pointA.point, corner.point, pointC.point, radius)
+            );
+        } catch (error) {
+            throw new DrawingToolLocalError(error instanceof Error ? error.message : "Could not create the fillet.");
+        }
         designElement.setReferencePoint(arc.center);
         designElement.setOutputShape(arc);
         return arc;

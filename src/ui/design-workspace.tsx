@@ -33,6 +33,7 @@ export type DesignWorkspaceProps = {
     onLayerChange: (layer: DesignLayer | undefined) => void;
     onDesignFileSettingsChange: () => void;
     onElementDelete: (element: DrawnDesignElement) => void;
+    onOpenElementInInspector: (element: DrawnDesignElement) => void;
     canDeleteTransformOperation: (operation: TransformOperationElement) => boolean;
     onTransformOperationDelete: (operation: TransformOperationElement) => void;
     onZoomToFit: () => void;
@@ -91,9 +92,10 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                         <ElementSearch
                             elements={patternEngine.designServices.designElements.filter(
                                 (element): element is DrawnDesignElement =>
-                                    element instanceof DrawnDesignElement && !!element.outputShape
+                                    element instanceof DrawnDesignElement
                             )}
                             onZoomToElement={elementId => patternEngine.zoomToDesignElements([elementId])}
+                            onOpenInInspector={props.onOpenElementInInspector}
                         />
                         <ZoomToFitButton onZoomToFit={props.onZoomToFit} />
                     </div>

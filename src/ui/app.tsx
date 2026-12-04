@@ -158,10 +158,16 @@ export class App extends Component<
     handleToolSelect = (tool: DrawingTool) => this.toolCreationController.start(tool);
 
     private selectCreatedElement(element?: DrawnDesignElement): void {
-        if (!element || !this.props.patternEngine.selectDesignElement(element)) {
+        if (!element) {
             this.setState({ creationSession: undefined });
             return;
         }
+        const selectedOnCanvas = this.props.patternEngine.selectDesignElement(element);
+        if (!selectedOnCanvas && !element.localError) {
+            this.setState({ creationSession: undefined });
+            return;
+        }
+        if (element.localError) this.showToast(element.localError, 'error');
         this.setState(state => ({
             selectedElement: element,
             creationSession: undefined,
@@ -836,6 +842,7 @@ export class App extends Component<
                             onLayerChange={this.handleElementLayerChange}
                             onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
                             onElementDelete={this.handleElementDelete}
+                            onOpenElementInInspector={this.selectElement}
                             canDeleteTransformOperation={operation =>
                                 patternEngine.canDeleteTransformOperation(operation)}
                             onTransformOperationDelete={this.handleTransformOperationDelete}
@@ -872,6 +879,7 @@ export class App extends Component<
                             onLayerChange={this.handleElementLayerChange}
                             onDesignFileSettingsChange={this.handleDesignFileSettingsChange}
                             onElementDelete={this.handleElementDelete}
+                            onOpenElementInInspector={this.selectElement}
                             canDeleteTransformOperation={operation =>
                                 patternEngine.canDeleteTransformOperation(operation)}
                             onTransformOperationDelete={this.handleTransformOperationDelete}

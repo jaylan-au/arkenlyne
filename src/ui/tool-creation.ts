@@ -293,8 +293,10 @@ export class ToolCreationController {
                 ]),
                 ...Object.entries(session.creationValues ?? {})
             ]);
-            const validationError = session.tool.validateCreationInputParameters(inputParameters);
-            if (validationError) throw new Error(validationError);
+            if (session.elementParameters.length > 0) {
+                const validationError = session.tool.validateCreationInputParameters(inputParameters);
+                if (validationError) throw new Error(validationError);
+            }
 
             const referenceValues = session.referenceSelections.map(selection => {
                 if (!selection) return undefined;

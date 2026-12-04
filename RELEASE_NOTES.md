@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Find Element can list elements with errors and open them in the property inspector.
+
 ### Fixed
 
+- Invalid default fillet radii show an error and select the editable element in the property inspector.
 - Dependency popups show element names with IDs and identify transformation operations by type.
 - Invalid offset paths no longer prevent a design file from loading; the error is reported on the affected element.
 - Point-sequence tools reject insufficient selections before adding an element.

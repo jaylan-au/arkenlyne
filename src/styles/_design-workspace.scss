@@ -579,6 +579,14 @@
     }
 }
 
+.element-search-issues {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ui-text-secondary);
+    font-size: 11px;
+}
+
 .element-search-results {
     display: grid;
     max-height: 220px;
@@ -588,24 +596,71 @@
     padding: 0;
     list-style: none;
 
-    button {
-        display: flex;
-        width: 100%;
+    li {
         min-width: 0;
-        align-items: baseline;
-        justify-content: space-between;
+    }
+
+    .element-search-result {
+        display: flex;
+        min-width: 0;
+        align-items: flex-start;
         gap: 8px;
-        padding: 7px 8px;
+        padding: 4px;
         border: 1px solid transparent;
         border-radius: 3px;
         background: var(--ui-surface);
         color: var(--ui-text-primary);
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
 
-        &:hover,
-        &:focus-visible {
+        > button,
+        .element-search-result-details {
+            min-width: 0;
+            padding: 5px;
+            border: 1px solid transparent;
+            border-radius: 3px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+        }
+
+        .element-search-result-zoom {
+            display: flex;
+            flex: 1;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .element-search-result-details {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .element-search-result-open {
+            flex: 0 0 auto;
+            min-height: 28px;
+            padding: 6px 10px;
+            border: 1px solid var(--ui-border);
+            border-radius: 3px;
+            background: var(--ui-surface-raised);
+            color: var(--ui-text-primary);
+            font-size: 11px;
+            white-space: nowrap;
+            cursor: pointer;
+
+            &:hover {
+                background: var(--ui-surface-hover);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--ui-accent);
+                outline-offset: 2px;
+            }
+        }
+
+        > button:hover,
+        > button:focus-visible {
             border-color: var(--ui-border);
             background: var(--ui-surface-raised);
             outline: none;
@@ -623,6 +678,13 @@
             font-size: 10px;
         }
     }
+}
+
+.element-search-result-error {
+    margin: 4px 0 0;
+    color: var(--ui-danger);
+    font-size: 10px;
+    line-height: 1.35;
 }
 
 .element-search-empty {

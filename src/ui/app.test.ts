@@ -125,6 +125,27 @@ describe('design route rendering', () => {
     });
 });
 
+describe('created elements with local errors', () => {
+    it('shows the error and selects an invalid created element in the inspector', () => {
+        const element = new DrawnDesignElement({ id: 'A-2', localError: 'Fillet radius is too large.' });
+        const app = Object.create(App.prototype) as any;
+        app.props = { patternEngine: { selectDesignElement: vi.fn(() => false) } };
+        app.state = { focusExpressionParameterRequest: 3, creationSession: {} };
+        app.setState = ((update: any) => {
+            app.state = { ...app.state, ...(typeof update === 'function' ? update(app.state, app.props) : update) };
+        }) as typeof app.setState;
+        app.showToast = vi.fn();
+
+        app.selectCreatedElement(element);
+
+        expect(app.props.patternEngine.selectDesignElement).toHaveBeenCalledWith(element);
+        expect(app.state.selectedElement).toBe(element);
+        expect(app.state.creationSession).toBeUndefined();
+        expect(app.state.focusExpressionParameterRequest).toBe(4);
+        expect(app.showToast).toHaveBeenCalledWith('Fillet radius is too large.', 'error');
+    });
+});
+
 describe('recoverable design load errors', () => {
     it('logs invalid elements and exposes an error toast after loading the rest of the design', () => {
         const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
