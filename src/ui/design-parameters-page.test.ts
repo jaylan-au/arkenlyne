@@ -68,3 +68,37 @@ describe('parameter import', () => {
         expect(page.state.importMessage).toMatchObject({ isError: true, text: expect.stringContaining('not a supported') });
     });
 });
+
+describe('parameter description tags', () => {
+    it('shows unique case-insensitive tags from saved descriptions after saving', () => {
+        const savedParameter = {
+            id: '1',
+            name: 'width',
+            description: 'Source value #input',
+            expression: '100',
+            getExpressionString() { return this.expression; },
+            getValue() { return Number(this.expression); }
+        };
+        const page = new DesignParametersPage({
+            patternEngine: {
+                currentDesignFile: { getDesignParameters: () => [savedParameter] },
+                getNextDesignParameterId: vi.fn(),
+                saveDesignParameterElement: vi.fn((_id, name, description, expression) => {
+                    Object.assign(savedParameter, { name, description, expression });
+                })
+            } as never
+        });
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+
+        (page as any).updateRow('1', 'description', 'Source value #INPUT and #derived');
+        expect((page as any).getQuickSearchTags()).toEqual([{ key: 'input', label: 'input' }]);
+
+        (page as any).saveRow(page.state.rows[0]);
+        expect((page as any).getQuickSearchTags()).toEqual([
+            { key: 'input', label: 'input' },
+            { key: 'derived', label: 'derived' }
+        ]);
+    });
+});

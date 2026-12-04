@@ -9,6 +9,19 @@ import { ExpressionBuilderModal } from './expression-builder-modal';
 import { ColorSwatchPicker } from './color-swatch-picker';
 import { getParameterValuesFromScope, resolveParameterTextTemplate } from '../../model/text-templates';
 
+export function formatDependencyElementName(element: DesignElement): string {
+    const isTransformOperation = element instanceof TransformOperationElement;
+    const name = element.name?.trim();
+    const displayName = name && (!isTransformOperation || name !== element.operationToolId)
+        ? `${name} (${element.id})`
+        : element.id;
+    if (!isTransformOperation) return displayName;
+
+    const transformType = element.designServices?.toolLibrary.find(tool => tool.id === element.operationToolId)?.name
+        || element.operationToolId;
+    return `${displayName} — ${transformType}`;
+}
+
 /**
  * PropertyInspector component displays properties of the currently selected drawn design element,
  * including input parameters that can be edited.
@@ -738,7 +751,7 @@ export class PropertyInspector extends Component<{
                             {dependencies.length ? (
                                 <ul>
                                     {dependencies.map(element => (
-                                        <li key={element.id}>{element instanceof DrawnDesignElement ? element.getFullDisplayName() : element.name || element.id}</li>
+                                        <li key={element.id}>{formatDependencyElementName(element)}</li>
                                     ))}
                                 </ul>
                             ) : <p class="dependency-empty">No dependencies</p>}
@@ -748,7 +761,7 @@ export class PropertyInspector extends Component<{
                             {dependants.length ? (
                                 <ul>
                                     {dependants.map(element => (
-                                        <li key={element.id}>{element instanceof DrawnDesignElement ? element.getFullDisplayName() : element.name || element.id}</li>
+                                        <li key={element.id}>{formatDependencyElementName(element)}</li>
                                     ))}
                                 </ul>
                             ) : <p class="dependency-empty">No dependent elements</p>}

@@ -23,6 +23,7 @@ export class DesignParametersPage extends Component<
     {
         rows: ParameterDraft[];
         searchQuery: string;
+        activeTag?: string;
         importMessage?: { text: string; isError: boolean };
         dependencyDialogId?: string;
         expressionBuilder?: { rowId: string; context: ExpressionBuilderContext; initialExpression: string };
@@ -227,20 +228,42 @@ export class DesignParametersPage extends Component<
         return this.props.patternEngine.designServices.designElementGraph.getDependants(id).length > 0;
     }
 
+    private getDescriptionTags(description: string): string[] {
+        const tags: string[] = [];
+        const matches = description.matchAll(/(?:^|[^A-Za-z0-9_])#([A-Za-z0-9_-]+)/g);
+        for (const match of matches) tags.push(match[1]);
+        return tags;
+    }
+
+    private getQuickSearchTags(): { key: string; label: string }[] {
+        const tags = new Map<string, string>();
+        for (const row of this.state.rows) {
+            for (const tag of this.getDescriptionTags(row.savedDescription)) {
+                const key = tag.toLowerCase();
+                if (!tags.has(key)) tags.set(key, key);
+            }
+        }
+        return Array.from(tags, ([key, label]) => ({ key, label }));
+    }
+
     private resolveGraphElements(elements: DesignElement[]): DesignElement[] {
         const designElements = this.props.patternEngine.designServices.designElements;
         return elements.map(element => designElements.find(candidate => candidate.id === element.id) ?? element);
     }
 
     render() {
-        const { rows, searchQuery, dependencyDialogId } = this.state;
+        const { rows, searchQuery, activeTag, dependencyDialogId } = this.state;
         const { patternEngine } = this.props;
         const query = searchQuery.trim().toLowerCase();
-        const matchingRows = query
-            ? rows.filter(row =>
-                `${row.id} ${row.name} ${row.description} ${row.expression}`.toLowerCase().includes(query)
-            )
-            : rows;
+        const quickSearchTags = this.getQuickSearchTags();
+        const selectedTag = quickSearchTags.some(tag => tag.key === activeTag) ? activeTag : undefined;
+        const matchingRows = rows.filter(row => {
+            const matchesQuery = !query ||
+                `${row.id} ${row.name} ${row.description} ${row.expression}`.toLowerCase().includes(query);
+            const matchesTag = !selectedTag ||
+                this.getDescriptionTags(row.savedDescription).some(tag => tag.toLowerCase() === selectedTag);
+            return matchesQuery && matchesTag;
+        });
         const selectedParameter = patternEngine.currentDesignFile?.getDesignParameters()
             .find(parameter => parameter.id === dependencyDialogId);
         const graph = patternEngine.designServices.designElementGraph;
@@ -258,16 +281,41 @@ export class DesignParametersPage extends Component<
                         <div class="parameters-eyebrow">DESIGN DATA</div>
                         <h1>Design Parameters</h1>
                     </div>
-                    <label class="parameter-search">
-                        <span>Search parameters</span>
-                        <input
-                            type="search"
-                            aria-label="Search parameters by ID, name, description, or expression"
-                            placeholder="ID, name, description, or expression"
-                            value={searchQuery}
-                            onInput={event => this.setState({ searchQuery: (event.currentTarget as HTMLInputElement).value })}
-                        />
-                    </label>
+                    <div class="parameter-search-group">
+                        <label class="parameter-search">
+                            <span>Search parameters</span>
+                            <input
+                                type="search"
+                                aria-label="Search parameters by ID, name, description, or expression"
+                                placeholder="ID, name, description, or expression"
+                                value={searchQuery}
+                                onInput={event => this.setState({ searchQuery: (event.currentTarget as HTMLInputElement).value })}
+                            />
+                        </label>
+                        {quickSearchTags.length > 0 && (
+                            <div class="parameter-tag-filters" role="group" aria-label="Quick filter parameters by description tag">
+                                <span>Tags</span>
+                                <button
+                                    type="button"
+                                    class="parameter-tag-filter"
+                                    aria-pressed={!selectedTag}
+                                    onClick={() => this.setState({ activeTag: undefined })}
+                                >
+                                    All
+                                </button>
+                                {quickSearchTags.map(tag => (
+                                    <button
+                                        type="button"
+                                        class="parameter-tag-filter"
+                                        aria-pressed={selectedTag === tag.key}
+                                        onClick={() => this.setState({ activeTag: selectedTag === tag.key ? undefined : tag.key })}
+                                    >
+                                        #{tag.label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                     <div class="parameter-file-actions">
                         <button type="button" class="parameter-file-button" onClick={() => this.parameterFileInput?.click()}>
                             Import parameters

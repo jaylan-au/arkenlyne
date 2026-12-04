@@ -10,7 +10,10 @@ input.
 2. Enter a unique **Parameter name**. Names must start with a letter or underscore and may then use
    letters, numbers, and underscores; spaces are not allowed. For example: `waist`, `ease`, or
    `body_length`.
-3. Add an optional description, then enter a literal number or a value expression.
+3. Add an optional description, then enter a literal number or a value expression. Add hashtags
+   such as `#input` to the description to create quick-filter buttons beside the search field after
+   saving the parameter. Tags are case-insensitive; letters, numbers, underscores, and hyphens are
+   supported.
 4. Choose **Save**. The **Current value** column shows the evaluated number; errors appear in the
    row if the expression is invalid or unresolved.
 

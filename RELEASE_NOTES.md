@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Dependency popups show element names with IDs and identify transformation operations by type.
 - Invalid offset paths no longer prevent a design file from loading; the error is reported on the affected element.
 - Point-sequence tools reject insufficient selections before adding an element.
 - File loads report recoverable element errors in a toast and the console while preserving the rest of the design.
