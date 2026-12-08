@@ -13,7 +13,7 @@ import { PatternPrintPage } from './pattern-print-page';
 import { AssemblyInstructionsPage } from './assembly-instructions-page';
 import { SplashScreen } from './splash-screen';
 import { DesignWorkspace } from './design-workspace';
-import { DrawnDesignElement, DrawingTool, DesignLayer, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
+import { acceptsOutputShapeType, DrawnDesignElement, DrawingTool, DesignLayer, DesignStyle, LineStyleDescriptor, ToolInputParameterType, TransformOperationElement } from '../model/model';
 import { ValueExpression } from '../model/value-expression';
 import { ReferencePoint2D } from '../model/shapes';
 import { ToolTranslatedCopy } from '../model/tools';
@@ -403,13 +403,16 @@ export class App extends Component<
             : [];
         const parameter = selectedElement.drawingTool?.getToolParameters().find(item => item.id === paramId);
         const scope = selectedElement.designServices?.getElementsInScopeForElementId(selectedElement.id);
-        const selectionScope = parameter?.acceptedOutputShapeType
+        const hasAcceptedOutputShapeTypes = !!(
+            parameter?.acceptedOutputShapeType || parameter?.acceptedOutputShapeTypes?.length
+        );
+        const selectionScope = hasAcceptedOutputShapeTypes
             ? (scope ?? []).filter((element): element is DrawnDesignElement =>
-                element instanceof DrawnDesignElement && element.outputShapeType === parameter.acceptedOutputShapeType
+                element instanceof DrawnDesignElement && acceptsOutputShapeType(parameter, element.outputShapeType)
             )
             : scope;
-        const compatibleInitialElements = parameter?.acceptedOutputShapeType
-            ? initialElements.filter(element => element.outputShapeType === parameter.acceptedOutputShapeType)
+        const compatibleInitialElements = hasAcceptedOutputShapeTypes
+            ? initialElements.filter(element => acceptsOutputShapeType(parameter, element.outputShapeType))
             : initialElements;
         this.props.patternEngine.beginDesignElementsSelection(elements => {
             if (elements.length === 0) {

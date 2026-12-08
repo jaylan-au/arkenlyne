@@ -1,5 +1,5 @@
 import { DesignAreaSelectMode, PatternEngine, type DesignAreaSelection } from '../model/engine';
-import { DrawnDesignElement, DrawingTool, DrawingToolParameter, DesignStyle, ToolInputParameterType } from '../model/model';
+import { acceptsOutputShapeType, DrawnDesignElement, DrawingTool, DrawingToolParameter, DesignStyle, ToolInputParameterType } from '../model/model';
 import { ReferencePoint2D } from '../model/shapes';
 import { ToolPointAbsolute, ToolReflectCopy, ToolRotateCopy, ToolTranslateAndRotate, ToolTranslateCopy } from '../model/tools';
 import { REFERENCE_IMAGE_LAYER_NAME, ToolImageReference } from '../model/image-reference-tool';
@@ -185,10 +185,13 @@ export class ToolCreationController {
         const session = this.callbacks.getSession();
         const parameter = session?.singleElementParameters[session.singleElementSelectionIndex];
         if (!session || !parameter) return;
-        const scope = parameter.acceptedOutputShapeType
+        const hasAcceptedOutputShapeTypes = !!(
+            parameter.acceptedOutputShapeType || parameter.acceptedOutputShapeTypes?.length
+        );
+        const scope = hasAcceptedOutputShapeTypes
             ? this.engine.designServices.designElements.filter(
                 (element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
-                    element.outputShapeType === parameter.acceptedOutputShapeType
+                    acceptsOutputShapeType(parameter, element.outputShapeType)
             )
             : undefined;
         this.engine.beginDesignAreaSelection(
@@ -222,11 +225,13 @@ export class ToolCreationController {
                 !element.designBoard || element.designBoard === this.engine.currentDesignBoard
             )
             : undefined;
-        const acceptedOutputShapeType = parameter.acceptedOutputShapeType;
-        const selectionScope = acceptedOutputShapeType
+        const hasAcceptedOutputShapeTypes = !!(
+            parameter.acceptedOutputShapeType || parameter.acceptedOutputShapeTypes?.length
+        );
+        const selectionScope = hasAcceptedOutputShapeTypes
             ? (scope ?? this.engine.designServices.designElements).filter(
                 (element): element is DrawnDesignElement => element instanceof DrawnDesignElement &&
-                    element.outputShapeType === acceptedOutputShapeType
+                    acceptsOutputShapeType(parameter, element.outputShapeType)
             )
             : scope;
         this.engine.beginDesignElementsSelection(

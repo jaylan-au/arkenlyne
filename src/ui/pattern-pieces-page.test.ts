@@ -1,11 +1,34 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Point2D } from '../model/geometry';
 import { DesignStyle, LineStyleDescriptor, PatternPieceElement, DrawnDesignElement } from '../model/model';
-import { Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
+import { DesignNote2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from '../model/shapes';
 import { ToolArcWaveBetweenPoints, ToolLineSegment } from '../model/tools';
 import { PatternPiecesPage } from './pattern-pieces-page';
 
 describe('pattern piece internal-line picker', () => {
+    it('does not offer design-note output as piece geometry', () => {
+        const point = new DrawnDesignElement({
+            id: 'point',
+            outputShape: new ReferencePoint2D(new Point2D(0, 0), 'point')
+        });
+        point.setReferencePoint(new Point2D(0, 0));
+        const note = new DrawnDesignElement({
+            id: 'note',
+            outputShape: new DesignNote2D(new Map([
+                ['Leader', new Line2D(new Point2D(0, 0), new Point2D(10, 0))]
+            ]))
+        });
+        note.setReferencePoint(new Point2D(0, 0));
+        const page = new PatternPiecesPage({
+            patternEngine: {
+                currentDesignBoard: undefined,
+                    currentDesignFile: { designElements: [point, note], getStyles: () => [] }
+            }
+        } as never);
+
+        expect((page as any).getEligibleGeometry()).toEqual([point]);
+    });
+
     it('picks the same point multiple times and removes only the chosen occurrence', () => {
         const points = [
             new DrawnDesignElement({ id: 'a', outputShape: new ReferencePoint2D(new Point2D(0, 0), 'a') }),

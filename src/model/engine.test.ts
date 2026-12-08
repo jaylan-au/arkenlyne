@@ -5,7 +5,7 @@ import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPointNote, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { PatternPieceElement } from './pattern-piece-model';
 
@@ -125,7 +125,8 @@ describe('PatternEngine design element clicks', () => {
             'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT',
             'TPA', 'TPAC', 'TTAP', 'TPMP', 'TIMR', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL',
             'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TLSEG', 'TACRA', 'TA3P',
-            'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL', 'TSMP'
+            'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL', 'TSMP',
+            'TLDIM', 'TADIM', 'TRDIM', 'TPNOTE'
         ]);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TCB')).toBeInstanceOf(ToolCubicBezier);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TA3P')).toBeInstanceOf(ToolArcFrom3Points);
@@ -1795,7 +1796,7 @@ describe('PatternEngine zoom to fit', () => {
 });
 
 describe('PatternEngine reference-point label dragging', () => {
-    const createLabelEngine = (element: DrawnDesignElement) => {
+    const createLabelEngine = (element: DrawnDesignElement, labelSelector = '[data-reference-point-label]') => {
         const listeners = new Map<string, (event: any) => void>();
         const capturedPointers = new Set<number>();
         const canvasNode = {
@@ -1820,7 +1821,7 @@ describe('PatternEngine reference-point label dragging', () => {
         (engine as any).enableCanvasNavigation();
 
         const labelTarget = {
-            closest: (selector: string) => selector === '[data-reference-point-label]'
+            closest: (selector: string) => selector === labelSelector
                 ? labelTarget
                 : selector === '[data-design-element-id]'
                     ? { getAttribute: () => element.id }
@@ -1884,6 +1885,35 @@ describe('PatternEngine reference-point label dragging', () => {
 
         expect(point.referencePointLabelOffset).toEqual(new Point2D(0, 0));
         expect(selected).toBeUndefined();
+    });
+
+    it('moves design-note text while keeping the reference point anchored', () => {
+        const tool = new ToolPointNote('TPNOTE');
+        const note = new DrawnDesignElement({
+            id: 'note',
+            drawingTool: tool,
+            inputParameters: [
+                { id: 'At', value: new ReferencePoint2D(new Point2D(10, 20), 'point') },
+                { id: 'Text', value: 'Cut here' }
+            ]
+        });
+        note.executeOrderedUpdate(false);
+        const { engine, listeners, canvasNode, labelTarget } =
+            createLabelEngine(note, '[data-design-note-label]');
+        listeners.get('pointerdown')!({
+            target: labelTarget, button: 0, pointerId: 1, clientX: 100, clientY: 100
+        });
+        listeners.get('pointermove')!({
+            pointerId: 1, clientX: 140, clientY: 120, preventDefault: () => {}
+        });
+        listeners.get('pointerup')!({ pointerId: 1 });
+        listeners.get('click')!({ target: canvasNode } as MouseEvent);
+
+        expect(note.designNoteLabelOffset).toEqual(new Point2D(20, 10));
+        expect(note.getReferencePoint()).toEqual(new Point2D(10, 20));
+        expect((note.outputShape as ShapeGroup2D).shapes.get('Leader'))
+            .toMatchObject({ start: new Point2D(10, 20), end: new Point2D(46, 28) });
+        expect(engine.selectedDesignElement).toBeUndefined();
     });
 
     it('renders absolute points through the shared output-shape path', () => {

@@ -30,6 +30,10 @@ import reflectCopyIcon from '../../assets/icon-reflect-copy.svg?raw';
 import printedMarkerPointIcon from '../../assets/icon-printed-marker-point.svg?raw';
 import lineSegmentIcon from '../../assets/icon-line-segment.svg?raw';
 import imageReferenceIcon from '../../assets/icon-image-reference.svg?raw';
+import linearDimensionIcon from '../../assets/icon-linear-dimension.svg?raw';
+import angularDimensionIcon from '../../assets/icon-angular-dimension.svg?raw';
+import radialDimensionIcon from '../../assets/icon-radial-dimension.svg?raw';
+import pointNoteIcon from '../../assets/icon-point-note.svg?raw';
 
 const toolIcons: Record<string, string> = {
     'icon-point-absolute': pointAbsoluteIcon,
@@ -62,6 +66,10 @@ const toolIcons: Record<string, string> = {
     'icon-printed-marker-point': printedMarkerPointIcon,
     'icon-line-segment': lineSegmentIcon,
     'icon-image-reference': imageReferenceIcon,
+    'icon-linear-dimension': linearDimensionIcon,
+    'icon-angular-dimension': angularDimensionIcon,
+    'icon-radial-dimension': radialDimensionIcon,
+    'icon-point-note': pointNoteIcon,
 };
 
 /**

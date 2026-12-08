@@ -533,6 +533,10 @@ export class DesignFile {
                     Number.isFinite(element.referencePointLabelOffset?.x) ? element.referencePointLabelOffset.x : 0,
                     Number.isFinite(element.referencePointLabelOffset?.y) ? element.referencePointLabelOffset.y : 0
                 ),
+                designNoteLabelOffset: new Point2D(
+                    Number.isFinite(element.designNoteLabelOffset?.x) ? element.designNoteLabelOffset.x : 0,
+                    Number.isFinite(element.designNoteLabelOffset?.y) ? element.designNoteLabelOffset.y : 0
+                ),
                 localStyle: new LineStyleDescriptor(element.localStyle),
                 inputParameters: []
             });

@@ -99,7 +99,8 @@ function createExampleInputs(tool, fixtures) {
                 values[parameter.id] = sampleReference(tool, parameter, referenceIndex++, fixtures);
                 break;
             case 'DESIGN_ELEMENT':
-                values[parameter.id] = parameter.acceptedOutputShapeType === 'Arc'
+                values[parameter.id] = parameter.acceptedOutputShapeType === 'Arc' ||
+                    parameter.acceptedOutputShapeTypes?.includes('Arc')
                     ? fixtures.arcs[parameter.id === 'ArcB' ? 1 : 0]
                     : parameter.acceptedOutputShapeType === 'Line'
                         ? fixtures.lines[0]
@@ -151,7 +152,8 @@ async function loadToolsFromRuntime() {
                 acceptsExpression: parameter.acceptsExpression,
                 acceptsParameterTemplates: parameter.acceptsParameterTemplates,
                 options: parameter.options,
-                acceptedOutputShapeType: parameter.acceptedOutputShapeType
+                acceptedOutputShapeType: parameter.acceptedOutputShapeType,
+                acceptedOutputShapeTypes: parameter.acceptedOutputShapeTypes
             }));
             let outputs;
 
@@ -217,7 +219,9 @@ function formatValue(value) {
 function formatParameterNotes(parameter) {
     const notes = [parameter.description];
     if (parameter.inputType === 'NUMBER' && parameter.acceptsExpression) notes.push('Accepts expressions');
-    if (parameter.acceptedOutputShapeType) notes.push(`Requires ${parameter.acceptedOutputShapeType} output`);
+    const acceptedOutputShapeTypes = parameter.acceptedOutputShapeTypes ??
+        (parameter.acceptedOutputShapeType ? [parameter.acceptedOutputShapeType] : []);
+    if (acceptedOutputShapeTypes.length) notes.push(`Requires ${acceptedOutputShapeTypes.join(' or ')} output`);
     if (parameter.options?.length) {
         const options = parameter.options.map(option =>
             typeof option === 'object' && option !== null ? option.label ?? option.value : option

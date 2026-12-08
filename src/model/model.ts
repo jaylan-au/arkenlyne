@@ -3,7 +3,7 @@ import type { DesignBoard } from "./design-file";
 import type { DesignServicesContainer } from "./design-services";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
 import { Point2D, BoundingBox2D } from "./geometry";
-import { Arc2D, Circle2D, getShapeBoundingBox, ImageReference2D, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
+import { Arc2D, Circle2D, DesignNote2D, getShapeBoundingBox, ImageReference2D, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import { getParameterTextTemplateReferences, getParameterValuesFromScope, resolveParameterTextTemplate } from "./text-templates";
 
@@ -211,12 +211,13 @@ export class IdPrefixGenerator {
 
 export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeof ToolInputParameterType];
 
-export type DrawnDesignElementOutputShapeType = 'Arc' | 'Bezier' | 'Circle' | 'Group' | 'ImageReference' | 'Line' | 'Point' | 'Polyline' | 'Text';
+export type DrawnDesignElementOutputShapeType = 'Arc' | 'Bezier' | 'Circle' | 'DesignNote' | 'Group' | 'ImageReference' | 'Line' | 'Point' | 'Polyline' | 'Text';
 
 export function getDrawnDesignElementOutputShapeType(shape: Shape2D | undefined): DrawnDesignElementOutputShapeType | undefined {
     if (shape instanceof Arc2D) return 'Arc';
     if (isBezierPathShape(shape)) return 'Bezier';
     if (shape instanceof Circle2D) return 'Circle';
+    if (shape instanceof DesignNote2D) return 'DesignNote';
     if (shape instanceof ImageReference2D) return 'ImageReference';
     if (shape instanceof Line2D) return 'Line';
     if (shape instanceof Polyline2D) return 'Polyline';
@@ -237,10 +238,23 @@ export class DrawingToolParameter {
     acceptsParameterTemplates: boolean = false;
     options?: any[] | null = [];
     acceptedOutputShapeType?: DrawnDesignElementOutputShapeType;
+    acceptedOutputShapeTypes?: DrawnDesignElementOutputShapeType[];
 
     constructor(init?: Partial<DrawingToolParameter>) {
         Object.assign(this, init);
     }
+}
+
+export function acceptsOutputShapeType(
+    parameter: DrawingToolParameter | undefined,
+    outputShapeType: DrawnDesignElementOutputShapeType | undefined
+): boolean {
+    if (!parameter) return true;
+    const acceptedTypes = parameter.acceptedOutputShapeTypes ??
+        (parameter.acceptedOutputShapeType ? [parameter.acceptedOutputShapeType] : undefined);
+    return !acceptedTypes || (
+        outputShapeType !== undefined && acceptedTypes.includes(outputShapeType)
+    );
 }
 
 export type SerializedToolInput = { id: string; value?: unknown; [key: string]: unknown };
@@ -568,6 +582,7 @@ export class DrawnDesignElement extends DesignElement {
     private unavailableToolInputFingerprint?: string;
     referencePoint!: Point2D;
     referencePointLabelOffset: Point2D;
+    designNoteLabelOffset: Point2D;
     designStyle: DesignStyle | undefined;
     designLayers: DesignLayer[] | undefined;
     localStyle: LineStyleDescriptor;
@@ -592,6 +607,11 @@ export class DrawnDesignElement extends DesignElement {
         this.referencePointLabelOffset = new Point2D(
             Number.isFinite(init?.referencePointLabelOffset?.x) ? init!.referencePointLabelOffset.x : 0,
             Number.isFinite(init?.referencePointLabelOffset?.y) ? init!.referencePointLabelOffset.y : 0
+        );
+        const noteLabelOffset = init?.designNoteLabelOffset;
+        this.designNoteLabelOffset = new Point2D(
+            typeof noteLabelOffset?.x === "number" && Number.isFinite(noteLabelOffset.x) ? noteLabelOffset.x : 0,
+            typeof noteLabelOffset?.y === "number" && Number.isFinite(noteLabelOffset.y) ? noteLabelOffset.y : 0
         );
         this.designStyle = init?.designStyle;
         this.designLayers = init?.designLayers;
@@ -852,6 +872,14 @@ export class DrawnDesignElement extends DesignElement {
             referencePoint: this.hasReferencePoint()
                 ? { x: this.getReferencePoint().x, y: this.getReferencePoint().y }
                 : undefined,
+            ...(this.outputShape instanceof DesignNote2D
+                ? {
+                    designNoteLabelOffset: {
+                        x: this.designNoteLabelOffset.x,
+                        y: this.designNoteLabelOffset.y
+                    }
+                }
+                : {}),
             outputShape: serializeOutputShape(this.outputShape),
             localStyle: serializeDesignValue(this.localStyle, orderInDesign),
             inputParameters: this.unavailableToolInputs ? structuredClone(this.unavailableToolInputs) : (this.drawingTool

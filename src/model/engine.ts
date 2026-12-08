@@ -152,6 +152,7 @@ export class PatternEngine {
         let labelDrag: {
             pointerId: number;
             element: DrawnDesignElement;
+            kind: 'reference-point' | 'design-note';
             startClientX: number;
             startClientY: number;
             startPoint: Point2D;
@@ -210,8 +211,12 @@ export class PatternEngine {
                 svgElement.style.cursor = 'grabbing';
                 return;
             }
-            if (appConfig.features.draggableReferencePointLabels && event.button === 0) {
-                const label = target?.closest?.('[data-reference-point-label]');
+            if (event.button === 0) {
+                const noteLabel = target?.closest?.('[data-design-note-label]');
+                const referencePointLabel = appConfig.features.draggableReferencePointLabels
+                    ? target?.closest?.('[data-reference-point-label]')
+                    : undefined;
+                const label = noteLabel ?? referencePointLabel;
                 const elementGroup = target?.closest?.('[data-design-element-id]');
                 const elementId = elementGroup?.getAttribute('data-design-element-id');
                 const element = this.designServices.designElements.find(candidate => candidate.id === elementId);
@@ -220,11 +225,12 @@ export class PatternEngine {
                     labelDrag = {
                         pointerId: event.pointerId,
                         element,
+                        kind: noteLabel ? 'design-note' : 'reference-point',
                         startClientX: event.clientX,
                         startClientY: event.clientY,
                         startPoint: new Point2D(startPoint.x, startPoint.y),
-                        startOffsetX: element.referencePointLabelOffset.x,
-                        startOffsetY: element.referencePointLabelOffset.y,
+                        startOffsetX: noteLabel ? element.designNoteLabelOffset.x : element.referencePointLabelOffset.x,
+                        startOffsetY: noteLabel ? element.designNoteLabelOffset.y : element.referencePointLabelOffset.y,
                         moved: false
                     };
                     this.pendingClickElementId = element.id;
@@ -259,10 +265,16 @@ export class PatternEngine {
                 labelDrag.moved = true;
                 event.preventDefault();
                 const point = this.canvas.point(event.clientX, event.clientY);
-                labelDrag.element.referencePointLabelOffset = new Point2D(
+                const offset = new Point2D(
                     labelDrag.startOffsetX + point.x - labelDrag.startPoint.x,
                     labelDrag.startOffsetY + point.y - labelDrag.startPoint.y
                 );
+                if (labelDrag.kind === 'design-note') {
+                    labelDrag.element.designNoteLabelOffset = offset;
+                    labelDrag.element.executeOrderedUpdate(false);
+                } else {
+                    labelDrag.element.referencePointLabelOffset = offset;
+                }
                 this.renderDesignElement(labelDrag.element);
                 return;
             }
@@ -308,10 +320,16 @@ export class PatternEngine {
                 restoreCursor();
                 if (cancelled) {
                     if (gesture.moved) {
-                        gesture.element.referencePointLabelOffset = new Point2D(
+                        const offset = new Point2D(
                             gesture.startOffsetX,
                             gesture.startOffsetY
                         );
+                        if (gesture.kind === 'design-note') {
+                            gesture.element.designNoteLabelOffset = offset;
+                            gesture.element.executeOrderedUpdate(false);
+                        } else {
+                            gesture.element.referencePointLabelOffset = offset;
+                        }
                         this.renderDesignElement(gesture.element);
                     }
                     this.pendingClickElementId = undefined;
@@ -373,10 +391,16 @@ export class PatternEngine {
                 const gesture = labelDrag;
                 labelDrag = undefined;
                 if (gesture.moved) {
-                    gesture.element.referencePointLabelOffset = new Point2D(
+                    const offset = new Point2D(
                         gesture.startOffsetX,
                         gesture.startOffsetY
                     );
+                    if (gesture.kind === 'design-note') {
+                        gesture.element.designNoteLabelOffset = offset;
+                        gesture.element.executeOrderedUpdate(false);
+                    } else {
+                        gesture.element.referencePointLabelOffset = offset;
+                    }
                     this.renderDesignElement(gesture.element);
                     this.suppressNextClick = true;
                     setTimeout(() => { this.suppressNextClick = false; }, 0);

@@ -1,7 +1,7 @@
 import { DesignElement } from "./design-element";
 import type { DesignServicesContainer } from "./design-services";
 import { Point2D, Transform2D } from "./geometry";
-import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, getArcEndpoints, ImageReference2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D, Text2D } from "./shapes";
+import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, DesignNote2D, getArcEndpoints, ImageReference2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D, StitchingMarksPath2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 export function serializeDesignValue(value: any, orderInDesign: number, seen = new WeakSet<object>()): any {
@@ -51,6 +51,15 @@ export function restoreDesignValue(value: any, elementsById: Map<string, DesignE
 }
 
 export function serializeOutputShape(shape: Shape2D | undefined): Record<string, any> | undefined {
+    if (shape instanceof DesignNote2D) {
+        return {
+            type: 'DesignNote',
+            shapes: Object.fromEntries(Array.from(shape.shapes, ([key, child]) => [
+                key,
+                serializeOutputShape(child)
+            ]))
+        };
+    }
     if (shape instanceof ImageReference2D) {
         return {
             type: 'ImageReference',
@@ -143,6 +152,15 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         ? new Point2D(value.x, value.y)
         : undefined;
     const center = point(data?.center);
+    if (data?.type === 'DesignNote' && data.shapes && typeof data.shapes === 'object' && !Array.isArray(data.shapes)) {
+        const shapes: Array<[string, Shape2D]> = [];
+        for (const [key, child] of Object.entries(data.shapes)) {
+            const restored = restoreOutputShape(child);
+            if (!(restored instanceof Shape2D)) return undefined;
+            shapes.push([key, restored]);
+        }
+        return new DesignNote2D(new Map(shapes));
+    }
     if (data?.type === 'ImageReference' &&
         [data.intrinsicWidth, data.intrinsicHeight, data.x, data.y, data.scale].every(Number.isFinite) &&
         data.intrinsicWidth > 0 && data.intrinsicHeight > 0 && data.scale > 0) {

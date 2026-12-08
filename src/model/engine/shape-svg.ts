@@ -1,7 +1,7 @@
 import { SVG, type G } from "@svgdotjs/svg.js";
 import { appConfig } from "../../app-config";
 import { DesignFile, LineStyleDescriptor } from "../model";
-import { Arc2D, isBezierPathShape, Polyline2D, Shape2D, ShapeGroup2D, Text2D } from "../shapes";
+import { Arc2D, DesignNote2D, isBezierPathShape, Polyline2D, Shape2D, ShapeGroup2D, Text2D } from "../shapes";
 
 export function buildShapeSvgOutput(
     shape: Shape2D,
@@ -44,6 +44,15 @@ export function buildShapeSvgOutput(
                 fontSize: textFormat.sizeMm
             }
             : style);
+    }
+    if (shape instanceof DesignNote2D) {
+        const output = SVG().group();
+        for (const [key, child] of shape.shapes) {
+            const childOutput = buildShapeSvgOutput(child, style, textFormat);
+            if (key === 'Label') childOutput.addClass('design-note-label').attr('data-design-note-label', 'true');
+            output.add(childOutput);
+        }
+        return output;
     }
     if (shape instanceof ShapeGroup2D) {
         const output = SVG().group();

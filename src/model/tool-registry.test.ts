@@ -7,7 +7,8 @@ describe("createDefaultDrawingTools", () => {
             "TTRANSLATED", "TTRANSLATE", "TROTATE", "TTRANSLATEANDROTATE", "TREFLECT",
             "TPA", "TPAC", "TTAP", "TPMP", "TIMR", "TPDXY", "TPAAD", "TPTAE", "TPDAL", "TPFOL",
             "TPB", "TPAADFL", "TPIXY", "TPIOL", "TPAI", "TPLAI",
-            "TLSEG", "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL", "TSMP"
+            "TLSEG", "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL", "TSMP",
+            "TLDIM", "TADIM", "TRDIM", "TPNOTE"
         ]);
     });
 
@@ -30,7 +31,11 @@ describe("createDefaultDrawingTools", () => {
             TA3P: "Arc",
             TABPWH: "Arc",
             TAWP: "Arc",
-            TFBL: "Arc"
+            TFBL: "Arc",
+            TLDIM: "Design Notes",
+            TADIM: "Design Notes",
+            TRDIM: "Design Notes",
+            TPNOTE: "Design Notes"
         });
     });
 

@@ -419,6 +419,15 @@ export class ShapeGroup2D extends Shape2D {
     }
 }
 
+export class DesignNote2D extends ShapeGroup2D {
+    public transformed(transform: Transform2D): DesignNote2D {
+        assertRigidTransform(transform);
+        return new DesignNote2D(new Map(
+            Array.from(this.shapes, ([key, shape]) => [key, shape.transformed(transform)])
+        ));
+    }
+}
+
 export class ImageReference2D extends Shape2D {
     constructor(
         public readonly dataUrl: string,

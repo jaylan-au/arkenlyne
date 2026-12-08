@@ -28,7 +28,11 @@ import {
     ToolTranslateCopy,
     ToolTranslateAndRotate,
     ToolTranslatedCopy,
-    ToolStitchingMarkPolyline
+    ToolStitchingMarkPolyline,
+    ToolLinearDimension,
+    ToolAngularDimension,
+    ToolRadialDimension,
+    ToolPointNote
 } from "./tools";
 import { ToolImageReference } from "./image-reference-tool";
 import { ToolLineSegment } from "./line-tools";
@@ -67,5 +71,9 @@ export function createDefaultDrawingTools(): DrawingTool[] {
         new ToolArcWaveBetweenPoints('TAWP'),
         new ToolFilletBetweenLines('TFBL'),
         new ToolStitchingMarkPolyline('TSMP'),
+        new ToolLinearDimension('TLDIM'),
+        new ToolAngularDimension('TADIM'),
+        new ToolRadialDimension('TRDIM'),
+        new ToolPointNote('TPNOTE'),
     ];
 }

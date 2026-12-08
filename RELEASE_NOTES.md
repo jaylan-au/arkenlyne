@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added linear, angular, radial, and point-note annotations with editable labels and draggable text.
 - Find Element can list elements with errors and open them in the property inspector.
 
 ### Fixed

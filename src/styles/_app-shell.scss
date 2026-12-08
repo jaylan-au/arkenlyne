@@ -47,6 +47,11 @@ body {
     user-select: none;
 }
 
+.design-note-label {
+    cursor: move;
+    user-select: none;
+}
+
 .reference-point-leader {
     pointer-events: none;
 }

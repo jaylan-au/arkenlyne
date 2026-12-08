@@ -1,5 +1,6 @@
 import { PatternEngine } from './engine';
 import {
+    acceptsOutputShapeType,
     DesignElement,
     DesignParameterElement,
     DesignStyle,
@@ -161,8 +162,10 @@ function resolveInputValue(
         if (!scope.some(item => item.id === element.id)) {
             throw new Error(`Element "${id}" is outside the scope of "${scopeElementId}".`);
         }
-        if (parameter.acceptedOutputShapeType && element.outputShapeType !== parameter.acceptedOutputShapeType) {
-            throw new Error(`Input "${parameter.name}" requires ${parameter.acceptedOutputShapeType} output.`);
+        if (!acceptsOutputShapeType(parameter, element.outputShapeType)) {
+            const allowed = parameter.acceptedOutputShapeTypes ??
+                (parameter.acceptedOutputShapeType ? [parameter.acceptedOutputShapeType] : []);
+            throw new Error(`Input "${parameter.name}" requires ${allowed.join(" or ")} output.`);
         }
         return element;
     };
@@ -279,7 +282,8 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                     acceptsExpression: parameter.acceptsExpression,
                     acceptsParameterTemplates: parameter.acceptsParameterTemplates,
                     options: toJsonValue(parameter.options),
-                    acceptedOutputShapeType: parameter.acceptedOutputShapeType ?? null
+                    acceptedOutputShapeType: parameter.acceptedOutputShapeType ?? null,
+                    acceptedOutputShapeTypes: parameter.acceptedOutputShapeTypes ?? null
                 }))
             }))),
             create: (toolId: string, inputs: Record<string, unknown>, options: { name?: string; boardId?: string } = {}) => withChange(() => {

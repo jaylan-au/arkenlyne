@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <g stroke="var(--icon-construction, #888888)" stroke-linecap="round" stroke-width="1.6">
+    <path d="M6 26V6M6 26h20" />
+    <path d="M14 26a8 8 0 0 0-8-8" stroke="var(--icon-result, #00897b)" />
+  </g>
+  <path d="m14 26-2-2 3 .2M6 18l2-2-.2 3" stroke="var(--icon-cue, #6d4c41)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" />
+</svg>
