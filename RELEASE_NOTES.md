@@ -5,6 +5,7 @@
 ### Added
 
 - Find Element can list elements with errors and open them in the property inspector.
+- Find Element can locate drawn elements with hard-coded numeric inputs.
 
 ### Fixed
 
