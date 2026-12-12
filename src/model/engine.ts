@@ -12,6 +12,7 @@ import { type ExpressionFunctionDefinition } from "./expression-functions";
 import { createStandardExpressionFunctionRegistry } from "./standard-expression-functions";
 import { appConfig } from "../app-config";
 import { renameParameterTextTemplateReference } from "./text-templates";
+import { createDefaultLayers, createDefaultStyles } from "./defaults";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
@@ -92,8 +93,6 @@ export class PatternEngine {
         allowMultiple: boolean;
         locationModifierKey: 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
     };
-
-    //TODO Add some default layers and styles for new design files
 
     constructor(displayElementId: string, options: PatternEngineOptions = {}) {
         // Decide if i need this here as the designfile current creates its own...
@@ -1319,7 +1318,9 @@ export class PatternEngine {
         this.resetDesignServices();
         const designFile = new DesignFile({
             designName: createShortDesignName(),
-            designServices: this.designServices
+            designServices: this.designServices,
+            layers: createDefaultLayers(),
+            styles: createDefaultStyles()
         });
         this.currentDesignFile = designFile;
         this.selectedDesignElement = undefined;

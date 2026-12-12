@@ -21,6 +21,60 @@ describe('Generated design names', () => {
     });
 });
 
+describe('New design defaults', () => {
+    it('starts with the standard styles and layers and persists them when saved', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        engine.canvas = { viewbox: () => {} } as any;
+        engine.primaryGroup = { clear: () => {} } as any;
+        (engine as any).selectionOverlayGroup = { clear: () => {} };
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+
+        const designFile = engine.newDesignFile();
+
+        expect(designFile.layers.map(layer => layer.layerName)).toEqual(['Construction', 'Outline']);
+        expect(designFile.styles.map(style => ({
+            name: style.styleName,
+            ...style.styleDescriptor
+        }))).toEqual([
+            { name: 'Outline', lineColor: '#0000ff', lineWidth: 0.6, dashStyle: '' },
+            { name: 'Construction', lineColor: '#008000', lineWidth: 0.4, dashStyle: '4 2' },
+            { name: 'Centre', lineColor: '#ff0000', lineWidth: 0.4, dashStyle: '1 2 4 2' },
+            { name: 'Fold', lineColor: '#ffa500', lineWidth: 0.6, dashStyle: '8 3' }
+        ]);
+        expect(JSON.parse(engine.saveDesignFileToJSON())).toMatchObject({
+            layers: [{ layerName: 'Construction' }, { layerName: 'Outline' }],
+            styles: [
+                { styleName: 'Outline', styleDescriptor: { lineColor: '#0000ff', lineWidth: 0.6, dashStyle: '' } },
+                { styleName: 'Construction', styleDescriptor: { lineColor: '#008000', lineWidth: 0.4, dashStyle: '4 2' } },
+                { styleName: 'Centre', styleDescriptor: { lineColor: '#ff0000', lineWidth: 0.4, dashStyle: '1 2 4 2' } },
+                { styleName: 'Fold', styleDescriptor: { lineColor: '#ffa500', lineWidth: 0.6, dashStyle: '8 3' } }
+            ]
+        });
+    });
+
+    it('creates independent default style and layer instances for each new design', () => {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        engine.canvas = { viewbox: () => {} } as any;
+        engine.primaryGroup = { clear: () => {} } as any;
+        (engine as any).selectionOverlayGroup = { clear: () => {} };
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+
+        const firstDesign = engine.newDesignFile();
+        firstDesign.layers[0].visible = false;
+        firstDesign.styles[0].styleDescriptor.lineColor = '#111111';
+        const secondDesign = engine.newDesignFile();
+
+        expect(secondDesign.layers[0].visible).toBe(true);
+        expect(secondDesign.styles[0].styleDescriptor.lineColor).toBe('#0000ff');
+    });
+});
+
 describe('PatternEngine drawn design element names', () => {
     function createNamingEngine(elements: DesignElement[]): PatternEngine {
         const engine = Object.create(PatternEngine.prototype) as PatternEngine;
