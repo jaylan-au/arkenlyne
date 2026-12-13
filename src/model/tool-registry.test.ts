@@ -42,4 +42,9 @@ describe("createDefaultDrawingTools", () => {
         const tool = createDefaultDrawingTools().find(candidate => candidate.id === "TOPL");
         expect(tool?.getToolParameters().find(parameter => parameter.id === "Offset")?.defaultValue).toBe(0);
     });
+
+    it("defaults the line-intersection tool to showing its lines", () => {
+        const tool = createDefaultDrawingTools().find(candidate => candidate.id === "TPIOL");
+        expect(tool?.getToolParameters().find(parameter => parameter.id === "ShowLines")?.defaultValue).toBe(true);
+    });
 });

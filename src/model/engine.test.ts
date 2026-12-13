@@ -124,6 +124,17 @@ describe('PatternEngine drawn design element names', () => {
         expect(engine.setDrawnDesignElementName(element.id, 'A-12 waist')).toBe(element);
     });
 
+    it('rejects reserved expression names case-insensitively', () => {
+        const element = new DrawnDesignElement({ id: 'point-1' });
+        const engine = createNamingEngine([element]);
+
+        for (const name of ['cad', 'math', 'elements', 'CAD']) {
+            expect(() => engine.setDrawnDesignElementName(element.id, name))
+                .toThrow(`The name "${name}" is reserved for expressions.`);
+        }
+        expect(element.name).toBeUndefined();
+    });
+
     it('keeps expression references ID-based while updating their friendly labels', () => {
         const element = new DrawnDesignElement({ id: 'point-1' });
         element.setReferencePoint(new Point2D(4, 7));
@@ -1561,6 +1572,25 @@ describe('PatternEngine design parameter operations', () => {
 
         expect(() => engine.saveDesignParameterElement('1', 'badName', '', 'params.missingValue + 1'))
             .toThrow('Could not update design parameter "badName" (1): Value expression failed: Undefined parameter missingValue');
+        expect(designFile.getDesignParameters()).toEqual([]);
+    });
+
+    it('rejects reserved expression names for parameters at engine and file boundaries', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+
+        for (const [index, name] of ['cad', 'math', 'elements', 'CAD'].entries()) {
+            expect(() => engine.saveDesignParameterElement(String(index), name, '', '1'))
+                .toThrow(`The name "${name}" is reserved for expressions.`);
+            expect(() => designFile.addDesignParameterElement(String(index), name, '', '1'))
+                .toThrow(`The name "${name}" is reserved for expressions.`);
+        }
         expect(designFile.getDesignParameters()).toEqual([]);
     });
 

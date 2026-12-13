@@ -13,6 +13,7 @@ import { createStandardExpressionFunctionRegistry } from "./standard-expression-
 import { appConfig } from "../app-config";
 import { renameParameterTextTemplateReference } from "./text-templates";
 import { createDefaultLayers, createDefaultStyles } from "./defaults";
+import { getReservedExpressionNameError } from "./expression-reserved-names";
 
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
@@ -768,6 +769,8 @@ export class PatternEngine {
         }
 
         const normalizedName = name.trim();
+        const reservedNameError = getReservedExpressionNameError(normalizedName);
+        if (reservedNameError) throw new Error(reservedNameError);
         if (/^[A-Z]-\d+$/i.test(normalizedName)) {
             throw new Error('A drawn design element name cannot match the ID format (for example, "A-1").');
         }
@@ -803,6 +806,8 @@ export class PatternEngine {
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
             throw new Error("Use a name beginning with a letter or underscore, followed by letters, numbers, or underscores.");
         }
+        const reservedNameError = getReservedExpressionNameError(name);
+        if (reservedNameError) throw new Error(reservedNameError);
         const existingElement = this.designServices.designElements.find(element => element.id === id);
         if (existingElement && !(existingElement instanceof DesignParameterElement)) {
             throw new Error(`The ID "${id}" belongs to another design element.`);

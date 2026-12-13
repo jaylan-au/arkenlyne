@@ -7,6 +7,8 @@
 - New designs start with Outline, Construction, Centre, and Fold styles plus Construction and Outline layers.
 - Find Element can list elements with errors and open them in the property inspector.
 - Find Element can locate drawn elements with hard-coded numeric inputs.
+- Point Intersection of Lines can hide the two input lines while retaining the intersection point.
+- Parameter and drawn design element names cannot use reserved expression names.
 
 ### Fixed
 

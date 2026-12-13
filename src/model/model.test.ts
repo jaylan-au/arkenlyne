@@ -592,6 +592,22 @@ describe('DrawnDesignElement input updates', () => {
         expect((intersectionShape.constructionShapes[0] as Line2D).end).toEqual(points[1].referencePoint);
         expect((intersectionShape.constructionShapes[1] as Line2D).start).toEqual(points[2].referencePoint);
         expect((intersectionShape.constructionShapes[1] as Line2D).end).toEqual(points[3].referencePoint);
+
+        const intersectionWithoutLines = new DrawnDesignElement({
+            id: 'intersection-without-lines',
+            designServices,
+            drawingTool: new ToolPointIntersectionOfLines('TPIOL', { designServices }),
+            inputParameters: [
+                { id: 'Line1Point1', value: points[0] },
+                { id: 'Line1Point2', value: points[1] },
+                { id: 'Line2Point1', value: points[2] },
+                { id: 'Line2Point2', value: points[3] },
+                { id: 'ShowLines', value: false }
+            ]
+        });
+        intersectionWithoutLines.executeOrderedUpdate();
+        expect(intersectionWithoutLines.outputShape).toBeInstanceOf(ReferencePoint2D);
+        expect((intersectionWithoutLines.outputShape as ReferencePoint2D).constructionShapes).toHaveLength(0);
     });
 
     it('creates an arc from the selected center design element reference point', () => {

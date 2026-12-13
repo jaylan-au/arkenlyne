@@ -23,6 +23,7 @@ import { normalizePatternPieceItemKind, PatternPieceElement } from "./pattern-pi
 import type { PatternPiecePathItem } from "./pattern-piece-model";
 import { restoreDesignValue, restoreOutputShape, serializeDesignValue, serializeOutputShape } from "./model-serialization";
 import { assertValidDesignFileData } from "./design-file-validation";
+import { getReservedExpressionNameError } from "./expression-reserved-names";
 
 export const DEFAULT_AUTO_SAVE_INTERVAL_MINUTES = 10;
 export const MIN_AUTO_SAVE_INTERVAL_MINUTES = 5;
@@ -273,6 +274,8 @@ export class DesignFile {
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
             throw new Error("Use a name beginning with a letter or underscore, followed by letters, numbers, or underscores.");
         }
+        const reservedNameError = getReservedExpressionNameError(name);
+        if (reservedNameError) throw new Error(reservedNameError);
         if (this.getDesignParameters().some(parameter => parameter.name === name)) {
             throw new Error(`A design parameter named "${name}" already exists.`);
         }

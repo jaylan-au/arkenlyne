@@ -502,6 +502,14 @@ export class ToolPointIntersectionOfLines extends DrawingTool {
         this.addReferencePointParameter("Line1Point2", "Line 1 Point 2");
         this.addReferencePointParameter("Line2Point1", "Line 2 Point 1");
         this.addReferencePointParameter("Line2Point2", "Line 2 Point 2");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "ShowLines",
+            name: "Show Lines",
+            inputType: ToolInputParameterType.BOOLEAN,
+            required: true,
+            defaultValue: true,
+            description: "Show the lines between the supplied points"
+        }));
     }
 
     public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
@@ -526,8 +534,13 @@ export class ToolPointIntersectionOfLines extends DrawingTool {
         }
 
         let returnedShape = new ReferencePoint2D(intersectionPoint, designElement.id);
-        returnedShape.addConstructionShape(new Line2D(line1Point1.point, line1Point2.point));
-        returnedShape.addConstructionShape(new Line2D(line2Point1.point, line2Point2.point));
+        const showLines = inputParameters["ShowLines"] === undefined
+            ? true
+            : this.resolveInputParameterValue(inputParameters["ShowLines"], "ShowLines", designElement.id);
+        if (showLines) {
+            returnedShape.addConstructionShape(new Line2D(line1Point1.point, line1Point2.point));
+            returnedShape.addConstructionShape(new Line2D(line2Point1.point, line2Point2.point));
+        }
 
         designElement.setReferencePoint(new Point2D(intersectionPoint.x, intersectionPoint.y));
         designElement.setOutputShape(returnedShape);

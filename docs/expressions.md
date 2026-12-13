@@ -30,8 +30,9 @@ Refer to a saved design parameter by its name in the `params` namespace:
 ```
 
 Parameter names should be valid expression identifiers, such as `waist`, `seamAllowance`, or
-`body_length`; do not include spaces. The parameter’s **name**, not its internal ID, follows
-`params.`.
+`body_length`; do not include spaces. The names `cad`, `math`, and `elements` are reserved
+case-insensitively and cannot be used for parameters or drawn design elements. The parameter’s
+**name**, not its internal ID, follows `params.`.
 
 ### Element Coordinates
 
