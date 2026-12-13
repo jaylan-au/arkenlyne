@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, DesignStyle, FontFaceProperties, LineStyleDescriptor, PrintedOutputOptions, ToolInputParameterType, TransformOperationElement } from './model';
-import { ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
+import { ToolLineSegment, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
 import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
@@ -830,6 +830,80 @@ describe('DrawnDesignElement input updates', () => {
         ]);
     });
 
+    it('provides cached path lengths to expressions and refreshes them on tool updates', () => {
+        const designServices = new DesignServicesContainer();
+        const start = new DrawnDesignElement({
+            id: 'start',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [{ id: 'X', value: 0 }, { id: 'Y', value: 0 }]
+        });
+        const end = new DrawnDesignElement({
+            id: 'end',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [{ id: 'X', value: 3 }, { id: 'Y', value: 4 }]
+        });
+        designServices.designElements.push(start, end);
+        start.executeOrderedUpdate();
+        end.executeOrderedUpdate();
+
+        const path = new DrawnDesignElement({
+            id: 'path',
+            designServices,
+            drawingTool: new ToolLineSegment('TLSEG', { designServices }),
+            inputParameters: [{ id: 'Start', value: start }, { id: 'End', value: end }]
+        });
+        designServices.designElements.push(path);
+        path.executeOrderedUpdate();
+
+        const lengthOutput = designServices.getExpressionItemsForElements([path])
+            .find(item => item.expression === 'elements["path"].length');
+        expect(lengthOutput).toMatchObject({ value: 5, displayName: 'path - Length' });
+
+        const dependent = new DrawnDesignElement({
+            id: 'dependent',
+            designServices,
+            drawingTool: new ToolPointAbsolute('TPA', { designServices }),
+            inputParameters: [
+                { id: 'X', value: new ValueExpression('elements["path"].length') },
+                { id: 'Y', value: 0 }
+            ]
+        });
+        designServices.designElements.push(dependent);
+        dependent.executeOrderedUpdate();
+        expect(dependent.referencePoint.x).toBe(5);
+        expect(designServices.designElementGraph.getDependencies(dependent.id)).toEqual([path]);
+
+        end.setInputParameterValue('X', 6, false);
+        end.setInputParameterValue('Y', 8, false);
+        end.executeOrderedUpdate();
+        path.executeOrderedUpdate();
+        dependent.executeOrderedUpdate();
+
+        expect(dependent.referencePoint.x).toBe(10);
+
+        designServices.lengthExpressionOutputsEnabled = false;
+        expect(path.getNumericExpressionOutputs().some(output => output.name === 'length')).toBe(false);
+        const disabledLengthExpression = new ValueExpression('elements["path"].length');
+        expect(disabledLengthExpression.evaluate(
+            designServices.getExpressionScopeForElementId(dependent.id)
+        )).toBeUndefined();
+        expect(disabledLengthExpression.dependsOnElements()).toEqual(['elements["path"].length']);
+    });
+
+    it('does not expose length outputs from transformed-copy tools', () => {
+        const copyTool = new ToolTranslatedCopy('TTRANSLATED', { designServices: new DesignServicesContainer() });
+        const path = new CubicBezier2D(
+            new Point2D(0, 0),
+            new Point2D(0, 3),
+            new Point2D(3, 3),
+            new Point2D(3, 0)
+        );
+
+        expect(copyTool.getNumericExpressionOutputs(path)).toEqual([]);
+    });
+
     it('includes parameter formulas in expression builder items', () => {
         const designServices = new DesignServicesContainer();
         const parameter = new DesignParameterElement({ id: 'waist', name: 'waist', designServices });
@@ -1571,6 +1645,7 @@ describe('DesignFile JSON persistence', () => {
         designServices.toolLibrary.push(pointTool, offsetTool);
         const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
         const file = new DesignFile({ designServices, designBoards: [board] });
+        file.setLengthExpressionOutputsEnabled(false);
         expect(board.id).not.toBe(board.idPrefix);
 
         const width = new DesignParameterElement({
@@ -1601,6 +1676,7 @@ describe('DesignFile JSON persistence', () => {
         const json = file.toJSONForSave();
         const saved = JSON.parse(json);
         expect(saved.formatVersion).toBe(2);
+        expect(saved.lengthExpressionOutputsEnabled).toBe(false);
         expect(saved.designBoards[0]).toMatchObject({ id: board.id, idPrefix: 'A' });
         expect(saved.designElements[1].boardId).toBe(board.id);
         expect(saved.designElements.map((element: any) => element.orderInDesign)).toEqual([0, 1, 2]);
@@ -1634,6 +1710,8 @@ describe('DesignFile JSON persistence', () => {
         const restoredExpression = restoredOrigin.inputParameters[0].value;
 
         expect(restoredFile.designBoards[0]).toMatchObject({ id: board.id, boardName: 'Main', idPrefix: 'A' });
+        expect(restoredFile.lengthExpressionOutputsEnabled).toBe(false);
+        expect(restoredServices.lengthExpressionOutputsEnabled).toBe(false);
         expect(restoredOrigin.inputParameters[0].value).toBeInstanceOf(ValueExpression);
         const visibleInput = restoredOrigin.inputParameters.find(input => input.id === 'visible');
         expect(visibleInput?.inputType).toBe(ToolInputParameterType.BOOLEAN);
@@ -1649,10 +1727,13 @@ describe('DesignFile JSON persistence', () => {
 
         const legacyData = JSON.parse(json);
         delete legacyData.designElements[1].referencePointLabelOffset;
+        delete legacyData.lengthExpressionOutputsEnabled;
         const legacyFile = DesignFile.fromJSONForLoad(
             legacyData,
             new DesignServicesContainer({ toolLibrary: [pointTool, offsetTool] })
         );
+        expect(legacyFile.lengthExpressionOutputsEnabled).toBe(true);
+        expect(legacyFile.designServices.lengthExpressionOutputsEnabled).toBe(true);
         expect((legacyFile.designElements[1] as DrawnDesignElement).referencePointLabelOffset).toEqual(new Point2D(0, 0));
     });
 

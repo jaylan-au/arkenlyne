@@ -103,6 +103,7 @@ export class DesignFile {
     referencePointMarkerStrokeWidth = DEFAULT_REFERENCE_POINT_MARKER_STROKE_WIDTH;
     referencePointLeaderLineWidth = DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH;
     autoSaveIntervalMinutes = DEFAULT_AUTO_SAVE_INTERVAL_MINUTES;
+    lengthExpressionOutputsEnabled = true;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
     assemblyInstructions: string[] = [];
     assemblyNotes = '';
@@ -118,6 +119,8 @@ export class DesignFile {
         //if not provided then initialise these as empty arrays or new instances
         // TODO fix this so it checks if the arrays are already initialized before assigning new instances - this current approach is naive and may overwrite existing data
         this.designServices = this.designServices ?? new DesignServicesContainer();
+        this.lengthExpressionOutputsEnabled = this.lengthExpressionOutputsEnabled !== false;
+        this.designServices.lengthExpressionOutputsEnabled = this.lengthExpressionOutputsEnabled;
         this.layers = this.layers ?? new Array<DesignLayer>();
         this.styles = this.styles ?? new Array<DesignStyle>();
         this.designBoards = this.designBoards ?? new Array<DesignBoard>();
@@ -185,6 +188,11 @@ export class DesignFile {
 
     public updateLayers(layers: DesignLayer[]): void {
         this.layers = layers;
+    }
+
+    public setLengthExpressionOutputsEnabled(enabled: boolean): void {
+        this.lengthExpressionOutputsEnabled = enabled;
+        this.designServices.lengthExpressionOutputsEnabled = enabled;
     }
 
     public addLayer(layer: DesignLayer): void {
@@ -368,6 +376,7 @@ export class DesignFile {
             referencePointMarkerStrokeWidth: this.referencePointMarkerStrokeWidth,
             referencePointLeaderLineWidth: this.referencePointLeaderLineWidth,
             autoSaveIntervalMinutes: this.autoSaveIntervalMinutes,
+            lengthExpressionOutputsEnabled: this.lengthExpressionOutputsEnabled,
             printedOutputOptions: {
                 ...this.printedOutputOptions,
                 margins: { ...this.printedOutputOptions.margins }
@@ -558,6 +567,7 @@ export class DesignFile {
             referencePointMarkerStrokeWidth: legacyPositive(data.referencePointMarkerStrokeWidth, 1),
             referencePointLeaderLineWidth: legacyPositive(data.referencePointLeaderLineWidth, 0.6),
             autoSaveIntervalMinutes: data.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
+            lengthExpressionOutputsEnabled: data.lengthExpressionOutputsEnabled !== false,
             printedOutputOptions: data.printedOutputOptions,
             assemblyInstructions: data.assemblyInstructions,
             assemblyNotes: data.assemblyNotes,

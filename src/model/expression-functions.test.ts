@@ -39,6 +39,24 @@ describe('ExpressionFunctionRegistry', () => {
         });
     });
 
+    it('recognizes length as a dependency on an element output', () => {
+        const expression = new ValueExpression('elements["path-A"].length * 2');
+
+        expect(expression.evaluate([{ elements: { 'path-A': { length: 5 } } }])).toBe(10);
+        expect(expression.dependsOnElements()).toEqual(['elements["path-A"].length']);
+        expect(ValueExpression.getElementOutputDependency('elements["path-A"].length')).toEqual({
+            elementId: 'path-A',
+            output: 'length'
+        });
+    });
+
+    it('keeps disabled length references as dependencies while evaluating them as invalid', () => {
+        const expression = new ValueExpression('elements["path-A"].length + 1');
+
+        expect(expression.evaluate([{ elements: { 'path-A': { x: 2, y: 3 } } }])).toBeUndefined();
+        expect(expression.dependsOnElements()).toEqual(['elements["path-A"].length']);
+    });
+
     it('rejects unsafe, duplicate, and conflicting paths', () => {
         const registry = new ExpressionFunctionRegistry();
         const definition = {

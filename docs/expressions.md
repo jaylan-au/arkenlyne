@@ -44,8 +44,11 @@ Reference the X or Y coordinate of an earlier design element with its quoted ID:
 
 As with the other examples, the leading `=` belongs only in a regular field, not in the Expression
 Builder. The `.x` and `.y` outputs are available for design elements that expose a reference point.
-Use the exact element ID inside the quotes. The Expression Builder can insert these references for
-you.
+Path, polyline, and arc elements also expose `.length` in millimeters, for example
+`=elements["A-5"].length`. Bézier path lengths use a bounded numerical approximation with an
+adjustable internal tolerance. Length outputs can be disabled per design in Setup; while disabled,
+expressions using `.length` are invalid on evaluation. Use the exact element ID inside the quotes.
+The Expression Builder can insert these references for you.
 
 ### Functions
 

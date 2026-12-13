@@ -42,13 +42,13 @@ export class ValueExpression {
         return match?.[1];
     }
 
-    public static getElementOutputDependency(reference: string): { elementId: string; output: 'x' | 'y' } | undefined {
-        const match = /^elements\[("(?:[^"\\]|\\.)*")\]\.([xy])$/.exec(reference);
+    public static getElementOutputDependency(reference: string): { elementId: string; output: 'x' | 'y' | 'length' } | undefined {
+        const match = /^elements\[("(?:[^"\\]|\\.)*")\]\.(x|y|length)$/.exec(reference);
         if (!match) return undefined;
         try {
             const elementId = JSON.parse(match[1]);
             return typeof elementId === 'string'
-                ? { elementId, output: match[2] as 'x' | 'y' }
+                ? { elementId, output: match[2] as 'x' | 'y' | 'length' }
                 : undefined;
         } catch {
             return undefined;
@@ -186,10 +186,11 @@ export class ValueExpression {
                 const elementIdNode = node.object.index?.dimensions?.[0];
                 const outputNode = node.index?.dimensions?.[0];
                 if (elementIdNode?.type !== 'ConstantNode' || typeof elementIdNode.value !== 'string' ||
-                    outputNode?.type !== 'ConstantNode' || !['x', 'y'].includes(outputNode.value)) return;
+                    outputNode?.type !== 'ConstantNode' || !['x', 'y', 'length'].includes(outputNode.value)) return;
 
                 const outputScope = scope.elements?.[elementIdNode.value];
-                if (outputScope && Object.prototype.hasOwnProperty.call(outputScope, outputNode.value)) {
+                if (outputNode.value === 'length' ||
+                    (outputScope && Object.prototype.hasOwnProperty.call(outputScope, outputNode.value))) {
                     variables.add(`elements[${JSON.stringify(elementIdNode.value)}].${outputNode.value}`);
                 }
             });

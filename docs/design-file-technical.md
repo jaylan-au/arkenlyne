@@ -14,6 +14,7 @@ The current writer emits `formatVersion: 2`. The top-level JSON object contains:
 | `styles` | Reusable line-style definitions. |
 | `elementLabelFontFormat`, `textElementFontFormat` | Typography settings. |
 | `printedOutputOptions` | Page size, margins, tiling, packing, and print options. |
+| `lengthExpressionOutputsEnabled` | Whether path and arc lengths are available in expressions; defaults to `true`. |
 | `designBoards` | Boards with a persistent `id`, a name, and an `idPrefix` used for generated element IDs. |
 | `designElements` | Ordered design parameters, drawn elements, transforms, and pattern pieces. |
 | `toolVersions` | Numeric versions of registered drawing and transform tools used by the design. This diagnostic metadata is ignored when loading. |

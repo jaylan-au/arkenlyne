@@ -6,6 +6,7 @@ import { Point2D, BoundingBox2D } from "./geometry";
 import { Arc2D, Circle2D, getShapeBoundingBox, ImageReference2D, isBezierPathShape, isPrintedMarkerPointShape, Line2D, Polyline2D, ReferencePoint2D, Shape2D, ShapeGroup2D, Text2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 import { getParameterTextTemplateReferences, getParameterValuesFromScope, resolveParameterTextTemplate } from "./text-templates";
+import { getPathLength } from "./path-length";
 
 
 export class DesignLayer {
@@ -212,6 +213,13 @@ export class IdPrefixGenerator {
 export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeof ToolInputParameterType];
 
 export type DrawnDesignElementOutputShapeType = 'Arc' | 'Bezier' | 'Circle' | 'Group' | 'ImageReference' | 'Line' | 'Point' | 'Polyline' | 'Text';
+
+export type NumericExpressionOutput = {
+    name: 'x' | 'y' | 'length';
+    displayName: string;
+    description: string;
+    value: number;
+};
 
 export function getDrawnDesignElementOutputShapeType(shape: Shape2D | undefined): DrawnDesignElementOutputShapeType | undefined {
     if (shape instanceof Arc2D) return 'Arc';
@@ -446,6 +454,14 @@ export abstract class DrawingTool {
      */
     public abstract execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D;
 
+    public getNumericExpressionOutputs(outputShape: Shape2D): NumericExpressionOutput[] {
+        if (this.designServices?.lengthExpressionOutputsEnabled === false) return [];
+        const length = getPathLength(outputShape);
+        return length !== undefined && Number.isFinite(length)
+            ? [{ name: 'length', displayName: 'Length', description: 'Length of the path or arc', value: length }]
+            : [];
+    }
+
     public validateCreationInputParameters(_inputParameters: Record<string, any>): string | undefined {
         return undefined;
     }
@@ -572,6 +588,7 @@ export class DrawnDesignElement extends DesignElement {
     designLayers: DesignLayer[] | undefined;
     localStyle: LineStyleDescriptor;
     outputShape: Shape2D | undefined;
+    private toolExpressionOutputs: NumericExpressionOutput[] = [];
     localError?: string;
     private storedOutputShapeType?: DrawnDesignElementOutputShapeType;
     get outputShapeType(): DrawnDesignElementOutputShapeType | undefined {
@@ -620,6 +637,7 @@ export class DrawnDesignElement extends DesignElement {
     public setOutputShape(shape: Shape2D): void {
         this.outputShape = shape;
         this.outputShapeType = getDrawnDesignElementOutputShapeType(shape);
+        this.toolExpressionOutputs = [];
         this.localError = undefined;
     }
 
@@ -641,18 +659,18 @@ export class DrawnDesignElement extends DesignElement {
         return referencePoint;
     }
 
-    public getNumericExpressionOutputs(): Array<{
-        name: 'x' | 'y';
-        displayName: string;
-        description: string;
-        value: number;
-    }> {
-        if (!this.hasReferencePoint()) return [];
-        const point = this.getReferencePoint();
-        return [
-            { name: 'x', displayName: 'X coordinate', description: 'Reference point X coordinate', value: point.x },
-            { name: 'y', displayName: 'Y coordinate', description: 'Reference point Y coordinate', value: point.y }
-        ];
+    public getNumericExpressionOutputs(): NumericExpressionOutput[] {
+        const outputs = this.designServices?.lengthExpressionOutputsEnabled === false
+            ? this.toolExpressionOutputs.filter(output => output.name !== 'length')
+            : [...this.toolExpressionOutputs];
+        if (this.hasReferencePoint()) {
+            const point = this.getReferencePoint();
+            outputs.unshift(
+                { name: 'x', displayName: 'X coordinate', description: 'Reference point X coordinate', value: point.x },
+                { name: 'y', displayName: 'Y coordinate', description: 'Reference point Y coordinate', value: point.y }
+            );
+        }
+        return outputs;
     }
 
     public hasReferencePoint(): boolean {
@@ -798,6 +816,7 @@ export class DrawnDesignElement extends DesignElement {
     }
 
     public executeOrderedUpdate(sendEvents: boolean = false): void {
+        this.toolExpressionOutputs = [];
         if (this.drawingTool) {
             this.updateInputParameters();
             //TODO implement some property logic to determine if the output shape has actually changed before updating it
@@ -806,6 +825,7 @@ export class DrawnDesignElement extends DesignElement {
             try {
                 const newOutputShape = this.drawingTool.execute(this, paramsAsRecord);
                 this.setOutputShape(newOutputShape);
+                this.toolExpressionOutputs = this.drawingTool.getNumericExpressionOutputs(newOutputShape);
             } catch (error) {
                 if (!(error instanceof DrawingToolLocalError)) throw error;
                 this.outputShape = undefined;

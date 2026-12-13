@@ -72,4 +72,10 @@ After changing these settings, return to **Print** and generate layouts again to
 The tiled PDF should be printed at actual size or 100%, not scaled to fit. See [Pattern Pieces](/pattern-pieces)
 and the [user guide](/user-guide) for the full output workflow.
 
+## Performance
+
+**Enable path and arc length values in expressions** is on by default. Turn it off if length
+calculations slow down a large design; expressions using length values will be invalid when next
+evaluated.
+
 Related: [Pattern Pieces](/pattern-pieces) · [Design Parameters](/design-parameters)

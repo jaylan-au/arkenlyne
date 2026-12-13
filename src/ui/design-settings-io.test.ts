@@ -11,6 +11,7 @@ const settings: DesignSettingsData = {
     referencePointMarkerStrokeWidth: 0.8,
     referencePointLeaderLineWidth: 0.5,
     autoSaveIntervalMinutes: 15,
+    lengthExpressionOutputsEnabled: true,
     printedOutputOptions: {
         pageSize: 'custom',
         customPageWidthMm: 250,
@@ -33,6 +34,13 @@ describe('design settings import/export', () => {
 
         expect(parseDesignSettings(json)).toEqual(settings);
         expect(JSON.parse(json)).not.toHaveProperty('settings.designName');
+    });
+
+    it('defaults the length-expression setting to enabled for older settings files', () => {
+        const legacyFile = JSON.parse(serializeDesignSettings(settings));
+        delete legacyFile.settings.lengthExpressionOutputsEnabled;
+
+        expect(parseDesignSettings(JSON.stringify(legacyFile)).lengthExpressionOutputsEnabled).toBe(true);
     });
 
     it('rejects unsupported files and invalid settings', () => {

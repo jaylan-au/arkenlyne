@@ -99,6 +99,7 @@ export class DesignSetupPage extends Component<
         referencePointLeaderLineWidth: string;
         designName: string;
         autoSaveIntervalMinutes: string;
+        lengthExpressionOutputsEnabled: boolean;
         printedOutputOptions: PrintedOutputDraft;
         importMessage?: { text: string; isError: boolean };
     }
@@ -124,6 +125,7 @@ export class DesignSetupPage extends Component<
             referencePointLeaderLineWidth: String(designFile?.referencePointLeaderLineWidth ?? DEFAULT_REFERENCE_POINT_LEADER_LINE_WIDTH),
             designName: designFile?.designName ?? '',
             autoSaveIntervalMinutes: String(designFile?.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES),
+            lengthExpressionOutputsEnabled: designFile?.lengthExpressionOutputsEnabled ?? true,
             printedOutputOptions: this.toPrintedOutputDraft(
                 designFile?.printedOutputOptions ?? new PrintedOutputOptions()
             )
@@ -160,6 +162,14 @@ export class DesignSetupPage extends Component<
         this.props.onDesignFileSettingsChange();
     };
 
+    private updateLengthExpressionOutputsEnabled = (enabled: boolean) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (!designFile || designFile.lengthExpressionOutputsEnabled === enabled) return;
+        designFile.setLengthExpressionOutputsEnabled(enabled);
+        this.setState({ lengthExpressionOutputsEnabled: enabled });
+        this.props.onDesignFileSettingsChange();
+    };
+
     private exportSettings = () => {
         try {
             const designFile = this.props.patternEngine.currentDesignFile;
@@ -174,6 +184,7 @@ export class DesignSetupPage extends Component<
                 referencePointMarkerStrokeWidth: designFile.referencePointMarkerStrokeWidth,
                 referencePointLeaderLineWidth: designFile.referencePointLeaderLineWidth,
                 autoSaveIntervalMinutes: designFile.autoSaveIntervalMinutes,
+                lengthExpressionOutputsEnabled: designFile.lengthExpressionOutputsEnabled,
                 printedOutputOptions: {
                     ...designFile.printedOutputOptions,
                     margins: { ...designFile.printedOutputOptions.margins }
@@ -218,6 +229,7 @@ export class DesignSetupPage extends Component<
             designFile.referencePointMarkerStrokeWidth = settings.referencePointMarkerStrokeWidth;
             designFile.referencePointLeaderLineWidth = settings.referencePointLeaderLineWidth;
             designFile.autoSaveIntervalMinutes = settings.autoSaveIntervalMinutes;
+            designFile.setLengthExpressionOutputsEnabled(settings.lengthExpressionOutputsEnabled);
             designFile.printedOutputOptions = new PrintedOutputOptions(settings.printedOutputOptions);
             mergeDesignSetupCollections(patternEngine, settings);
 
@@ -236,6 +248,7 @@ export class DesignSetupPage extends Component<
                 referencePointMarkerStrokeWidth: String(designFile.referencePointMarkerStrokeWidth),
                 referencePointLeaderLineWidth: String(designFile.referencePointLeaderLineWidth),
                 autoSaveIntervalMinutes: String(designFile.autoSaveIntervalMinutes),
+                lengthExpressionOutputsEnabled: designFile.lengthExpressionOutputsEnabled,
                 printedOutputOptions: this.toPrintedOutputDraft(designFile.printedOutputOptions),
                 importMessage: { text: 'Design settings imported.', isError: false }
             });
@@ -707,6 +720,7 @@ export class DesignSetupPage extends Component<
                         <a href="#setup-printed-output">Printed Output</a>
                         <a href="#setup-design-styles">Design styles</a>
                         <a href="#setup-layers">Layers</a>
+                        <a href="#setup-performance">Performance</a>
                     </nav>
                     <div class="design-setup-content">
                 <details id="setup-design-file" class="design-setup-disclosure" open>
@@ -1119,6 +1133,21 @@ export class DesignSetupPage extends Component<
                             </div>
                         )}
                     </div>
+                    </section>
+                </details>
+                <details id="setup-performance" class="design-setup-disclosure" open>
+                    <summary><h2 id="performance-settings-title">Performance</h2></summary>
+                    <section class="performance-settings" aria-labelledby="performance-settings-title">
+                        <label class="autosave-device-toggle">
+                            <input
+                                type="checkbox"
+                                checked={this.state.lengthExpressionOutputsEnabled}
+                                aria-label="Enable path and arc length values in expressions"
+                                onChange={event => this.updateLengthExpressionOutputsEnabled((event.currentTarget as HTMLInputElement).checked)}
+                            />
+                            <span>Enable path and arc length values in expressions</span>
+                        </label>
+                        <p class="printed-output-note">Turn this off if length calculations slow down a large design. Expressions using length values will be invalid when next evaluated.</p>
                     </section>
                 </details>
                     </div>

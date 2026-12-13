@@ -250,6 +250,7 @@ export class DesignServicesContainer {
     designElements: DesignElement[];
     toolLibrary: DrawingTool[];
     expressionFunctionRegistry: ExpressionFunctionRegistry;
+    lengthExpressionOutputsEnabled = true;
 
     //TODO Add a mathjs reference here so we only create it once and reuse it throughout the design environment.
     emitter: ReturnType<typeof mitt<DesignServicesEvents>> = mitt<DesignServicesEvents>();
@@ -258,6 +259,7 @@ export class DesignServicesContainer {
         this.designElements = init?.designElements ?? [];
         this.toolLibrary = init?.toolLibrary ?? [];
         this.expressionFunctionRegistry = init?.expressionFunctionRegistry ?? new ExpressionFunctionRegistry();
+        this.lengthExpressionOutputsEnabled = init?.lengthExpressionOutputsEnabled ?? true;
         this.designElementGraph = new DesignElementGraph();
         this.scopeResolver = new ScopeResolver({ designElements: this.designElements });
     }

@@ -17,6 +17,7 @@ export interface DesignSettingsData {
     referencePointMarkerStrokeWidth: number;
     referencePointLeaderLineWidth: number;
     autoSaveIntervalMinutes: number;
+    lengthExpressionOutputsEnabled: boolean;
     printedOutputOptions: {
         pageSize: PrintedPageSize;
         customPageWidthMm: number;
@@ -153,6 +154,9 @@ export function parseDesignSettings(json: string): DesignSettingsData {
         referencePointMarkerStrokeWidth: requiredNumber(settings.referencePointMarkerStrokeWidth, 'referencePointMarkerStrokeWidth', 0, true),
         referencePointLeaderLineWidth: requiredNumber(settings.referencePointLeaderLineWidth, 'referencePointLeaderLineWidth', 0, true),
         autoSaveIntervalMinutes,
+        lengthExpressionOutputsEnabled: settings.lengthExpressionOutputsEnabled === undefined
+            ? true
+            : requiredBoolean(settings.lengthExpressionOutputsEnabled, 'lengthExpressionOutputsEnabled'),
         printedOutputOptions: {
             pageSize: requiredChoice(printed.pageSize, 'printedOutputOptions.pageSize', pageSizes),
             customPageWidthMm: requiredNumber(printed.customPageWidthMm, 'printedOutputOptions.customPageWidthMm', 0, true),

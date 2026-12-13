@@ -234,4 +234,8 @@ export class ToolTranslatedCopy extends DrawingTool {
         designElement.setOutputShape(outputShape);
         return outputShape;
     }
+
+    public getNumericExpressionOutputs(_outputShape: Shape2D): [] {
+        return [];
+    }
 }

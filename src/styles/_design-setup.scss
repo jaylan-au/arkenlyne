@@ -294,6 +294,12 @@
     }
 }
 
+.performance-settings {
+    flex: 0 0 auto;
+    padding: 16px 20px 18px;
+    border-bottom: 1px solid var(--ui-surface-raised);
+}
+
 .autosave-fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(120px, 0.7fr);
@@ -594,6 +600,11 @@
     }
 
     .autosave-settings {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .performance-settings {
         padding-right: 14px;
         padding-left: 14px;
     }
