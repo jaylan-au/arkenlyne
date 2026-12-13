@@ -128,7 +128,7 @@ describe('PatternEngine drawn design element names', () => {
         const element = new DrawnDesignElement({ id: 'point-1' });
         const engine = createNamingEngine([element]);
 
-        for (const name of ['cad', 'math', 'elements', 'CAD']) {
+        for (const name of ['cad', 'math', 'elements', 'params', 'PARAMS', 'CAD']) {
             expect(() => engine.setDrawnDesignElementName(element.id, name))
                 .toThrow(`The name "${name}" is reserved for expressions.`);
         }
@@ -1585,7 +1585,7 @@ describe('PatternEngine design parameter operations', () => {
         engine.designServices = designServices;
         engine.currentDesignFile = designFile;
 
-        for (const [index, name] of ['cad', 'math', 'elements', 'CAD'].entries()) {
+        for (const [index, name] of ['cad', 'math', 'elements', 'params', 'PARAMS', 'CAD'].entries()) {
             expect(() => engine.saveDesignParameterElement(String(index), name, '', '1'))
                 .toThrow(`The name "${name}" is reserved for expressions.`);
             expect(() => designFile.addDesignParameterElement(String(index), name, '', '1'))

@@ -469,6 +469,11 @@ export class DesignParametersPage extends Component<
                         </div>
                     )}
                 </div>
+                <div class="parameter-list-footer">
+                    <button type="button" class="add-parameter-button" onClick={this.addRow}>
+                        Add parameter
+                    </button>
+                </div>
                 <ModalDialog
                     isOpen={!!selectedParameter}
                     title={`Dependencies for ${selectedParameter?.name || selectedParameter?.id || ''}`}

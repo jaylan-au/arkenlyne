@@ -617,6 +617,13 @@
     overflow: auto;
 }
 
+.parameter-list-footer {
+    display: flex;
+    flex: 0 0 auto;
+    padding: 10px 20px;
+    border-top: 1px solid var(--ui-surface-raised);
+}
+
 .parameter-table {
     width: 100%;
     min-width: 860px;

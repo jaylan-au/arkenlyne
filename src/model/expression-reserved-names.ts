@@ -1,4 +1,4 @@
-export const RESERVED_EXPRESSION_NAMES = ["cad", "math", "elements"] as const;
+export const RESERVED_EXPRESSION_NAMES = ["cad", "math", "elements", "params"] as const;
 
 const reservedExpressionNames = new Set<string>(RESERVED_EXPRESSION_NAMES);
 
