@@ -371,9 +371,13 @@ export class PropertyInspector extends Component<{
                             (!param.acceptedOutputShapeType || element.outputShapeType === param.acceptedOutputShapeType)) ||
                         (!param.acceptedOutputShapeType && element instanceof TransformOperationElement)
                     ) ?? [];
-                if (sourceDesignElement && !candidates.some(element => element.id === sourceDesignElement.id) &&
-                    (!param.acceptedOutputShapeType || sourceDesignElement.outputShapeType === param.acceptedOutputShapeType)) {
-                    candidates.unshift(sourceDesignElement as DrawnDesignElement | TransformOperationElement);
+                if (!candidates.some(element => element.id === sourceDesignElement?.id)) {
+                    if (sourceDesignElement instanceof DrawnDesignElement &&
+                        (!param.acceptedOutputShapeType || sourceDesignElement.outputShapeType === param.acceptedOutputShapeType)) {
+                        candidates.unshift(sourceDesignElement);
+                    } else if (sourceDesignElement instanceof TransformOperationElement && !param.acceptedOutputShapeType) {
+                        candidates.unshift(sourceDesignElement);
+                    }
                 }
                 return (
                     <div class="design-element-parameter-control">

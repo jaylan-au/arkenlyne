@@ -790,6 +790,7 @@ export class ReferencePoint2D extends Shape2D {
         try {
             const label = output.findOne("[data-reference-point-label]");
             if (!label) return;
+            // @ts-expect-error SVG.js provides bbox() on matched SVG elements, but types findOne() as Dom.
             const labelBounds = label.bbox();
             const labelX = Math.max(labelBounds.x, Math.min(this.point.x, labelBounds.x + labelBounds.width));
             const labelY = Math.max(labelBounds.y, Math.min(this.point.y, labelBounds.y + labelBounds.height));

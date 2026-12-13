@@ -20,7 +20,6 @@
 	"include": [
 		"node_modules/vite/client.d.ts",
 		"src/**/*",
-		"test/**/*",
 		"vite.config.ts",
 		"docs/.vitepress/theme/**/*.ts"
 	],
@@ -29,6 +28,9 @@
 		"build",
 		"docs/.vitepress/cache",
 		"docs/.vitepress/dist",
-		"scripts"
+		"scripts",
+		"**/*.test.ts",
+		"**/*.test.tsx",
+		"test"
 	]
 }

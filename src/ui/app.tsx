@@ -1,5 +1,8 @@
-import { Component } from 'preact';
+import { Component, type JSX, type VNode } from 'preact';
 import Router, { Link, route } from 'preact-router';
+
+// preact-router's Link declaration omits its href prop, though the component uses it at runtime.
+const RouterLink = Link as unknown as (props: JSX.HTMLAttributes<HTMLAnchorElement> & { href: string }) => VNode;
 
 import { appConfig } from '../app-config';
 import { createShortDesignName, PatternEngine } from '../model/engine';
@@ -739,11 +742,11 @@ export class App extends Component<
         return (
             <div class="app-shell">
                 <nav class="app-navigation" aria-label="Main navigation">
-                    <Link href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</Link>
-                    <Link href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</Link>
-                    <Link href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' || currentPath === '/assembly' ? '' : 'active'}>Design</Link>
-                    <Link href="/pieces" class={currentPath === '/pieces' ? 'active' : ''}>Pieces</Link>
-                    <Link href="/print" class={currentPath === '/print' ? 'active' : ''}>Print</Link>
+                    <RouterLink href="/setup" class={currentPath === '/setup' ? 'active' : ''}>Setup</RouterLink>
+                    <RouterLink href="/parameters" class={currentPath === '/parameters' ? 'active' : ''}>Parameters</RouterLink>
+                    <RouterLink href="/design" class={currentPath === '/parameters' || currentPath === '/setup' || currentPath === '/pieces' || currentPath === '/print' || currentPath === '/assembly' ? '' : 'active'}>Design</RouterLink>
+                    <RouterLink href="/pieces" class={currentPath === '/pieces' ? 'active' : ''}>Pieces</RouterLink>
+                    <RouterLink href="/print" class={currentPath === '/print' ? 'active' : ''}>Print</RouterLink>
                     <div
                         class="file-menu"
                         onBlur={event => {
@@ -774,13 +777,13 @@ export class App extends Component<
                                 >
                                     User Guide
                                 </a>
-                                <Link
+                                <RouterLink
                                     href="/assembly"
                                     role="menuitem"
                                     onClick={() => this.setState({ isFileMenuOpen: false })}
                                 >
                                     Assembly instructions
-                                </Link>
+                                </RouterLink>
                                 {appConfig.legal.enabled && (
                                     <a href="./legal.html" role="menuitem" target="_blank" rel="noreferrer">
                                         License, privacy &amp; terms

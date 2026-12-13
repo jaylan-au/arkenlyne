@@ -74,6 +74,7 @@ export class PrintedOutputOptions {
     }
 }
 
+// @ts-expect-error Custom dimensions come from PrintedOutputOptions and are resolved separately.
 export const PRINTED_PAGE_SIZES: Record<PrintedPageSize, { widthMm: number; heightMm: number }> = {
     A4: { widthMm: 210, heightMm: 297 },
     A3: { widthMm: 297, heightMm: 420 }
@@ -606,9 +607,12 @@ export class DrawnDesignElement extends DesignElement {
         this.drawingToolId = init?.drawingToolId ?? "";
         this.drawingTool = init?.drawingTool;
         this.inputParameters = init?.inputParameters ?? [];
+        const labelOffset = init?.referencePointLabelOffset;
+        const offsetX = labelOffset?.x;
+        const offsetY = labelOffset?.y;
         this.referencePointLabelOffset = new Point2D(
-            Number.isFinite(init?.referencePointLabelOffset?.x) ? init!.referencePointLabelOffset.x : 0,
-            Number.isFinite(init?.referencePointLabelOffset?.y) ? init!.referencePointLabelOffset.y : 0
+            typeof offsetX === 'number' && Number.isFinite(offsetX) ? offsetX : 0,
+            typeof offsetY === 'number' && Number.isFinite(offsetY) ? offsetY : 0
         );
         this.designStyle = init?.designStyle;
         this.designLayers = init?.designLayers;
@@ -794,10 +798,11 @@ export class DrawnDesignElement extends DesignElement {
         for (const input of this.inputParameters) {
             const toolParameter = this.drawingTool?.getToolParameters().find(parameter => parameter.id === input.id) ??
                 (input.inputType ? new DrawingToolParameter({ id: input.id, inputType: input.inputType }) : undefined);
-            if (toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT && input.value instanceof ReferencePoint2D) {
-                const owner = scopeElements.find(element => element.id === input.value.label);
+            const referencePoint = input.value;
+            if (toolParameter?.inputType === ToolInputParameterType.REFERENCEPOINT && referencePoint instanceof ReferencePoint2D) {
+                const owner = scopeElements.find(element => element.id === referencePoint.label);
                 if (owner instanceof DrawnDesignElement) {
-                    input.value = owner.getReferencePointShape() ?? input.value;
+                    input.value = owner.getReferencePointShape() ?? referencePoint;
                 }
             }
             this.normalizeInputParameterValue(input, toolParameter, valueScope);

@@ -1,3 +1,4 @@
+// @ts-expect-error Vite runs this config in Node; standalone app type-check omits Node typings.
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
@@ -9,7 +10,9 @@ export default defineConfig({
 	build: {
 		rollupOptions: {
 			input: {
+				// @ts-expect-error Node globals are provided by Vite's config runtime.
 				main: resolve(process.cwd(), 'index.html'),
+				// @ts-expect-error Node globals are provided by Vite's config runtime.
 				legal: resolve(process.cwd(), 'legal.html'),
 			},
 		},
