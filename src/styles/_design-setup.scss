@@ -670,6 +670,34 @@
     background: rgba(132, 55, 55, 0.12);
 }
 
+.parameter-row.was-moved {
+    animation: parameter-row-moved 1.4s ease-out;
+}
+
+.parameter-row.was-jump-moved {
+    animation: parameter-row-jump-moved 2s ease-out;
+}
+
+@keyframes parameter-row-moved {
+    from {
+        background-color: rgba(var(--theme-accent-rgb), 0.18);
+    }
+
+    to {
+        background-color: transparent;
+    }
+}
+
+@keyframes parameter-row-jump-moved {
+    from {
+        background-color: rgba(var(--theme-accent-rgb), 0.24);
+    }
+
+    to {
+        background-color: transparent;
+    }
+}
+
 .parameter-id {
     display: block;
     padding-top: 7px;
@@ -751,8 +779,8 @@
 }
 
 .parameter-order-actions {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, 28px);
     gap: 3px;
 }
 
@@ -762,6 +790,10 @@
     padding: 2px;
     font-size: 13px;
     line-height: 1;
+}
+
+.parameter-order-jump-button {
+    font-size: 10px;
 }
 
 .parameter-list-empty {

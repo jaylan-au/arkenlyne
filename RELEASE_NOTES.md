@@ -12,6 +12,11 @@
 - Path, polyline, and arc lengths can be disabled per design in Setup; transform copies omit duplicate length outputs.
 - Parameter and drawn design element names cannot use reserved expression names.
 
+### Changed
+
+- Moving a parameter briefly highlights its new row position, with a longer accent hint for jump moves.
+- Parameters can jump to the furthest position allowed by their dependencies.
+
 ### Fixed
 
 - Reserved `params` as a name for drawn elements and design parameters.

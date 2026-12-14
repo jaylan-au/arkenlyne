@@ -102,3 +102,43 @@ describe('parameter description tags', () => {
         ]);
     });
 });
+
+describe('parameter ordering', () => {
+    it('highlights a row after a successful move', () => {
+        const page = new DesignParametersPage({
+            patternEngine: {
+                currentDesignFile: { getDesignParameters: () => [] },
+                getNextDesignParameterId: vi.fn(),
+                moveDesignParameterElement: vi.fn(() => true)
+            } as never
+        });
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+
+        (page as any).moveRow({ id: '1' }, 'up');
+
+        expect(page.state.movedRowId).toBe('1');
+        expect(page.state.moveHighlightSequence).toBe(1);
+    });
+
+    it('uses the jump highlight after moving to the furthest allowed position', () => {
+        const moveDesignParameterElementToLimit = vi.fn(() => true);
+        const page = new DesignParametersPage({
+            patternEngine: {
+                currentDesignFile: { getDesignParameters: () => [] },
+                getNextDesignParameterId: vi.fn(),
+                moveDesignParameterElementToLimit
+            } as never
+        });
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+
+        (page as any).moveRow({ id: '1' }, 'down', true);
+
+        expect(moveDesignParameterElementToLimit).toHaveBeenCalledWith('1', 'down');
+        expect(page.state.movedRowId).toBe('1');
+        expect(page.state.moveWasJump).toBe(true);
+    });
+});

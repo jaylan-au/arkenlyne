@@ -1625,6 +1625,43 @@ describe('PatternEngine design parameter operations', () => {
         expect(designFile.getDesignParameters()).toEqual([base, independent, dependent]);
         expect(dependent.getValue()).toBe(40);
     });
+
+    it('moves a parameter to the furthest position allowed by its dependencies', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({
+            designServices,
+            designBoards: [new DesignBoard({ idPrefix: 'A' })]
+        });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = designServices;
+        engine.currentDesignFile = designFile;
+        (engine as any).renderDesignElement = () => {};
+
+        const root = engine.saveDesignParameterElement(engine.getNextDesignParameterId(), 'root', '', '20');
+        const branch = engine.saveDesignParameterElement(
+            engine.getNextDesignParameterId(),
+            'branch',
+            '',
+            'params.root * 2'
+        );
+        const independent = engine.saveDesignParameterElement(engine.getNextDesignParameterId(), 'independent', '', '7');
+        const leaf = engine.saveDesignParameterElement(
+            engine.getNextDesignParameterId(),
+            'leaf',
+            '',
+            'params.branch * 2'
+        );
+
+        expect(engine.canMoveDesignParameterElementToLimit(branch.id, 'down')).toBe(true);
+        expect(engine.moveDesignParameterElementToLimit(branch.id, 'down')).toBe(true);
+        expect(designFile.getDesignParameters()).toEqual([root, independent, branch, leaf]);
+        expect(engine.canMoveDesignParameterElementToLimit(branch.id, 'down')).toBe(false);
+
+        expect(engine.canMoveDesignParameterElementToLimit(branch.id, 'up')).toBe(true);
+        expect(engine.moveDesignParameterElementToLimit(branch.id, 'up')).toBe(true);
+        expect(designFile.getDesignParameters()).toEqual([root, branch, independent, leaf]);
+        expect(engine.canMoveDesignParameterElementToLimit(branch.id, 'up')).toBe(false);
+    });
 });
 
 describe('PatternEngine JSON persistence', () => {

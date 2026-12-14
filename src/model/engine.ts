@@ -891,16 +891,57 @@ export class PatternEngine {
     }
 
     public moveDesignParameterElement(id: string, direction: 'up' | 'down'): boolean {
+        const parameters = this.currentDesignFile?.getDesignParameters();
+        const currentIndex = parameters?.findIndex(parameter => parameter.id === id) ?? -1;
+        if (currentIndex < 0) return false;
+        return this.moveDesignParameterElementToIndex(
+            id,
+            currentIndex + (direction === 'up' ? -1 : 1)
+        );
+    }
+
+    public canMoveDesignParameterElementToLimit(id: string, direction: 'up' | 'down'): boolean {
+        const target = this.getDesignParameterMoveLimit(id, direction);
+        return !!target && target.targetIndex !== target.currentIndex;
+    }
+
+    public moveDesignParameterElementToLimit(id: string, direction: 'up' | 'down'): boolean {
+        const target = this.getDesignParameterMoveLimit(id, direction);
+        if (!target || target.targetIndex === target.currentIndex) return false;
+        return this.moveDesignParameterElementToIndex(id, target.targetIndex);
+    }
+
+    private getDesignParameterMoveLimit(id: string, direction: 'up' | 'down') {
+        if (!this.currentDesignFile) return undefined;
+        const parameters = this.currentDesignFile.getDesignParameters();
+        const currentIndex = parameters.findIndex(parameter => parameter.id === id);
+        if (currentIndex < 0) return undefined;
+
+        let targetIndex = direction === 'up' ? 0 : parameters.length - 1;
+        if (direction === 'up') {
+            for (const dependency of this.designServices.designElementGraph.getDependencies(id)) {
+                const dependencyIndex = parameters.findIndex(parameter => parameter.id === dependency.id);
+                if (dependencyIndex >= 0) targetIndex = Math.max(targetIndex, dependencyIndex + 1);
+            }
+        } else {
+            for (const dependant of this.designServices.designElementGraph.getDependants(id)) {
+                const dependantIndex = parameters.findIndex(parameter => parameter.id === dependant.id);
+                if (dependantIndex >= 0) targetIndex = Math.min(targetIndex, dependantIndex - 1);
+            }
+        }
+
+        return { parameters, currentIndex, targetIndex };
+    }
+
+    private moveDesignParameterElementToIndex(id: string, targetIndex: number): boolean {
         if (!this.currentDesignFile) return false;
         const parameters = this.currentDesignFile.getDesignParameters();
         const currentIndex = parameters.findIndex(parameter => parameter.id === id);
-        const nextIndex = currentIndex + (direction === 'up' ? -1 : 1);
-        if (currentIndex < 0 || nextIndex < 0 || nextIndex >= parameters.length) return false;
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= parameters.length || targetIndex === currentIndex) return false;
 
-        const adjacentParameterId = parameters[nextIndex].id;
         const reorderedParameters = [...parameters];
-        [reorderedParameters[currentIndex], reorderedParameters[nextIndex]] =
-            [reorderedParameters[nextIndex], reorderedParameters[currentIndex]];
+        const [movingParameter] = reorderedParameters.splice(currentIndex, 1);
+        reorderedParameters.splice(targetIndex, 0, movingParameter);
         const reorderedIndexes = new Map(reorderedParameters.map((parameter, index) => [parameter.id, index]));
         for (const parameter of reorderedParameters) {
             const parameterIndex = reorderedIndexes.get(parameter.id)!;
@@ -912,9 +953,21 @@ export class PatternEngine {
 
         const elements = this.currentDesignFile.designElements;
         const currentElementIndex = elements.findIndex(element => element.id === id);
-        const nextElementIndex = elements.findIndex(element => element.id === adjacentParameterId);
-        [elements[currentElementIndex], elements[nextElementIndex]] =
-            [elements[nextElementIndex], elements[currentElementIndex]];
+        if (currentElementIndex < 0) return false;
+        const [element] = elements.splice(currentElementIndex, 1);
+        const nextParameterId = reorderedParameters[targetIndex + 1]?.id;
+        const previousParameterId = reorderedParameters[targetIndex - 1]?.id;
+        const nextElementIndex = nextParameterId
+            ? elements.findIndex(item => item.id === nextParameterId)
+            : -1;
+        const previousElementIndex = previousParameterId
+            ? elements.findIndex(item => item.id === previousParameterId)
+            : -1;
+        const insertionIndex = nextElementIndex >= 0
+            ? nextElementIndex
+            : previousElementIndex + 1;
+        if (insertionIndex < 0) return false;
+        elements.splice(insertionIndex, 0, element);
 
         for (const element of elements) {
             element.executeOrderedUpdate(false);

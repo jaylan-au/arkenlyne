@@ -24,6 +24,9 @@ export class DesignParametersPage extends Component<
         rows: ParameterDraft[];
         searchQuery: string;
         activeTag?: string;
+        movedRowId?: string;
+        moveHighlightSequence: number;
+        moveWasJump: boolean;
         importMessage?: { text: string; isError: boolean };
         dependencyDialogId?: string;
         expressionBuilder?: { rowId: string; context: ExpressionBuilderContext; initialExpression: string };
@@ -33,7 +36,7 @@ export class DesignParametersPage extends Component<
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
-        this.state = { rows: this.getSavedRows(), searchQuery: '' };
+        this.state = { rows: this.getSavedRows(), searchQuery: '', moveHighlightSequence: 0, moveWasJump: false };
     }
 
     private getSavedRows(): ParameterDraft[] {
@@ -211,9 +214,17 @@ export class DesignParametersPage extends Component<
         }
     };
 
-    private moveRow = (row: ParameterDraft, direction: 'up' | 'down') => {
-        if (this.props.patternEngine.moveDesignParameterElement(row.id, direction)) {
+    private moveRow = (row: ParameterDraft, direction: 'up' | 'down', toLimit = false) => {
+        const moved = toLimit
+            ? this.props.patternEngine.moveDesignParameterElementToLimit(row.id, direction)
+            : this.props.patternEngine.moveDesignParameterElement(row.id, direction);
+        if (moved) {
             this.syncRows();
+            this.setState(state => ({
+                movedRowId: row.id,
+                moveHighlightSequence: state.moveHighlightSequence + 1,
+                moveWasJump: toLimit
+            }));
             return;
         }
 
@@ -252,7 +263,7 @@ export class DesignParametersPage extends Component<
     }
 
     render() {
-        const { rows, searchQuery, activeTag, dependencyDialogId } = this.state;
+        const { rows, searchQuery, activeTag, movedRowId, moveHighlightSequence, moveWasJump, dependencyDialogId } = this.state;
         const { patternEngine } = this.props;
         const query = searchQuery.trim().toLowerCase();
         const quickSearchTags = this.getQuickSearchTags();
@@ -363,7 +374,10 @@ export class DesignParametersPage extends Component<
                                     const hasDependants = !row.isNew && this.hasDependants(row.id);
                                     const isDirty = this.isDirty(row);
                                     return (
-                                        <tr key={row.id} class={row.error ? 'parameter-row has-error' : 'parameter-row'}>
+                                        <tr
+                                            key={row.id === movedRowId ? `${row.id}-moved-${moveHighlightSequence}` : row.id}
+                                            class={`parameter-row${row.error ? ' has-error' : ''}${row.id === movedRowId ? ' was-moved' : ''}${row.id === movedRowId && moveWasJump ? ' was-jump-moved' : ''}`}
+                                        >
                                             <td>
                                                 <code class="parameter-id">{row.id}</code>
                                             </td>
@@ -424,6 +438,16 @@ export class DesignParametersPage extends Component<
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        class="parameter-order-button parameter-order-jump-button"
+                                                        aria-label={`Move ${row.name || row.id} as far up as possible`}
+                                                        title="Move as far up as possible"
+                                                        disabled={row.isNew || !patternEngine.canMoveDesignParameterElementToLimit(row.id, 'up')}
+                                                        onClick={() => this.moveRow(row, 'up', true)}
+                                                    >
+                                                        ↑↑
+                                                    </button>
+                                                    <button
+                                                        type="button"
                                                         class="parameter-order-button"
                                                         aria-label={`Move ${row.name || row.id} down`}
                                                         title="Move down"
@@ -431,6 +455,16 @@ export class DesignParametersPage extends Component<
                                                         onClick={() => this.moveRow(row, 'down')}
                                                     >
                                                         ↓
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        class="parameter-order-button parameter-order-jump-button"
+                                                        aria-label={`Move ${row.name || row.id} as far down as possible`}
+                                                        title="Move as far down as possible"
+                                                        disabled={row.isNew || !patternEngine.canMoveDesignParameterElementToLimit(row.id, 'down')}
+                                                        onClick={() => this.moveRow(row, 'down', true)}
+                                                    >
+                                                        ↓↓
                                                     </button>
                                                 </div>
                                             </td>
