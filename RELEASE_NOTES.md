@@ -12,6 +12,7 @@
 - Path, polyline, and arc lengths can be disabled per design in Setup; transform copies omit duplicate length outputs.
 - Parameter and drawn design element names cannot use reserved expression names.
 - Added expression functions to derive arc radius, angle, and arc length from chord length and signed height, and minor arc angle from chord length and radius.
+- Added expression functions to calculate an arc radius and signed angle from a start tangent and endpoint delta.
 
 ### Changed
 

@@ -155,6 +155,39 @@ describe('ExpressionFunctionRegistry', () => {
         expect(impossibleChord.errorMessage).toContain('diameter');
     });
 
+    it('calculates arc radius and signed angle from a tangent direction and point delta', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+        const radius = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)');
+        const counterclockwiseAngle = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)');
+        const clockwiseAngle = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, -5)');
+        const majorAngle = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, -20, 5)');
+
+        expect(radius.evaluate(scope)).toBeCloseTo(42.5);
+        expect(counterclockwiseAngle.evaluate(scope)).toBeCloseTo(2 * Math.atan2(5, 20) * 180 / Math.PI);
+        expect(clockwiseAngle.evaluate(scope)).toBeCloseTo(-2 * Math.atan2(5, 20) * 180 / Math.PI);
+        expect(majorAngle.evaluate(scope)).toBeGreaterThan(180);
+    });
+
+    it('rejects invalid and nearly straight tangent-to-point arcs', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+        const samePoint = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 0, 0)');
+        const tangentLine = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 0)');
+        const nearTangent = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 1e-8)');
+        const infiniteAngle = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(params.angle, 20, 5)');
+
+        expect(samePoint.evaluate(scope)).toBeUndefined();
+        expect(samePoint.errorMessage).toContain('differ from the arc start');
+        expect(tangentLine.evaluate(scope)).toBeUndefined();
+        expect(tangentLine.errorMessage).toContain('tangent line');
+        expect(nearTangent.evaluate(scope)).toBeUndefined();
+        expect(nearTangent.errorMessage).toContain('too close');
+        expect(infiniteAngle.evaluate([{ cad: registry.getScope() }, { params: { angle: Infinity } }]))
+            .toBeUndefined();
+        expect(infiniteAngle.errorMessage).toContain('finite');
+    });
+
     it('calculates a triangle corner angle in degrees using SSS side lengths', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];

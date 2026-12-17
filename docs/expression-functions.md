@@ -202,6 +202,44 @@ Calculates the minor arc angle in degrees from a chord length and radius.
 
 - `cad.arcAngleDFromChordLengthAndRadius(2, 1.25)`: Calculates the minor arc angle for a chord of length 2 and radius 1.25.
 
+## Arc Radius from Tangent Angle and Point Delta
+
+**Expression name:** `cad.arcRadiusFromTangentAngleDAndDeltaXY`<br>
+**Signature:** `cad.arcRadiusFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)`
+
+Calculates the positive arc radius from the tangent direction at the start and the end point delta.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `tangentAngleDegrees` | number | No | None | Finite tangent direction angle in degrees, measured from the positive X axis. |
+| `deltaX` | number | No | None | Horizontal displacement from the arc start to the end point. |
+| `deltaY` | number | No | None | Vertical displacement from the arc start to the end point. |
+
+### Examples
+
+- `cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)`: Calculates a radius of 42.5.
+
+## Arc Angle from Tangent and Point Delta (degrees)
+
+**Expression name:** `cad.arcAngleDFromTangentAngleDAndDeltaXY`<br>
+**Signature:** `cad.arcAngleDFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)`
+
+Calculates the signed arc angle in degrees from the start tangent direction to the end point. Positive angles turn counterclockwise; negative angles turn clockwise.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `tangentAngleDegrees` | number | No | None | Finite tangent direction angle in degrees, measured from the positive X axis. |
+| `deltaX` | number | No | None | Horizontal displacement from the arc start to the end point. |
+| `deltaY` | number | No | None | Vertical displacement from the arc start to the end point. |
+
+### Examples
+
+- `cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)`: Calculates a counterclockwise arc angle of about 28.07 degrees.
+
 ## Triangle Corner Angle SSS (degrees)
 
 **Expression name:** `cad.triangleCornerAngleSSSD`<br>

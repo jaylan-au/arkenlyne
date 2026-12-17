@@ -2,6 +2,7 @@ import type { ExpressionFunctionDefinition } from './expression-functions';
 import { ExpressionFunctionRegistry } from './expression-functions';
 
 export const DEFAULT_LEATHER_K_FACTOR = 0.5;
+const TANGENT_OFFSET_RELATIVE_TOLERANCE = 1e-9;
 
 function getArcPropertiesFromChordLengthAndHeight(chordLength: number, signedHeight: number) {
     if (!Number.isFinite(chordLength) || chordLength <= 0) {
@@ -25,6 +26,47 @@ function getArcPropertiesFromChordLengthAndHeight(chordLength: number, signedHei
     }
 
     return { radius, angleRadians };
+}
+
+function getArcPropertiesFromTangentAndDelta(
+    tangentAngleDegrees: number,
+    deltaX: number,
+    deltaY: number
+) {
+    if (!Number.isFinite(tangentAngleDegrees)) {
+        throw new Error('Tangent angle must be a finite number of degrees.');
+    }
+    if (!Number.isFinite(deltaX) || !Number.isFinite(deltaY)) {
+        throw new Error('Point deltas must be finite numbers.');
+    }
+
+    const scale = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+    if (scale === 0) {
+        throw new Error('The delta point must differ from the arc start point.');
+    }
+
+    const normalizedX = deltaX / scale;
+    const normalizedY = deltaY / scale;
+    const deltaLength = Math.hypot(normalizedX, normalizedY);
+    const angleRadians = (tangentAngleDegrees % 360) * Math.PI / 180;
+    const tangentOffset = normalizedX * Math.cos(angleRadians) + normalizedY * Math.sin(angleRadians);
+    const normalOffset = -normalizedX * Math.sin(angleRadians) + normalizedY * Math.cos(angleRadians);
+
+    if (Math.abs(normalOffset) <= TANGENT_OFFSET_RELATIVE_TOLERANCE * deltaLength) {
+        throw new Error('The delta point is on or too close to the tangent line to define a finite arc.');
+    }
+
+    const radiusFactor = deltaLength ** 2 / (2 * Math.abs(normalOffset));
+    const radius = scale * radiusFactor;
+    const arcAngleDegrees = 2 * Math.atan2(normalOffset, tangentOffset) * 180 / Math.PI;
+    if (!Number.isFinite(radius) || radius <= 0) {
+        throw new Error('The arc radius must be finite for the given tangent and point.');
+    }
+    if (!Number.isFinite(arcAngleDegrees)) {
+        throw new Error('The arc angle must be finite for the given tangent and point.');
+    }
+
+    return { radius, arcAngleDegrees };
 }
 
 export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
@@ -248,6 +290,38 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
 
             return 2 * Math.asin(chordToRadiusRatio / 2) * 180 / Math.PI;
         }
+    },
+    {
+        path: 'arcRadiusFromTangentAngleDAndDeltaXY',
+        displayName: 'Arc Radius from Tangent Angle and Point Delta',
+        description: 'Calculates the positive arc radius from the tangent direction at the start and the end point delta.',
+        signature: 'arcRadiusFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)',
+        parameters: [
+            { name: 'tangentAngleDegrees', type: 'number', description: 'Finite tangent direction angle in degrees, measured from the positive X axis.' },
+            { name: 'deltaX', type: 'number', description: 'Horizontal displacement from the arc start to the end point.' },
+            { name: 'deltaY', type: 'number', description: 'Vertical displacement from the arc start to the end point.' }
+        ],
+        examples: [
+            { expression: 'cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)', description: 'Calculates a radius of 42.5.' }
+        ],
+        implementation: (tangentAngleDegrees: number, deltaX: number, deltaY: number) =>
+            getArcPropertiesFromTangentAndDelta(tangentAngleDegrees, deltaX, deltaY).radius
+    },
+    {
+        path: 'arcAngleDFromTangentAngleDAndDeltaXY',
+        displayName: 'Arc Angle from Tangent and Point Delta (degrees)',
+        description: 'Calculates the signed arc angle in degrees from the start tangent direction to the end point. Positive angles turn counterclockwise; negative angles turn clockwise.',
+        signature: 'arcAngleDFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)',
+        parameters: [
+            { name: 'tangentAngleDegrees', type: 'number', description: 'Finite tangent direction angle in degrees, measured from the positive X axis.' },
+            { name: 'deltaX', type: 'number', description: 'Horizontal displacement from the arc start to the end point.' },
+            { name: 'deltaY', type: 'number', description: 'Vertical displacement from the arc start to the end point.' }
+        ],
+        examples: [
+            { expression: 'cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)', description: 'Calculates a counterclockwise arc angle of about 28.07 degrees.' }
+        ],
+        implementation: (tangentAngleDegrees: number, deltaX: number, deltaY: number) =>
+            getArcPropertiesFromTangentAndDelta(tangentAngleDegrees, deltaX, deltaY).arcAngleDegrees
     },
     {
         path: 'triangleCornerAngleSSSD',
