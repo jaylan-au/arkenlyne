@@ -8,7 +8,7 @@ Use an expression prefix when entering one in a regular numeric field, for examp
 
 ## Radians to Degrees
 
-**Expression name:** `cad.radToDeg`  
+**Expression name:** `cad.radToDeg`<br>
 **Signature:** `cad.radToDeg(radians)`
 
 Converts an angle in radians to degrees.
@@ -25,7 +25,7 @@ Converts an angle in radians to degrees.
 
 ## Degrees to Radians
 
-**Expression name:** `cad.degToRad`  
+**Expression name:** `cad.degToRad`<br>
 **Signature:** `cad.degToRad(degrees)`
 
 Converts an angle in degrees to radians.
@@ -42,7 +42,7 @@ Converts an angle in degrees to radians.
 
 ## Arc Length from Angle and Radius
 
-**Expression name:** `cad.arcLengthFromAngleDAndRadius`  
+**Expression name:** `cad.arcLengthFromAngleDAndRadius`<br>
 **Signature:** `cad.arcLengthFromAngleDAndRadius(sweepAngleDegrees, radius)`
 
 Calculates arc length from a sweep angle in degrees and a radius.
@@ -60,7 +60,7 @@ Calculates arc length from a sweep angle in degrees and a radius.
 
 ## Arc Angle from Length and Radius
 
-**Expression name:** `cad.arcAngleDFromLengthAndRadius`  
+**Expression name:** `cad.arcAngleDFromLengthAndRadius`<br>
 **Signature:** `cad.arcAngleDFromLengthAndRadius(arcLength, radius)`
 
 Calculates the required arc sweep angle in degrees from an arc length and radius.
@@ -78,7 +78,7 @@ Calculates the required arc sweep angle in degrees from an arc length and radius
 
 ## Arc Sagitta from Length and Radius
 
-**Expression name:** `cad.arcSagittaFromLengthAndRadius`  
+**Expression name:** `cad.arcSagittaFromLengthAndRadius`<br>
 **Signature:** `cad.arcSagittaFromLengthAndRadius(arcLength, radius)`
 
 Calculates the height of an arc above its chord from the arc length and radius.
@@ -96,7 +96,7 @@ Calculates the height of an arc above its chord from the arc length and radius.
 
 ## Chord Length from Radius and Central Angle (degrees)
 
-**Expression name:** `cad.chordLengthFromRadiusAndCentralAngleD`  
+**Expression name:** `cad.chordLengthFromRadiusAndCentralAngleD`<br>
 **Signature:** `cad.chordLengthFromRadiusAndCentralAngleD(radius, centralAngleDegrees)`
 
 Calculates the chord length from a radius and a central angle in degrees.
@@ -114,7 +114,7 @@ Calculates the chord length from a radius and a central angle in degrees.
 
 ## Chord Length from Radius and Arc Length
 
-**Expression name:** `cad.chordLengthFromRadiusAndArcLength`  
+**Expression name:** `cad.chordLengthFromRadiusAndArcLength`<br>
 **Signature:** `cad.chordLengthFromRadiusAndArcLength(radius, arcLength)`
 
 Calculates the chord length from an arc radius and arc length.
@@ -130,9 +130,81 @@ Calculates the chord length from an arc radius and arc length.
 
 - `cad.chordLengthFromRadiusAndArcLength(2, PI)`: Calculates the chord length for arc length pi and radius 2.
 
+## Arc Radius from Chord Length and Height
+
+**Expression name:** `cad.radiusFromChordLengthAndHeight`<br>
+**Signature:** `cad.radiusFromChordLengthAndHeight(chordLength, signedHeight)`
+
+Calculates the radius of an arc from its chord length and signed height.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chordLength` | number | No | None | Positive chord length. |
+| `signedHeight` | number | No | None | Non-zero signed distance from the chord midpoint to the arc; the sign selects the side of the chord. |
+
+### Examples
+
+- `cad.radiusFromChordLengthAndHeight(2, 2)`: Calculates a radius of 1.25 for a major arc.
+
+## Arc Angle from Chord Length and Height (degrees)
+
+**Expression name:** `cad.arcAngleDFromChordLengthAndHeight`<br>
+**Signature:** `cad.arcAngleDFromChordLengthAndHeight(chordLength, signedHeight)`
+
+Calculates the arc angle in degrees from a chord length and signed height. The height magnitude determines the minor or major arc.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chordLength` | number | No | None | Positive chord length. |
+| `signedHeight` | number | No | None | Non-zero signed distance from the chord midpoint to the arc; the sign selects the side of the chord. |
+
+### Examples
+
+- `cad.arcAngleDFromChordLengthAndHeight(2, 2)`: Calculates an arc angle greater than 180 degrees.
+
+## Arc Length from Chord Length and Height
+
+**Expression name:** `cad.arcLengthFromChordLengthAndHeight`<br>
+**Signature:** `cad.arcLengthFromChordLengthAndHeight(chordLength, signedHeight)`
+
+Calculates arc length from a chord length and signed height. The height magnitude determines the minor or major arc.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chordLength` | number | No | None | Positive chord length; the returned arc length uses the same units. |
+| `signedHeight` | number | No | None | Non-zero signed distance from the chord midpoint to the arc, using the same units as the chord. |
+
+### Examples
+
+- `cad.arcLengthFromChordLengthAndHeight(2, 2)`: Calculates the length along the major arc.
+
+## Minor Arc Angle from Chord Length and Radius (degrees)
+
+**Expression name:** `cad.arcAngleDFromChordLengthAndRadius`<br>
+**Signature:** `cad.arcAngleDFromChordLengthAndRadius(chordLength, radius)`
+
+Calculates the minor arc angle in degrees from a chord length and radius.
+
+### Parameters
+
+| Parameter | Type | Optional | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chordLength` | number | No | None | Positive chord length; it must not exceed the diameter. |
+| `radius` | number | No | None | Positive arc radius. |
+
+### Examples
+
+- `cad.arcAngleDFromChordLengthAndRadius(2, 1.25)`: Calculates the minor arc angle for a chord of length 2 and radius 1.25.
+
 ## Triangle Corner Angle SSS (degrees)
 
-**Expression name:** `cad.triangleCornerAngleSSSD`  
+**Expression name:** `cad.triangleCornerAngleSSSD`<br>
 **Signature:** `cad.triangleCornerAngleSSSD(sideA, sideB, sideC)`
 
 Calculates the corner angle in degrees opposite sideC from the three side lengths using the side-side-side method.
@@ -151,7 +223,7 @@ Calculates the corner angle in degrees opposite sideC from the three side length
 
 ## Triangle Side Length SAS (degrees)
 
-**Expression name:** `cad.triangleSideLengthSASD`  
+**Expression name:** `cad.triangleSideLengthSASD`<br>
 **Signature:** `cad.triangleSideLengthSASD(sideA, includedAngleDegrees, sideB)`
 
 Calculates the side opposite the included angle in degrees using the side-angle-side method.
@@ -170,8 +242,8 @@ Calculates the side opposite the included angle in degrees using the side-angle-
 
 ## Bend Allowance
 
-**Expression name:** `cad.bendAllowance`  
-**Signature:** `cad.bendAllowance(angleDegrees, insideRadius, [kFactor,] materialThickness)`
+**Expression name:** `cad.bendAllowance`<br>
+**Signature:** `cad.bendAllowance(angleDegrees, insideRadius, materialThickness, [kFactor])`
 
 Calculates bend allowance using a 0.5 leather K-factor by default.
 
@@ -181,13 +253,13 @@ Calculates bend allowance using a 0.5 leather K-factor by default.
 | --- | --- | --- | --- | --- |
 | `angleDegrees` | number | No | None | Bend angle in degrees; greater than 0 and at most 180. |
 | `insideRadius` | number | No | None | Inside bend radius in millimeters; must be non-negative. |
-| `kFactor` | number | Yes | `0.5` | Material neutral-axis factor from 0 to 1. Omit it to use the default; when supplied, place it before materialThickness. |
 | `materialThickness` | number | No | None | Material thickness in millimeters; must be positive. |
+| `kFactor` | number | Yes | `0.5` | Material neutral-axis factor from 0 to 1. Omit it to use the default. |
 
 ### Examples
 
 - `cad.bendAllowance(90, 3, 2)`: Uses the default K-factor of 0.5.
-- `cad.bendAllowance(90, 3, 0.4, 2)`: Uses an explicit K-factor of 0.4.
+- `cad.bendAllowance(90, 3, 2, 0.4)`: Uses an explicit K-factor of 0.4.
 
 ## Related references
 

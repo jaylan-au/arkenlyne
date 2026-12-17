@@ -75,7 +75,7 @@ describe('ExpressionFunctionRegistry', () => {
     it('calculates bend allowance with the default leather K-factor or an explicit K-factor', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const defaultFactor = new ValueExpression('cad.bendAllowance(90, 3, 2)');
-        const explicitFactor = new ValueExpression('cad.bendAllowance(90, 3, 0.4, 2)');
+        const explicitFactor = new ValueExpression('cad.bendAllowance(90, 3, 2, 0.4)');
         const scope = [{ cad: registry.getScope() }];
 
         expect(DEFAULT_LEATHER_K_FACTOR).toBe(0.5);
@@ -120,6 +120,39 @@ describe('ExpressionFunctionRegistry', () => {
             .toBeCloseTo(2 * Math.sqrt(2));
         expect(new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, 360)').evaluate(scope))
             .toBeCloseTo(0);
+    });
+
+    it('calculates radius, angle, and arc length from chord length and signed height', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+        const radius = new ValueExpression('cad.radiusFromChordLengthAndHeight(2, 2)');
+        const angle = new ValueExpression('cad.arcAngleDFromChordLengthAndHeight(2, 2)');
+        const reversedHeightAngle = new ValueExpression('cad.arcAngleDFromChordLengthAndHeight(2, -2)');
+        const arcLength = new ValueExpression('cad.arcLengthFromChordLengthAndHeight(2, 2)');
+        const minorAngle = new ValueExpression('cad.arcAngleDFromChordLengthAndRadius(2, 1.25)');
+
+        expect(radius.evaluate(scope)).toBeCloseTo(1.25);
+        expect(angle.evaluate(scope)).toBeCloseTo(4 * Math.atan(2) * 180 / Math.PI);
+        expect(reversedHeightAngle.evaluate(scope)).toBeCloseTo(4 * Math.atan(2) * 180 / Math.PI);
+        expect(angle.evaluate(scope)).toBeGreaterThan(180);
+        expect(arcLength.evaluate(scope)).toBeCloseTo(5 * Math.atan(2));
+        expect(minorAngle.evaluate(scope)).toBeCloseTo(2 * Math.asin(0.8) * 180 / Math.PI);
+        expect(minorAngle.evaluate(scope)).toBeLessThan(180);
+    });
+
+    it('rejects invalid chord lengths, heights, and impossible chord-radius pairs', () => {
+        const registry = createStandardExpressionFunctionRegistry();
+        const scope = [{ cad: registry.getScope() }];
+        const zeroChord = new ValueExpression('cad.radiusFromChordLengthAndHeight(0, 1)');
+        const zeroHeight = new ValueExpression('cad.arcLengthFromChordLengthAndHeight(2, 0)');
+        const impossibleChord = new ValueExpression('cad.arcAngleDFromChordLengthAndRadius(3, 1)');
+
+        expect(zeroChord.evaluate(scope)).toBeUndefined();
+        expect(zeroChord.errorMessage).toContain('Chord length');
+        expect(zeroHeight.evaluate(scope)).toBeUndefined();
+        expect(zeroHeight.errorMessage).toContain('height');
+        expect(impossibleChord.evaluate(scope)).toBeUndefined();
+        expect(impossibleChord.errorMessage).toContain('diameter');
     });
 
     it('calculates a triangle corner angle in degrees using SSS side lengths', () => {

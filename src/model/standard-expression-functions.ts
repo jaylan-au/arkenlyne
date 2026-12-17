@@ -3,6 +3,30 @@ import { ExpressionFunctionRegistry } from './expression-functions';
 
 export const DEFAULT_LEATHER_K_FACTOR = 0.5;
 
+function getArcPropertiesFromChordLengthAndHeight(chordLength: number, signedHeight: number) {
+    if (!Number.isFinite(chordLength) || chordLength <= 0) {
+        throw new Error('Chord length must be a finite, positive number.');
+    }
+    if (!Number.isFinite(signedHeight) || signedHeight === 0) {
+        throw new Error('Signed arc height must be finite and non-zero.');
+    }
+
+    const heightMagnitude = Math.abs(signedHeight);
+    const scale = Math.max(chordLength, heightMagnitude);
+    const normalizedChordLength = chordLength / scale;
+    const normalizedHeight = heightMagnitude / scale;
+    const radius = scale * (
+        normalizedChordLength ** 2 + 4 * normalizedHeight ** 2
+    ) / (8 * normalizedHeight);
+    const angleRadians = 4 * Math.atan2(2 * normalizedHeight, normalizedChordLength);
+
+    if (!Number.isFinite(radius)) {
+        throw new Error('Arc radius must be finite for the given chord length and height.');
+    }
+
+    return { radius, angleRadians };
+}
+
 export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
     {
         path: 'radToDeg',
@@ -147,6 +171,85 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
+        path: 'radiusFromChordLengthAndHeight',
+        displayName: 'Arc Radius from Chord Length and Height',
+        description: 'Calculates the radius of an arc from its chord length and signed height.',
+        signature: 'radiusFromChordLengthAndHeight(chordLength, signedHeight)',
+        parameters: [
+            { name: 'chordLength', type: 'number', description: 'Positive chord length.' },
+            { name: 'signedHeight', type: 'number', description: 'Non-zero signed distance from the chord midpoint to the arc; the sign selects the side of the chord.' }
+        ],
+        examples: [
+            { expression: 'cad.radiusFromChordLengthAndHeight(2, 2)', description: 'Calculates a radius of 1.25 for a major arc.' }
+        ],
+        implementation: (chordLength: number, signedHeight: number) =>
+            getArcPropertiesFromChordLengthAndHeight(chordLength, signedHeight).radius
+    },
+    {
+        path: 'arcAngleDFromChordLengthAndHeight',
+        displayName: 'Arc Angle from Chord Length and Height (degrees)',
+        description: 'Calculates the arc angle in degrees from a chord length and signed height. The height magnitude determines the minor or major arc.',
+        signature: 'arcAngleDFromChordLengthAndHeight(chordLength, signedHeight)',
+        parameters: [
+            { name: 'chordLength', type: 'number', description: 'Positive chord length.' },
+            { name: 'signedHeight', type: 'number', description: 'Non-zero signed distance from the chord midpoint to the arc; the sign selects the side of the chord.' }
+        ],
+        examples: [
+            { expression: 'cad.arcAngleDFromChordLengthAndHeight(2, 2)', description: 'Calculates an arc angle greater than 180 degrees.' }
+        ],
+        implementation: (chordLength: number, signedHeight: number) =>
+            getArcPropertiesFromChordLengthAndHeight(chordLength, signedHeight).angleRadians * 180 / Math.PI
+    },
+    {
+        path: 'arcLengthFromChordLengthAndHeight',
+        displayName: 'Arc Length from Chord Length and Height',
+        description: 'Calculates arc length from a chord length and signed height. The height magnitude determines the minor or major arc.',
+        signature: 'arcLengthFromChordLengthAndHeight(chordLength, signedHeight)',
+        parameters: [
+            { name: 'chordLength', type: 'number', description: 'Positive chord length; the returned arc length uses the same units.' },
+            { name: 'signedHeight', type: 'number', description: 'Non-zero signed distance from the chord midpoint to the arc, using the same units as the chord.' }
+        ],
+        examples: [
+            { expression: 'cad.arcLengthFromChordLengthAndHeight(2, 2)', description: 'Calculates the length along the major arc.' }
+        ],
+        implementation: (chordLength: number, signedHeight: number) => {
+            const { radius, angleRadians } = getArcPropertiesFromChordLengthAndHeight(chordLength, signedHeight);
+            const arcLength = radius * angleRadians;
+            if (!Number.isFinite(arcLength)) {
+                throw new Error('Arc length must be finite for the given chord length and height.');
+            }
+            return arcLength;
+        }
+    },
+    {
+        path: 'arcAngleDFromChordLengthAndRadius',
+        displayName: 'Minor Arc Angle from Chord Length and Radius (degrees)',
+        description: 'Calculates the minor arc angle in degrees from a chord length and radius.',
+        signature: 'arcAngleDFromChordLengthAndRadius(chordLength, radius)',
+        parameters: [
+            { name: 'chordLength', type: 'number', description: 'Positive chord length; it must not exceed the diameter.' },
+            { name: 'radius', type: 'number', description: 'Positive arc radius.' }
+        ],
+        examples: [
+            { expression: 'cad.arcAngleDFromChordLengthAndRadius(2, 1.25)', description: 'Calculates the minor arc angle for a chord of length 2 and radius 1.25.' }
+        ],
+        implementation: (chordLength: number, radius: number) => {
+            if (!Number.isFinite(chordLength) || chordLength <= 0) {
+                throw new Error('Chord length must be a finite, positive number.');
+            }
+            if (!Number.isFinite(radius) || radius <= 0) {
+                throw new Error('Arc radius must be a finite, positive number.');
+            }
+
+            const chordToRadiusRatio = chordLength / radius;
+            if (chordToRadiusRatio > 2) {
+                throw new Error('Chord length must not exceed the arc diameter.');
+            }
+
+            return 2 * Math.asin(chordToRadiusRatio / 2) * 180 / Math.PI;
+        }
+    },
+    {
         path: 'triangleCornerAngleSSSD',
         displayName: 'Triangle Corner Angle SSS (degrees)',
         description: 'Calculates the corner angle in degrees opposite sideC from the three side lengths using the side-side-side method.',
@@ -208,39 +311,37 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         path: 'bendAllowance',
         displayName: 'Bend Allowance',
         description: 'Calculates bend allowance using a 0.5 leather K-factor by default.',
-        signature: 'bendAllowance(angleDegrees, insideRadius, [kFactor,] materialThickness)',
+        signature: 'bendAllowance(angleDegrees, insideRadius, materialThickness, [kFactor])',
         parameters: [
             { name: 'angleDegrees', type: 'number', description: 'Bend angle in degrees; greater than 0 and at most 180.' },
             { name: 'insideRadius', type: 'number', description: 'Inside bend radius in millimeters; must be non-negative.' },
-            { name: 'kFactor', type: 'number', optional: true, defaultValue: DEFAULT_LEATHER_K_FACTOR, description: 'Material neutral-axis factor from 0 to 1. Omit it to use the default; when supplied, place it before materialThickness.' },
-            { name: 'materialThickness', type: 'number', description: 'Material thickness in millimeters; must be positive.' }
+            { name: 'materialThickness', type: 'number', description: 'Material thickness in millimeters; must be positive.' },
+            { name: 'kFactor', type: 'number', optional: true, defaultValue: DEFAULT_LEATHER_K_FACTOR, description: 'Material neutral-axis factor from 0 to 1. Omit it to use the default.' }
         ],
         examples: [
             { expression: 'cad.bendAllowance(90, 3, 2)', description: 'Uses the default K-factor of 0.5.' },
-            { expression: 'cad.bendAllowance(90, 3, 0.4, 2)', description: 'Uses an explicit K-factor of 0.4.' }
+            { expression: 'cad.bendAllowance(90, 3, 2, 0.4)', description: 'Uses an explicit K-factor of 0.4.' }
         ],
         implementation: (
             angleDegrees: number,
             insideRadius: number,
-            kFactorOrThickness: number,
-            materialThickness?: number
+            materialThickness: number,
+            kFactor = DEFAULT_LEATHER_K_FACTOR
         ) => {
-            const kFactor = materialThickness === undefined ? DEFAULT_LEATHER_K_FACTOR : kFactorOrThickness;
-            const thickness = materialThickness === undefined ? kFactorOrThickness : materialThickness;
             if (!Number.isFinite(angleDegrees) || angleDegrees <= 0 || angleDegrees > 180) {
                 throw new Error('Bend angle must be greater than 0 and no more than 180 degrees.');
             }
             if (!Number.isFinite(insideRadius) || insideRadius < 0) {
                 throw new Error('Inside bend radius must be a finite, non-negative number.');
             }
-            if (!Number.isFinite(thickness) || thickness <= 0) {
+            if (!Number.isFinite(materialThickness) || materialThickness <= 0) {
                 throw new Error('Material thickness must be a finite, positive number.');
             }
             if (!Number.isFinite(kFactor) || kFactor < 0 || kFactor > 1) {
                 throw new Error('K-factor must be between 0 and 1.');
             }
 
-            return angleDegrees * Math.PI / 180 * (insideRadius + kFactor * thickness);
+            return angleDegrees * Math.PI / 180 * (insideRadius + kFactor * materialThickness);
         }
     }
 ];

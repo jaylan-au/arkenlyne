@@ -37,7 +37,7 @@ try {
         return [
             `## ${escapeMarkdown(definition.displayName)}`,
             '',
-            `**Expression name:** \`cad.${escapeMarkdown(definition.path)}\`  `,
+            `**Expression name:** \`cad.${escapeMarkdown(definition.path)}\`<br>`,
             `**Signature:** \`cad.${escapeMarkdown(definition.signature)}\``,
             '',
             escapeMarkdown(definition.description ?? ''),
