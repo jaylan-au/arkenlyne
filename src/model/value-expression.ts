@@ -1,6 +1,26 @@
 import { DesignServicesContainer } from "./model";
 import * as math from 'mathjs/number';
 
+const reservedMathJsExpressionMembers = new Set([
+    'all', 'compile', 'config', 'create', 'derivative', 'evaluate', 'help', 'import',
+    'parse', 'parser', 'resolve', 'simplify', 'typed'
+]);
+const mathNamespace: Record<string, unknown> = {};
+for (const [name, value] of Object.entries(math)) {
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !reservedMathJsExpressionMembers.has(name) &&
+        (typeof value === 'function' || typeof value === 'number')) {
+        mathNamespace[name] = value;
+    }
+}
+Object.assign(mathNamespace, {
+    PI: math.pi,
+    E: math.e,
+    Infinity,
+    NaN,
+    true: true,
+    false: false
+});
+
 export interface ValueExpressionJSON {
     type: 'value-expression';
     expression: string;
@@ -140,6 +160,8 @@ export class ValueExpression {
                 combinedScope.params = { ...combinedScope.params, ...params };
             }
         }
+        combinedScope.math = mathNamespace;
+        combinedScope.pi = math.pi;
         this.dependsOn = this.extractVariablesFromExpression(evaluatedExpression, combinedScope);
         this.errorMessage = undefined;
 
@@ -148,6 +170,7 @@ export class ValueExpression {
             if (unresolvedParameter) {
                 throw new Error(`Undefined parameter ${unresolvedParameter}`);
             }
+            this.validateUnqualifiedMathConstants(evaluatedExpression);
             const result = math.evaluate(evaluatedExpression, combinedScope);
             if (typeof result !== 'number' || !Number.isFinite(result)) {
                 throw new Error('Expression must evaluate to a finite number.');
@@ -163,6 +186,25 @@ export class ValueExpression {
 
         this.needsEvaluation = false;
         return this.lastEvaluatedValue;
+    }
+
+    private validateUnqualifiedMathConstants(expression: string): void {
+        let unqualifiedConstant: string | undefined;
+        math.parse(expression).traverse((node: any) => {
+            if (node.type === 'SymbolNode' && node.name !== 'pi' &&
+                Object.prototype.hasOwnProperty.call(mathNamespace, node.name) &&
+                typeof mathNamespace[node.name] !== 'function') {
+                unqualifiedConstant ??= node.name;
+            }
+            if (node.type === 'ConstantNode' &&
+                ((typeof node.value === 'number' && !Number.isFinite(node.value)) ||
+                    typeof node.value === 'boolean')) {
+                unqualifiedConstant ??= String(node.value);
+            }
+        });
+        if (unqualifiedConstant) {
+            throw new Error(`Math.js constants must use the math namespace, except for pi. Use math.${unqualifiedConstant}.`);
+        }
     }
 
     private extractVariablesFromExpression(expression: string, scope: Record<string, any>): string[] {

@@ -87,7 +87,7 @@ describe('ExpressionFunctionRegistry', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
 
-        expect(new ValueExpression('cad.radToDeg(PI)').evaluate(scope)).toBeCloseTo(180);
+        expect(new ValueExpression('cad.radToDeg(math.pi)').evaluate(scope)).toBeCloseTo(180);
         expect(new ValueExpression('cad.degToRad(180)').evaluate(scope)).toBeCloseTo(Math.PI);
     });
 
@@ -95,9 +95,9 @@ describe('ExpressionFunctionRegistry', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
 
-        expect(new ValueExpression('cad.arcLengthFromAngleDAndRadius(90, 2)').evaluate(scope))
+        expect(new ValueExpression('cad.arc.arcLengthFromAngleDAndRadius(90, 2)').evaluate(scope))
             .toBeCloseTo(Math.PI);
-        expect(new ValueExpression('cad.arcAngleDFromLengthAndRadius(PI, 2)').evaluate(scope))
+        expect(new ValueExpression('cad.arc.arcAngleDFromLengthAndRadius(math.pi, 2)').evaluate(scope))
             .toBeCloseTo(90);
     });
 
@@ -105,31 +105,31 @@ describe('ExpressionFunctionRegistry', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
 
-        expect(new ValueExpression('cad.arcSagittaFromLengthAndRadius(PI, 2)').evaluate(scope))
+        expect(new ValueExpression('cad.arc.arcSagittaFromLengthAndRadius(math.pi, 2)').evaluate(scope))
             .toBeCloseTo(2 * (1 - Math.cos(Math.PI / 4)));
-        expect(new ValueExpression('cad.arcSagittaFromLengthAndRadius(0, 2)').evaluate(scope)).toBe(0);
+        expect(new ValueExpression('cad.arc.arcSagittaFromLengthAndRadius(0, 2)').evaluate(scope)).toBe(0);
     });
 
     it('calculates chord lengths from a radius and central angle or arc length', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
 
-        expect(new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, 90)').evaluate(scope))
+        expect(new ValueExpression('cad.arc.chordLengthFromRadiusAndCentralAngleD(2, 90)').evaluate(scope))
             .toBeCloseTo(2 * Math.sqrt(2));
-        expect(new ValueExpression('cad.chordLengthFromRadiusAndArcLength(2, PI)').evaluate(scope))
+        expect(new ValueExpression('cad.arc.chordLengthFromRadiusAndArcLength(2, math.pi)').evaluate(scope))
             .toBeCloseTo(2 * Math.sqrt(2));
-        expect(new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, 360)').evaluate(scope))
+        expect(new ValueExpression('cad.arc.chordLengthFromRadiusAndCentralAngleD(2, 360)').evaluate(scope))
             .toBeCloseTo(0);
     });
 
     it('calculates radius, angle, and arc length from chord length and signed height', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
-        const radius = new ValueExpression('cad.radiusFromChordLengthAndHeight(2, 2)');
-        const angle = new ValueExpression('cad.arcAngleDFromChordLengthAndHeight(2, 2)');
-        const reversedHeightAngle = new ValueExpression('cad.arcAngleDFromChordLengthAndHeight(2, -2)');
-        const arcLength = new ValueExpression('cad.arcLengthFromChordLengthAndHeight(2, 2)');
-        const minorAngle = new ValueExpression('cad.arcAngleDFromChordLengthAndRadius(2, 1.25)');
+        const radius = new ValueExpression('cad.arc.radiusFromChordLengthAndHeight(2, 2)');
+        const angle = new ValueExpression('cad.arc.arcAngleDFromChordLengthAndHeight(2, 2)');
+        const reversedHeightAngle = new ValueExpression('cad.arc.arcAngleDFromChordLengthAndHeight(2, -2)');
+        const arcLength = new ValueExpression('cad.arc.arcLengthFromChordLengthAndHeight(2, 2)');
+        const minorAngle = new ValueExpression('cad.arc.arcAngleDFromChordLengthAndRadius(2, 1.25)');
 
         expect(radius.evaluate(scope)).toBeCloseTo(1.25);
         expect(angle.evaluate(scope)).toBeCloseTo(4 * Math.atan(2) * 180 / Math.PI);
@@ -143,9 +143,9 @@ describe('ExpressionFunctionRegistry', () => {
     it('rejects invalid chord lengths, heights, and impossible chord-radius pairs', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
-        const zeroChord = new ValueExpression('cad.radiusFromChordLengthAndHeight(0, 1)');
-        const zeroHeight = new ValueExpression('cad.arcLengthFromChordLengthAndHeight(2, 0)');
-        const impossibleChord = new ValueExpression('cad.arcAngleDFromChordLengthAndRadius(3, 1)');
+        const zeroChord = new ValueExpression('cad.arc.radiusFromChordLengthAndHeight(0, 1)');
+        const zeroHeight = new ValueExpression('cad.arc.arcLengthFromChordLengthAndHeight(2, 0)');
+        const impossibleChord = new ValueExpression('cad.arc.arcAngleDFromChordLengthAndRadius(3, 1)');
 
         expect(zeroChord.evaluate(scope)).toBeUndefined();
         expect(zeroChord.errorMessage).toContain('Chord length');
@@ -158,10 +158,10 @@ describe('ExpressionFunctionRegistry', () => {
     it('calculates arc radius and signed angle from a tangent direction and point delta', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
-        const radius = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)');
-        const counterclockwiseAngle = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)');
-        const clockwiseAngle = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, -5)');
-        const majorAngle = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, -20, 5)');
+        const radius = new ValueExpression('cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)');
+        const counterclockwiseAngle = new ValueExpression('cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)');
+        const clockwiseAngle = new ValueExpression('cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, -5)');
+        const majorAngle = new ValueExpression('cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(0, -20, 5)');
 
         expect(radius.evaluate(scope)).toBeCloseTo(42.5);
         expect(counterclockwiseAngle.evaluate(scope)).toBeCloseTo(2 * Math.atan2(5, 20) * 180 / Math.PI);
@@ -172,10 +172,10 @@ describe('ExpressionFunctionRegistry', () => {
     it('rejects invalid and nearly straight tangent-to-point arcs', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
-        const samePoint = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 0, 0)');
-        const tangentLine = new ValueExpression('cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 0)');
-        const nearTangent = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 1e-8)');
-        const infiniteAngle = new ValueExpression('cad.arcRadiusFromTangentAngleDAndDeltaXY(params.angle, 20, 5)');
+        const samePoint = new ValueExpression('cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(0, 0, 0)');
+        const tangentLine = new ValueExpression('cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 0)');
+        const nearTangent = new ValueExpression('cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 1e-8)');
+        const infiniteAngle = new ValueExpression('cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(params.angle, 20, 5)');
 
         expect(samePoint.evaluate(scope)).toBeUndefined();
         expect(samePoint.errorMessage).toContain('differ from the arc start');
@@ -211,11 +211,11 @@ describe('ExpressionFunctionRegistry', () => {
     it('rejects invalid arc angles, lengths, and radii', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
-        const negativeAngle = new ValueExpression('cad.arcLengthFromAngleDAndRadius(-90, 2)');
-        const zeroRadius = new ValueExpression('cad.arcAngleDFromLengthAndRadius(1, 0)');
-        const negativeLength = new ValueExpression('cad.arcAngleDFromLengthAndRadius(-1, 2)');
-        const negativeSagittaArcLength = new ValueExpression('cad.arcSagittaFromLengthAndRadius(-1, 2)');
-        const zeroSagittaRadius = new ValueExpression('cad.arcSagittaFromLengthAndRadius(1, 0)');
+        const negativeAngle = new ValueExpression('cad.arc.arcLengthFromAngleDAndRadius(-90, 2)');
+        const zeroRadius = new ValueExpression('cad.arc.arcAngleDFromLengthAndRadius(1, 0)');
+        const negativeLength = new ValueExpression('cad.arc.arcAngleDFromLengthAndRadius(-1, 2)');
+        const negativeSagittaArcLength = new ValueExpression('cad.arc.arcSagittaFromLengthAndRadius(-1, 2)');
+        const zeroSagittaRadius = new ValueExpression('cad.arc.arcSagittaFromLengthAndRadius(1, 0)');
 
         expect(negativeAngle.evaluate(scope)).toBeUndefined();
         expect(negativeAngle.errorMessage).toContain('Arc sweep angle');
@@ -232,8 +232,8 @@ describe('ExpressionFunctionRegistry', () => {
     it('rejects invalid chord and triangle inputs', () => {
         const registry = createStandardExpressionFunctionRegistry();
         const scope = [{ cad: registry.getScope() }];
-        const negativeAngle = new ValueExpression('cad.chordLengthFromRadiusAndCentralAngleD(2, -1)');
-        const zeroRadius = new ValueExpression('cad.chordLengthFromRadiusAndArcLength(0, 1)');
+        const negativeAngle = new ValueExpression('cad.arc.chordLengthFromRadiusAndCentralAngleD(2, -1)');
+        const zeroRadius = new ValueExpression('cad.arc.chordLengthFromRadiusAndArcLength(0, 1)');
         const invalidTriangle = new ValueExpression('cad.triangleCornerAngleSSSD(1, 2, 3)');
         const invalidSasAngle = new ValueExpression('cad.triangleSideLengthSASD(3, 180, 4)');
 

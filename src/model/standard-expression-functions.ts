@@ -79,7 +79,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'radians', type: 'number', description: 'Angle in radians.' }
         ],
         examples: [
-            { expression: 'cad.radToDeg(PI)', description: 'Converts pi radians to 180 degrees.' }
+            { expression: 'cad.radToDeg(math.pi)', description: 'Converts pi radians to 180 degrees.' }
         ],
         implementation: (radians: number) => radians * 180 / Math.PI
     },
@@ -97,7 +97,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         implementation: (degrees: number) => degrees * Math.PI / 180
     },
     {
-        path: 'arcLengthFromAngleDAndRadius',
+        path: 'arc.arcLengthFromAngleDAndRadius',
         displayName: 'Arc Length from Angle and Radius',
         description: 'Calculates arc length from a sweep angle in degrees and a radius.',
         signature: 'arcLengthFromAngleDAndRadius(sweepAngleDegrees, radius)',
@@ -106,7 +106,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'radius', type: 'number', description: 'Positive arc radius; the returned arc length uses the same units.' }
         ],
         examples: [
-            { expression: 'cad.arcLengthFromAngleDAndRadius(90, 2)', description: 'Calculates a quarter-circle arc length with radius 2.' }
+            { expression: 'cad.arc.arcLengthFromAngleDAndRadius(90, 2)', description: 'Calculates a quarter-circle arc length with radius 2.' }
         ],
         implementation: (sweepAngleDegrees: number, radius: number) => {
             if (!Number.isFinite(sweepAngleDegrees) || sweepAngleDegrees < 0) {
@@ -120,7 +120,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'arcAngleDFromLengthAndRadius',
+        path: 'arc.arcAngleDFromLengthAndRadius',
         displayName: 'Arc Angle from Length and Radius',
         description: 'Calculates the required arc sweep angle in degrees from an arc length and radius.',
         signature: 'arcAngleDFromLengthAndRadius(arcLength, radius)',
@@ -129,7 +129,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'radius', type: 'number', description: 'Positive arc radius.' }
         ],
         examples: [
-            { expression: 'cad.arcAngleDFromLengthAndRadius(PI, 2)', description: 'Calculates a 90-degree sweep for arc length pi and radius 2.' }
+            { expression: 'cad.arc.arcAngleDFromLengthAndRadius(math.pi, 2)', description: 'Calculates a 90-degree sweep for arc length pi and radius 2.' }
         ],
         implementation: (arcLength: number, radius: number) => {
             if (!Number.isFinite(arcLength) || arcLength < 0) {
@@ -143,7 +143,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'arcSagittaFromLengthAndRadius',
+        path: 'arc.arcSagittaFromLengthAndRadius',
         displayName: 'Arc Sagitta from Length and Radius',
         description: 'Calculates the height of an arc above its chord from the arc length and radius.',
         signature: 'arcSagittaFromLengthAndRadius(arcLength, radius)',
@@ -152,7 +152,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'radius', type: 'number', description: 'Positive arc radius; the returned sagitta uses the same units.' }
         ],
         examples: [
-            { expression: 'cad.arcSagittaFromLengthAndRadius(PI, 2)', description: 'Calculates the sagitta of a 90-degree arc with radius 2.' }
+            { expression: 'cad.arc.arcSagittaFromLengthAndRadius(math.pi, 2)', description: 'Calculates the sagitta of a 90-degree arc with radius 2.' }
         ],
         implementation: (arcLength: number, radius: number) => {
             if (!Number.isFinite(arcLength) || arcLength < 0) {
@@ -167,7 +167,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'chordLengthFromRadiusAndCentralAngleD',
+        path: 'arc.chordLengthFromRadiusAndCentralAngleD',
         displayName: 'Chord Length from Radius and Central Angle (degrees)',
         description: 'Calculates the chord length from a radius and a central angle in degrees.',
         signature: 'chordLengthFromRadiusAndCentralAngleD(radius, centralAngleDegrees)',
@@ -176,7 +176,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'centralAngleDegrees', type: 'number', description: 'Non-negative central angle in degrees.' }
         ],
         examples: [
-            { expression: 'cad.chordLengthFromRadiusAndCentralAngleD(2, 90)', description: 'Calculates the chord length for a 90-degree central angle and radius 2.' }
+            { expression: 'cad.arc.chordLengthFromRadiusAndCentralAngleD(2, 90)', description: 'Calculates the chord length for a 90-degree central angle and radius 2.' }
         ],
         implementation: (radius: number, centralAngleDegrees: number) => {
             if (!Number.isFinite(radius) || radius <= 0) {
@@ -190,7 +190,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'chordLengthFromRadiusAndArcLength',
+        path: 'arc.chordLengthFromRadiusAndArcLength',
         displayName: 'Chord Length from Radius and Arc Length',
         description: 'Calculates the chord length from an arc radius and arc length.',
         signature: 'chordLengthFromRadiusAndArcLength(radius, arcLength)',
@@ -199,7 +199,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'arcLength', type: 'number', description: 'Non-negative arc length, using the same units as the radius.' }
         ],
         examples: [
-            { expression: 'cad.chordLengthFromRadiusAndArcLength(2, PI)', description: 'Calculates the chord length for arc length pi and radius 2.' }
+            { expression: 'cad.arc.chordLengthFromRadiusAndArcLength(2, math.pi)', description: 'Calculates the chord length for arc length pi and radius 2.' }
         ],
         implementation: (radius: number, arcLength: number) => {
             if (!Number.isFinite(radius) || radius <= 0) {
@@ -213,7 +213,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'radiusFromChordLengthAndHeight',
+        path: 'arc.radiusFromChordLengthAndHeight',
         displayName: 'Arc Radius from Chord Length and Height',
         description: 'Calculates the radius of an arc from its chord length and signed height.',
         signature: 'radiusFromChordLengthAndHeight(chordLength, signedHeight)',
@@ -222,13 +222,13 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'signedHeight', type: 'number', description: 'Non-zero signed distance from the chord midpoint to the arc; the sign selects the side of the chord.' }
         ],
         examples: [
-            { expression: 'cad.radiusFromChordLengthAndHeight(2, 2)', description: 'Calculates a radius of 1.25 for a major arc.' }
+            { expression: 'cad.arc.radiusFromChordLengthAndHeight(2, 2)', description: 'Calculates a radius of 1.25 for a major arc.' }
         ],
         implementation: (chordLength: number, signedHeight: number) =>
             getArcPropertiesFromChordLengthAndHeight(chordLength, signedHeight).radius
     },
     {
-        path: 'arcAngleDFromChordLengthAndHeight',
+        path: 'arc.arcAngleDFromChordLengthAndHeight',
         displayName: 'Arc Angle from Chord Length and Height (degrees)',
         description: 'Calculates the arc angle in degrees from a chord length and signed height. The height magnitude determines the minor or major arc.',
         signature: 'arcAngleDFromChordLengthAndHeight(chordLength, signedHeight)',
@@ -237,13 +237,13 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'signedHeight', type: 'number', description: 'Non-zero signed distance from the chord midpoint to the arc; the sign selects the side of the chord.' }
         ],
         examples: [
-            { expression: 'cad.arcAngleDFromChordLengthAndHeight(2, 2)', description: 'Calculates an arc angle greater than 180 degrees.' }
+            { expression: 'cad.arc.arcAngleDFromChordLengthAndHeight(2, 2)', description: 'Calculates an arc angle greater than 180 degrees.' }
         ],
         implementation: (chordLength: number, signedHeight: number) =>
             getArcPropertiesFromChordLengthAndHeight(chordLength, signedHeight).angleRadians * 180 / Math.PI
     },
     {
-        path: 'arcLengthFromChordLengthAndHeight',
+        path: 'arc.arcLengthFromChordLengthAndHeight',
         displayName: 'Arc Length from Chord Length and Height',
         description: 'Calculates arc length from a chord length and signed height. The height magnitude determines the minor or major arc.',
         signature: 'arcLengthFromChordLengthAndHeight(chordLength, signedHeight)',
@@ -252,7 +252,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'signedHeight', type: 'number', description: 'Non-zero signed distance from the chord midpoint to the arc, using the same units as the chord.' }
         ],
         examples: [
-            { expression: 'cad.arcLengthFromChordLengthAndHeight(2, 2)', description: 'Calculates the length along the major arc.' }
+            { expression: 'cad.arc.arcLengthFromChordLengthAndHeight(2, 2)', description: 'Calculates the length along the major arc.' }
         ],
         implementation: (chordLength: number, signedHeight: number) => {
             const { radius, angleRadians } = getArcPropertiesFromChordLengthAndHeight(chordLength, signedHeight);
@@ -264,7 +264,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'arcAngleDFromChordLengthAndRadius',
+        path: 'arc.arcAngleDFromChordLengthAndRadius',
         displayName: 'Minor Arc Angle from Chord Length and Radius (degrees)',
         description: 'Calculates the minor arc angle in degrees from a chord length and radius.',
         signature: 'arcAngleDFromChordLengthAndRadius(chordLength, radius)',
@@ -273,7 +273,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'radius', type: 'number', description: 'Positive arc radius.' }
         ],
         examples: [
-            { expression: 'cad.arcAngleDFromChordLengthAndRadius(2, 1.25)', description: 'Calculates the minor arc angle for a chord of length 2 and radius 1.25.' }
+            { expression: 'cad.arc.arcAngleDFromChordLengthAndRadius(2, 1.25)', description: 'Calculates the minor arc angle for a chord of length 2 and radius 1.25.' }
         ],
         implementation: (chordLength: number, radius: number) => {
             if (!Number.isFinite(chordLength) || chordLength <= 0) {
@@ -292,7 +292,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
         }
     },
     {
-        path: 'arcRadiusFromTangentAngleDAndDeltaXY',
+        path: 'arc.arcRadiusFromTangentAngleDAndDeltaXY',
         displayName: 'Arc Radius from Tangent Angle and Point Delta',
         description: 'Calculates the positive arc radius from the tangent direction at the start and the end point delta.',
         signature: 'arcRadiusFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)',
@@ -302,13 +302,13 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'deltaY', type: 'number', description: 'Vertical displacement from the arc start to the end point.' }
         ],
         examples: [
-            { expression: 'cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)', description: 'Calculates a radius of 42.5.' }
+            { expression: 'cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)', description: 'Calculates a radius of 42.5.' }
         ],
         implementation: (tangentAngleDegrees: number, deltaX: number, deltaY: number) =>
             getArcPropertiesFromTangentAndDelta(tangentAngleDegrees, deltaX, deltaY).radius
     },
     {
-        path: 'arcAngleDFromTangentAngleDAndDeltaXY',
+        path: 'arc.arcAngleDFromTangentAngleDAndDeltaXY',
         displayName: 'Arc Angle from Tangent and Point Delta (degrees)',
         description: 'Calculates the signed arc angle in degrees from the start tangent direction to the end point. Positive angles turn counterclockwise; negative angles turn clockwise.',
         signature: 'arcAngleDFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)',
@@ -318,7 +318,7 @@ export const STANDARD_EXPRESSION_FUNCTIONS: ExpressionFunctionDefinition[] = [
             { name: 'deltaY', type: 'number', description: 'Vertical displacement from the arc start to the end point.' }
         ],
         examples: [
-            { expression: 'cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)', description: 'Calculates a counterclockwise arc angle of about 28.07 degrees.' }
+            { expression: 'cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)', description: 'Calculates a counterclockwise arc angle of about 28.07 degrees.' }
         ],
         implementation: (tangentAngleDegrees: number, deltaX: number, deltaY: number) =>
             getArcPropertiesFromTangentAndDelta(tangentAngleDegrees, deltaX, deltaY).arcAngleDegrees

@@ -28,9 +28,10 @@ the `params.name` form. Reference-point outputs use paths such as `elements["A-4
 `elements["A-4"].y`. Registered Pattern CAD functions appear under `cad`, such as
 `cad.bendAllowance(...)`.
 
-The builder lists app-scoped items, not the Math.js library. Math.js built-in functions are still
-available in expressions even though they do not appear in this list. Search for an app-specific
-function here or consult the [custom function reference](/expression-functions). For built-ins,
-use the [Math.js function reference](https://mathjs.org/docs/reference/functions.html).
+The builder lists app-scoped items, not the Math.js library. Math.js built-in functions are
+available under the `math.` namespace even though they do not appear in this list. The lowercase
+constant `pi` is also available without a namespace. Search for an app-specific function here or
+consult the [custom function reference](/expression-functions). For built-ins, use the
+[Math.js function reference](https://mathjs.org/docs/reference/functions.html).
 
 For prefixes, scope order, and dependency updates, see [Expressions](/expressions).

@@ -4,7 +4,12 @@ import { ValueExpression } from './value-expression';
 describe('ValueExpression', () => {
     it.each([
         ['2 + 3 * 4', 14],
+        ['math.sqrt(81) + 1', 10],
         ['sqrt(81) + 1', 10],
+        ['math.sin(pi / 2)', 1],
+        ['math.e', Math.E],
+        ['math.PI + math.E', Math.PI + Math.E],
+        ['pi + math.pi', Math.PI * 2],
     ])('evaluates the expression %s without external variables', (expression, expected) => {
         const valueExpression = new ValueExpression(expression);
 
@@ -13,6 +18,16 @@ describe('ValueExpression', () => {
         expect(valueExpression.getValue()).toBe(expected);
         expect(valueExpression.dependsOnElements()).toEqual([]);
     });
+
+    it.each(['PI', 'E', 'e', 'tau', 'phi', 'Infinity', 'NaN'])(
+        'requires Math.js constant %s to use the math namespace',
+        expression => {
+            const valueExpression = new ValueExpression(expression);
+
+            expect(valueExpression.evaluate([])).toBeUndefined();
+            expect(valueExpression.errorMessage).toContain('Use math.');
+        }
+    );
 
     it('filters non-printing ASCII controls during evaluation while preserving Unicode', () => {
         const expression = 'params["尺寸"]\r\n+\t1\u0000\u007f';

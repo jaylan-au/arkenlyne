@@ -33,12 +33,13 @@ try {
                 `- \`${escapeMarkdown(example.expression)}\`${example.description ? `: ${escapeMarkdown(example.description)}` : ''}`
             ])
             : ['No examples have been added for this function yet.'];
+        const signature = definition.signature.replace(/^[A-Za-z_][A-Za-z0-9_]*/, definition.path);
 
         return [
             `## ${escapeMarkdown(definition.displayName)}`,
             '',
             `**Expression name:** \`cad.${escapeMarkdown(definition.path)}\`<br>`,
-            `**Signature:** \`cad.${escapeMarkdown(definition.signature)}\``,
+            `**Signature:** \`cad.${escapeMarkdown(signature)}\``,
             '',
             escapeMarkdown(definition.description ?? ''),
             '',
@@ -67,7 +68,7 @@ try {
         '',
         '- [Expressions guide](/expressions)',
         '- [Expression Builder guide](/expression-builder)',
-        '- [Math.js function reference](https://mathjs.org/docs/reference/functions.html) lists built-in functions evaluated by the app. These are not included in this custom-function list or the builder suggestions.'
+        '- [Math.js function reference](https://mathjs.org/docs/reference/functions.html) lists built-in functions available under the `math.` namespace. The lowercase constant `pi` is also available without a namespace; Math.js built-ins are not included in this custom-function list or the builder suggestions.'
     ].join('\n');
 
     await mkdir(path.dirname(outputPath), { recursive: true });

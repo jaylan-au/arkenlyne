@@ -21,7 +21,7 @@ Converts an angle in radians to degrees.
 
 ### Examples
 
-- `cad.radToDeg(PI)`: Converts pi radians to 180 degrees.
+- `cad.radToDeg(math.pi)`: Converts pi radians to 180 degrees.
 
 ## Degrees to Radians
 
@@ -42,8 +42,8 @@ Converts an angle in degrees to radians.
 
 ## Arc Length from Angle and Radius
 
-**Expression name:** `cad.arcLengthFromAngleDAndRadius`<br>
-**Signature:** `cad.arcLengthFromAngleDAndRadius(sweepAngleDegrees, radius)`
+**Expression name:** `cad.arc.arcLengthFromAngleDAndRadius`<br>
+**Signature:** `cad.arc.arcLengthFromAngleDAndRadius(sweepAngleDegrees, radius)`
 
 Calculates arc length from a sweep angle in degrees and a radius.
 
@@ -56,12 +56,12 @@ Calculates arc length from a sweep angle in degrees and a radius.
 
 ### Examples
 
-- `cad.arcLengthFromAngleDAndRadius(90, 2)`: Calculates a quarter-circle arc length with radius 2.
+- `cad.arc.arcLengthFromAngleDAndRadius(90, 2)`: Calculates a quarter-circle arc length with radius 2.
 
 ## Arc Angle from Length and Radius
 
-**Expression name:** `cad.arcAngleDFromLengthAndRadius`<br>
-**Signature:** `cad.arcAngleDFromLengthAndRadius(arcLength, radius)`
+**Expression name:** `cad.arc.arcAngleDFromLengthAndRadius`<br>
+**Signature:** `cad.arc.arcAngleDFromLengthAndRadius(arcLength, radius)`
 
 Calculates the required arc sweep angle in degrees from an arc length and radius.
 
@@ -74,12 +74,12 @@ Calculates the required arc sweep angle in degrees from an arc length and radius
 
 ### Examples
 
-- `cad.arcAngleDFromLengthAndRadius(PI, 2)`: Calculates a 90-degree sweep for arc length pi and radius 2.
+- `cad.arc.arcAngleDFromLengthAndRadius(math.pi, 2)`: Calculates a 90-degree sweep for arc length pi and radius 2.
 
 ## Arc Sagitta from Length and Radius
 
-**Expression name:** `cad.arcSagittaFromLengthAndRadius`<br>
-**Signature:** `cad.arcSagittaFromLengthAndRadius(arcLength, radius)`
+**Expression name:** `cad.arc.arcSagittaFromLengthAndRadius`<br>
+**Signature:** `cad.arc.arcSagittaFromLengthAndRadius(arcLength, radius)`
 
 Calculates the height of an arc above its chord from the arc length and radius.
 
@@ -92,12 +92,12 @@ Calculates the height of an arc above its chord from the arc length and radius.
 
 ### Examples
 
-- `cad.arcSagittaFromLengthAndRadius(PI, 2)`: Calculates the sagitta of a 90-degree arc with radius 2.
+- `cad.arc.arcSagittaFromLengthAndRadius(math.pi, 2)`: Calculates the sagitta of a 90-degree arc with radius 2.
 
 ## Chord Length from Radius and Central Angle (degrees)
 
-**Expression name:** `cad.chordLengthFromRadiusAndCentralAngleD`<br>
-**Signature:** `cad.chordLengthFromRadiusAndCentralAngleD(radius, centralAngleDegrees)`
+**Expression name:** `cad.arc.chordLengthFromRadiusAndCentralAngleD`<br>
+**Signature:** `cad.arc.chordLengthFromRadiusAndCentralAngleD(radius, centralAngleDegrees)`
 
 Calculates the chord length from a radius and a central angle in degrees.
 
@@ -110,12 +110,12 @@ Calculates the chord length from a radius and a central angle in degrees.
 
 ### Examples
 
-- `cad.chordLengthFromRadiusAndCentralAngleD(2, 90)`: Calculates the chord length for a 90-degree central angle and radius 2.
+- `cad.arc.chordLengthFromRadiusAndCentralAngleD(2, 90)`: Calculates the chord length for a 90-degree central angle and radius 2.
 
 ## Chord Length from Radius and Arc Length
 
-**Expression name:** `cad.chordLengthFromRadiusAndArcLength`<br>
-**Signature:** `cad.chordLengthFromRadiusAndArcLength(radius, arcLength)`
+**Expression name:** `cad.arc.chordLengthFromRadiusAndArcLength`<br>
+**Signature:** `cad.arc.chordLengthFromRadiusAndArcLength(radius, arcLength)`
 
 Calculates the chord length from an arc radius and arc length.
 
@@ -128,12 +128,12 @@ Calculates the chord length from an arc radius and arc length.
 
 ### Examples
 
-- `cad.chordLengthFromRadiusAndArcLength(2, PI)`: Calculates the chord length for arc length pi and radius 2.
+- `cad.arc.chordLengthFromRadiusAndArcLength(2, math.pi)`: Calculates the chord length for arc length pi and radius 2.
 
 ## Arc Radius from Chord Length and Height
 
-**Expression name:** `cad.radiusFromChordLengthAndHeight`<br>
-**Signature:** `cad.radiusFromChordLengthAndHeight(chordLength, signedHeight)`
+**Expression name:** `cad.arc.radiusFromChordLengthAndHeight`<br>
+**Signature:** `cad.arc.radiusFromChordLengthAndHeight(chordLength, signedHeight)`
 
 Calculates the radius of an arc from its chord length and signed height.
 
@@ -146,12 +146,12 @@ Calculates the radius of an arc from its chord length and signed height.
 
 ### Examples
 
-- `cad.radiusFromChordLengthAndHeight(2, 2)`: Calculates a radius of 1.25 for a major arc.
+- `cad.arc.radiusFromChordLengthAndHeight(2, 2)`: Calculates a radius of 1.25 for a major arc.
 
 ## Arc Angle from Chord Length and Height (degrees)
 
-**Expression name:** `cad.arcAngleDFromChordLengthAndHeight`<br>
-**Signature:** `cad.arcAngleDFromChordLengthAndHeight(chordLength, signedHeight)`
+**Expression name:** `cad.arc.arcAngleDFromChordLengthAndHeight`<br>
+**Signature:** `cad.arc.arcAngleDFromChordLengthAndHeight(chordLength, signedHeight)`
 
 Calculates the arc angle in degrees from a chord length and signed height. The height magnitude determines the minor or major arc.
 
@@ -164,12 +164,12 @@ Calculates the arc angle in degrees from a chord length and signed height. The h
 
 ### Examples
 
-- `cad.arcAngleDFromChordLengthAndHeight(2, 2)`: Calculates an arc angle greater than 180 degrees.
+- `cad.arc.arcAngleDFromChordLengthAndHeight(2, 2)`: Calculates an arc angle greater than 180 degrees.
 
 ## Arc Length from Chord Length and Height
 
-**Expression name:** `cad.arcLengthFromChordLengthAndHeight`<br>
-**Signature:** `cad.arcLengthFromChordLengthAndHeight(chordLength, signedHeight)`
+**Expression name:** `cad.arc.arcLengthFromChordLengthAndHeight`<br>
+**Signature:** `cad.arc.arcLengthFromChordLengthAndHeight(chordLength, signedHeight)`
 
 Calculates arc length from a chord length and signed height. The height magnitude determines the minor or major arc.
 
@@ -182,12 +182,12 @@ Calculates arc length from a chord length and signed height. The height magnitud
 
 ### Examples
 
-- `cad.arcLengthFromChordLengthAndHeight(2, 2)`: Calculates the length along the major arc.
+- `cad.arc.arcLengthFromChordLengthAndHeight(2, 2)`: Calculates the length along the major arc.
 
 ## Minor Arc Angle from Chord Length and Radius (degrees)
 
-**Expression name:** `cad.arcAngleDFromChordLengthAndRadius`<br>
-**Signature:** `cad.arcAngleDFromChordLengthAndRadius(chordLength, radius)`
+**Expression name:** `cad.arc.arcAngleDFromChordLengthAndRadius`<br>
+**Signature:** `cad.arc.arcAngleDFromChordLengthAndRadius(chordLength, radius)`
 
 Calculates the minor arc angle in degrees from a chord length and radius.
 
@@ -200,12 +200,12 @@ Calculates the minor arc angle in degrees from a chord length and radius.
 
 ### Examples
 
-- `cad.arcAngleDFromChordLengthAndRadius(2, 1.25)`: Calculates the minor arc angle for a chord of length 2 and radius 1.25.
+- `cad.arc.arcAngleDFromChordLengthAndRadius(2, 1.25)`: Calculates the minor arc angle for a chord of length 2 and radius 1.25.
 
 ## Arc Radius from Tangent Angle and Point Delta
 
-**Expression name:** `cad.arcRadiusFromTangentAngleDAndDeltaXY`<br>
-**Signature:** `cad.arcRadiusFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)`
+**Expression name:** `cad.arc.arcRadiusFromTangentAngleDAndDeltaXY`<br>
+**Signature:** `cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)`
 
 Calculates the positive arc radius from the tangent direction at the start and the end point delta.
 
@@ -219,12 +219,12 @@ Calculates the positive arc radius from the tangent direction at the start and t
 
 ### Examples
 
-- `cad.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)`: Calculates a radius of 42.5.
+- `cad.arc.arcRadiusFromTangentAngleDAndDeltaXY(0, 20, 5)`: Calculates a radius of 42.5.
 
 ## Arc Angle from Tangent and Point Delta (degrees)
 
-**Expression name:** `cad.arcAngleDFromTangentAngleDAndDeltaXY`<br>
-**Signature:** `cad.arcAngleDFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)`
+**Expression name:** `cad.arc.arcAngleDFromTangentAngleDAndDeltaXY`<br>
+**Signature:** `cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(tangentAngleDegrees, deltaX, deltaY)`
 
 Calculates the signed arc angle in degrees from the start tangent direction to the end point. Positive angles turn counterclockwise; negative angles turn clockwise.
 
@@ -238,7 +238,7 @@ Calculates the signed arc angle in degrees from the start tangent direction to t
 
 ### Examples
 
-- `cad.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)`: Calculates a counterclockwise arc angle of about 28.07 degrees.
+- `cad.arc.arcAngleDFromTangentAngleDAndDeltaXY(0, 20, 5)`: Calculates a counterclockwise arc angle of about 28.07 degrees.
 
 ## Triangle Corner Angle SSS (degrees)
 
@@ -303,4 +303,4 @@ Calculates bend allowance using a 0.5 leather K-factor by default.
 
 - [Expressions guide](/expressions)
 - [Expression Builder guide](/expression-builder)
-- [Math.js function reference](https://mathjs.org/docs/reference/functions.html) lists built-in functions evaluated by the app. These are not included in this custom-function list or the builder suggestions.
+- [Math.js function reference](https://mathjs.org/docs/reference/functions.html) lists built-in functions available under the `math.` namespace. The lowercase constant `pi` is also available without a namespace; Math.js built-ins are not included in this custom-function list or the builder suggestions.

@@ -1525,7 +1525,7 @@ describe('PatternEngine design parameter operations', () => {
         (engine as any).renderDesignElement = () => {};
 
         const base = engine.saveDesignParameterElement('1', 'base', '', '10');
-        engine.saveDesignParameterElement('2', 'dependent', '', 'sqrt(params.base - 5)');
+        engine.saveDesignParameterElement('2', 'dependent', '', 'math.sqrt(params.base - 5)');
 
         expect(() => engine.saveDesignParameterElement(base.id, 'base', '', '3'))
             .toThrow('Could not update design parameter "dependent" (2): Value expression failed: Expression must evaluate to a finite number.');
@@ -1549,7 +1549,7 @@ describe('PatternEngine design parameter operations', () => {
             designServices,
             drawingTool: new ToolPointAbsolute('TPA', { designServices }),
             inputParameters: [
-                { id: 'X', value: new ValueExpression('sqrt(params.base - 5)') },
+                { id: 'X', value: new ValueExpression('math.sqrt(params.base - 5)') },
                 { id: 'Y', value: 0 }
             ]
         });
@@ -2269,17 +2269,17 @@ describe('PatternEngine value expression context', () => {
             .toEqual([
                 'radToDeg',
                 'degToRad',
-                'arcLengthFromAngleDAndRadius',
-                'arcAngleDFromLengthAndRadius',
-                'arcSagittaFromLengthAndRadius',
-                'chordLengthFromRadiusAndCentralAngleD',
-                'chordLengthFromRadiusAndArcLength',
-                'radiusFromChordLengthAndHeight',
-                'arcAngleDFromChordLengthAndHeight',
-                'arcLengthFromChordLengthAndHeight',
-                'arcAngleDFromChordLengthAndRadius',
-                'arcRadiusFromTangentAngleDAndDeltaXY',
-                'arcAngleDFromTangentAngleDAndDeltaXY',
+                'arc.arcLengthFromAngleDAndRadius',
+                'arc.arcAngleDFromLengthAndRadius',
+                'arc.arcSagittaFromLengthAndRadius',
+                'arc.chordLengthFromRadiusAndCentralAngleD',
+                'arc.chordLengthFromRadiusAndArcLength',
+                'arc.radiusFromChordLengthAndHeight',
+                'arc.arcAngleDFromChordLengthAndHeight',
+                'arc.arcLengthFromChordLengthAndHeight',
+                'arc.arcAngleDFromChordLengthAndRadius',
+                'arc.arcRadiusFromTangentAngleDAndDeltaXY',
+                'arc.arcAngleDFromTangentAngleDAndDeltaXY',
                 'triangleCornerAngleSSSD',
                 'triangleSideLengthSASD',
                 'bendAllowance'
@@ -2290,17 +2290,19 @@ describe('PatternEngine value expression context', () => {
             { cad: {
                 radToDeg: expect.any(Function),
                 degToRad: expect.any(Function),
-                arcLengthFromAngleDAndRadius: expect.any(Function),
-                arcAngleDFromLengthAndRadius: expect.any(Function),
-                arcSagittaFromLengthAndRadius: expect.any(Function),
-                chordLengthFromRadiusAndCentralAngleD: expect.any(Function),
-                chordLengthFromRadiusAndArcLength: expect.any(Function),
-                radiusFromChordLengthAndHeight: expect.any(Function),
-                arcAngleDFromChordLengthAndHeight: expect.any(Function),
-                arcLengthFromChordLengthAndHeight: expect.any(Function),
-                arcAngleDFromChordLengthAndRadius: expect.any(Function),
-                arcRadiusFromTangentAngleDAndDeltaXY: expect.any(Function),
-                arcAngleDFromTangentAngleDAndDeltaXY: expect.any(Function),
+                arc: {
+                    arcLengthFromAngleDAndRadius: expect.any(Function),
+                    arcAngleDFromLengthAndRadius: expect.any(Function),
+                    arcSagittaFromLengthAndRadius: expect.any(Function),
+                    chordLengthFromRadiusAndCentralAngleD: expect.any(Function),
+                    chordLengthFromRadiusAndArcLength: expect.any(Function),
+                    radiusFromChordLengthAndHeight: expect.any(Function),
+                    arcAngleDFromChordLengthAndHeight: expect.any(Function),
+                    arcLengthFromChordLengthAndHeight: expect.any(Function),
+                    arcAngleDFromChordLengthAndRadius: expect.any(Function),
+                    arcRadiusFromTangentAngleDAndDeltaXY: expect.any(Function),
+                    arcAngleDFromTangentAngleDAndDeltaXY: expect.any(Function)
+                },
                 triangleCornerAngleSSSD: expect.any(Function),
                 triangleSideLengthSASD: expect.any(Function),
                 bendAllowance: expect.any(Function)

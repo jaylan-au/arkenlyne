@@ -59,9 +59,12 @@ Custom Pattern CAD functions use the `cad.` namespace, for example:
 ```
 
 This example uses the default K-factor. See the [custom expression function reference](/expression-functions)
-for app-specific functions and their parameters. Math.js built-in functions such as `sqrt(81)` and
-`sin(pi / 2)` can also be evaluated. Browse the [Math.js function reference](https://mathjs.org/docs/reference/functions.html)
-for the available library functions.
+for app-specific functions and their parameters. Math.js built-in functions are available through
+the `math.` namespace, for example `math.sqrt(81)` and `math.sin(pi / 2)`. The lowercase constant
+`pi` is also available without a namespace; Math.js constants are available under `math.`, such as
+`math.e` or `math.pi`. Browse the
+[Math.js function reference](https://mathjs.org/docs/reference/functions.html) for available
+functions.
 
 ## Scope and Dependencies
 
@@ -77,13 +80,15 @@ If the referenced value changes, dependent expressions and geometry are recalcul
 rely on it. Dependencies also prevent deleting or reordering values in ways that would break the
 design.
 
-App-registered functions are available under `cad` in every expression scope. They are not design
-dependencies. Math.js built-ins are evaluated by the expression engine but do not appear in the
-builder’s scope list.
+App-registered functions are available under `cad` in every expression scope. Arc, chord, and
+radius functions use `cad.arc`; triangle and bend-allowance functions remain directly under `cad`.
+These functions are not design dependencies. Math.js functions and constants are available through
+the `math` namespace and do not appear in the builder’s scope list.
 
 ## Build an Expression
 
 Choose **Build expression** next to a supported numeric input or parameter value to open the
 [Expression Builder](/expression-builder). It inserts scoped values and functions, previews the
 result, and helps find available app-specific functions. The builder does not enumerate Math.js
-built-ins; those remain available by name in the expression itself.
+built-ins; those remain available through the `math` namespace in the expression itself. The
+lowercase `pi` constant is also available without a namespace.
