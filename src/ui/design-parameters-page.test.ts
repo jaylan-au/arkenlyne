@@ -142,3 +142,50 @@ describe('parameter ordering', () => {
         expect(page.state.moveWasJump).toBe(true);
     });
 });
+
+describe('parameter editing shortcuts', () => {
+    it('focuses the new parameter name after adding a row', () => {
+        const page = new DesignParametersPage({
+            patternEngine: {
+                currentDesignFile: { getDesignParameters: () => [] },
+                getNextDesignParameterId: vi.fn(() => '3')
+            } as never
+        });
+        const focus = vi.fn();
+        (page as any).parameterNameInputs.set('3', { focus });
+        page.setState = ((update: any, callback?: () => void) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+            callback?.();
+        }) as typeof page.setState;
+
+        (page as any).addRow();
+
+        expect(focus).toHaveBeenCalledOnce();
+        expect(page.state.rows).toMatchObject([{ id: '3', name: 'parameter3', isNew: true }]);
+        expect(page.state.searchQuery).toBe('');
+        expect(page.state.activeTag).toBeUndefined();
+    });
+
+    it('attempts to save every dirty row and skips unchanged rows', () => {
+        const saveDesignParameterElement = vi.fn();
+        const page = new DesignParametersPage({
+            patternEngine: {
+                currentDesignFile: { getDesignParameters: () => [] },
+                getNextDesignParameterId: vi.fn(),
+                saveDesignParameterElement
+            } as never
+        });
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+        page.state.rows = [
+            { id: '1', name: 'unchanged', description: '', expression: '1', savedName: 'unchanged', savedDescription: '', savedExpression: '1', isNew: false },
+            { id: '2', name: 'edited', description: '', expression: '2', savedName: 'edited', savedDescription: '', savedExpression: '1', isNew: false },
+            { id: '3', name: 'newParameter', description: '', expression: '3', savedName: '', savedDescription: '', savedExpression: '', isNew: true }
+        ];
+
+        (page as any).saveAllUnsavedRows();
+
+        expect(saveDesignParameterElement.mock.calls.map(([id]) => id)).toEqual(['2', '3']);
+    });
+});

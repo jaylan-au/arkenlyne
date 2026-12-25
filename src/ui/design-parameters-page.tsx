@@ -33,6 +33,7 @@ export class DesignParametersPage extends Component<
     }
 > {
     private parameterFileInput?: HTMLInputElement;
+    private parameterNameInputs = new Map<string, HTMLInputElement>();
 
     constructor(props: { patternEngine: PatternEngine }) {
         super(props);
@@ -61,17 +62,19 @@ export class DesignParametersPage extends Component<
         const id = this.props.patternEngine.getNextDesignParameterId();
         const name = `parameter${id}`;
         this.setState(state => ({
+                searchQuery: '',
+                activeTag: undefined,
             rows: [...state.rows, {
                 id,
-            name,
-                description: '',
-                expression: '',
-                savedName: '',
-                savedDescription: '',
-                savedExpression: '',
-                isNew: true
-            }]
-        }));
+                    name,
+                    description: '',
+                    expression: '',
+                    savedName: '',
+                    savedDescription: '',
+                    savedExpression: '',
+                    isNew: true
+                }]
+            }), () => this.parameterNameInputs.get(id)?.focus());
     };
 
     private exportParameters = () => {
@@ -195,6 +198,35 @@ export class DesignParametersPage extends Component<
         }
     };
 
+    private saveAllUnsavedRows = () => {
+        for (const row of this.state.rows.filter(item => this.isDirty(item))) {
+            this.saveRow(row);
+        }
+    };
+
+    private handleKeyDown = (event: KeyboardEvent) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+
+        const target = event.target;
+        if (!(target instanceof HTMLElement) || !target.matches('input, textarea')) return;
+        const rowElement = target.closest<HTMLElement>('.parameter-row');
+        const rowId = rowElement?.dataset.parameterId;
+        const row = this.state.rows.find(item => item.id === rowId);
+        if (!row) return;
+
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            if (event.shiftKey) {
+                this.saveAllUnsavedRows();
+            } else if (this.isDirty(row)) {
+                this.saveRow(row);
+            }
+        } else if (event.key.toLowerCase() === 'n' && event.shiftKey) {
+            event.preventDefault();
+            this.addRow();
+        }
+    };
+
     private deleteRow = (row: ParameterDraft) => {
         if (row.isNew) {
             this.setState(state => ({ rows: state.rows.filter(item => item.id !== row.id) }));
@@ -286,7 +318,7 @@ export class DesignParametersPage extends Component<
             : [];
 
         return (
-            <main class="parameters-page">
+            <main class="parameters-page" onKeyDown={this.handleKeyDown}>
                 <header class="parameters-page-header">
                     <div class="parameters-page-title">
                         <div class="parameters-eyebrow">DESIGN DATA</div>
@@ -376,6 +408,7 @@ export class DesignParametersPage extends Component<
                                     return (
                                         <tr
                                             key={row.id === movedRowId ? `${row.id}-moved-${moveHighlightSequence}` : row.id}
+                                            data-parameter-id={row.id}
                                             class={`parameter-row${row.error ? ' has-error' : ''}${row.id === movedRowId ? ' was-moved' : ''}${row.id === movedRowId && moveWasJump ? ' was-jump-moved' : ''}`}
                                         >
                                             <td>
@@ -389,6 +422,10 @@ export class DesignParametersPage extends Component<
                                                         aria-label={`${row.id} parameter name`}
                                                         aria-invalid={!!row.error}
                                                         placeholder="waist"
+                                                        ref={element => {
+                                                            if (element) this.parameterNameInputs.set(row.id, element);
+                                                            else this.parameterNameInputs.delete(row.id);
+                                                        }}
                                                         onInput={event => this.updateRow(row.id, 'name', (event.currentTarget as HTMLInputElement).value)}
                                                     />
                                                     <input
