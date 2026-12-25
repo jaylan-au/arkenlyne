@@ -16,6 +16,7 @@
 
 ### Changed
 
+- Renamed the application to Arkenlyne, including its browser API, autosave/preferences, and parameter/settings file identifiers. Previously saved autosaves and preferences are not migrated, and old parameter/settings exports are no longer accepted.
 - Breaking change: Arc, chord, and radius expression functions now use `cad.arc.`. Math.js functions and constants are also available through the `math.` namespace, with lowercase `pi` remaining a bare constant.
 - Moving a parameter briefly highlights its new row position, with a longer accent hint for jump moves.
 - Parameters can jump to the furthest position allowed by their dependencies.

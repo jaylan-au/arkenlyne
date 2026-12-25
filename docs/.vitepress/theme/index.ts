@@ -10,13 +10,13 @@ export default {
     Layout: () => h(DefaultTheme.Layout, null, {
         'nav-bar-content-after': () => h(
             'a',
-            { class: 'pattern-cad-root-link', href: __APP_HOSTING_URL__ },
-            'Open Pattern CAD'
+            { class: 'arkenlyne-root-link', href: __APP_HOSTING_URL__ },
+            'Open Arkenlyne'
         ),
         'nav-screen-content-after': () => h(
             'a',
-            { class: 'pattern-cad-root-link-mobile', href: __APP_HOSTING_URL__ },
-            'Open Pattern CAD'
+            { class: 'arkenlyne-root-link-mobile', href: __APP_HOSTING_URL__ },
+            'Open Arkenlyne'
         )
     })
 } satisfies Theme;

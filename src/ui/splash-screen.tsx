@@ -24,7 +24,7 @@ export function SplashScreen(props: SplashScreenProps) {
             </svg>
             <header class="splash-brand">
                 <span class="splash-logomark" aria-hidden="true"><i /><i /></span>
-                <span>Pattern CAD</span>
+                <span>Arkenlyne</span>
                 <span class="splash-brand-divider" aria-hidden="true" />
                 <span class="splash-brand-note">PATTERN WORKSPACE</span>
             </header>

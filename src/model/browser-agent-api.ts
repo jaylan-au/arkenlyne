@@ -19,7 +19,7 @@ import { Arc2D, isBezierPathShape, isPrintedMarkerPointShape, Polyline2D, Refere
 import { ValueExpression } from './value-expression';
 
 export const BROWSER_AGENT_API_VERSION = '2.0.0';
-export const BROWSER_AGENT_API_CHANGE_EVENT = 'patterncad:design-changed';
+export const BROWSER_AGENT_API_CHANGE_EVENT = 'arkenlyne:design-changed';
 
 export function shouldEnableBrowserAgentApi(search: string): boolean {
     return new URLSearchParams(search).get('agentapi') === '1';

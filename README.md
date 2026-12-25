@@ -1,6 +1,6 @@
-# Pattern CAD
+# Arkenlyne
 
-Pattern CAD is a browser-based 2D CAD application for drafting parametric craft patterns and
+Arkenlyne is a browser-based 2D CAD application for drafting parametric craft patterns and
 preparing them for print. Build designs from geometry on a canvas, connect values and references so
 changes flow through dependent geometry, define printable pattern pieces, and export tiled pages or
 vector files.
@@ -16,7 +16,7 @@ millimeters.
 - Node.js and npm versions supported by the installed Vite toolchain
 - A modern desktop browser with SVG, ES modules, IndexedDB, and file download support
 
-Pattern CAD is intended for current desktop browsers. A formal browser/version support matrix is
+Arkenlyne is intended for current desktop browsers. A formal browser/version support matrix is
 not currently maintained; browser storage and file export behavior can vary.
 
 ### Install and run locally
@@ -44,7 +44,7 @@ The secrets scan requires [Gitleaks](https://github.com/gitleaks/gitleaks) to be
 available on `PATH`. On macOS, install it with `brew install gitleaks`. The scan redacts detected
 secret values in its output.
 
-## Using Pattern CAD
+## Using Arkenlyne
 
 The main areas of the application are:
 
@@ -98,7 +98,7 @@ secrets; do not put credentials in client-side environment variables.
 
 ## License
 
-Pattern CAD is distributed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+Arkenlyne is distributed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
 
 ## Security
 

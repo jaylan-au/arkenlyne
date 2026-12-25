@@ -28,7 +28,7 @@ import { downloadDesignFile, getFilenameWithoutExtension } from './app-support/d
 
 export { loadAutosavePreference } from './app-support/autosave-preference';
 
-export const RECOVERABLE_ERROR_EVENT = 'pattern-cad:recoverable-error';
+export const RECOVERABLE_ERROR_EVENT = 'arkenlyne:recoverable-error';
 
 type DesignActivationResult = {
     missingTools: string[];
@@ -37,7 +37,7 @@ type DesignActivationResult = {
 
 declare global {
     interface Window {
-        patternCad?: ReturnType<typeof createBrowserAgentApi>;
+        arkenlyne?: ReturnType<typeof createBrowserAgentApi>;
     }
 }
 
@@ -642,7 +642,7 @@ export class App extends Component<
         window.removeEventListener('keydown', this.handleWindowKeyDown);
         window.removeEventListener(BROWSER_AGENT_API_CHANGE_EVENT, this.handleBrowserAgentApiChange);
         window.removeEventListener(RECOVERABLE_ERROR_EVENT, this.handleRecoverableError);
-        if (window.patternCad === this.browserAgentApi) delete window.patternCad;
+        if (window.arkenlyne === this.browserAgentApi) delete window.arkenlyne;
     }
 
     componentDidMount() {
@@ -659,8 +659,8 @@ export class App extends Component<
     }
 
     private syncBrowserAgentApi = () => {
-        if (this.state.agentApiEnabled) window.patternCad = this.browserAgentApi;
-        else if (window.patternCad === this.browserAgentApi) delete window.patternCad;
+        if (this.state.agentApiEnabled) window.arkenlyne = this.browserAgentApi;
+        else if (window.arkenlyne === this.browserAgentApi) delete window.arkenlyne;
     };
 
     private handleBrowserAgentApiChange = () => {

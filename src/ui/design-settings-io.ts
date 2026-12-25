@@ -35,7 +35,7 @@ export interface DesignSettingsData {
 }
 
 interface DesignSettingsFile {
-    format: 'pattern-cad-settings';
+    format: 'arkenlyne-settings';
     version: 1;
     settings: DesignSettingsData;
 }
@@ -90,7 +90,7 @@ function parseFontFormat(value: unknown, name: string): DesignSettingsData['elem
 
 export function serializeDesignSettings(settings: DesignSettingsData): string {
     const file: DesignSettingsFile = {
-        format: 'pattern-cad-settings',
+        format: 'arkenlyne-settings',
         version: 1,
         settings
     };
@@ -100,10 +100,10 @@ export function serializeDesignSettings(settings: DesignSettingsData): string {
 export function parseDesignSettings(json: string): DesignSettingsData {
     const file: unknown = JSON.parse(json);
     if (!isRecord(file)) {
-        throw new Error('The file must contain a Pattern CAD settings object.');
+        throw new Error('The file must contain an Arkenlyne settings object.');
     }
-    if (file.format !== 'pattern-cad-settings' || file.version !== 1) {
-        throw new Error('This is not a supported Pattern CAD settings file.');
+    if (file.format !== 'arkenlyne-settings' || file.version !== 1) {
+        throw new Error('This is not a supported Arkenlyne settings file.');
     }
 
     const settings = requiredRecord(file.settings, 'The settings property');

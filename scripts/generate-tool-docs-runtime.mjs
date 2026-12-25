@@ -240,17 +240,17 @@ function exampleValue(parameter, index) {
 }
 
 function getExample(tool) {
-    if (tool.id === 'TTRANSLATED') return 'This is an internal tool. Use `window.patternCad.transforms.create(...)` with one of the visible transform tools instead.';
+    if (tool.id === 'TTRANSLATED') return 'This is an internal tool. Use `window.arkenlyne.transforms.create(...)` with one of the visible transform tools instead.';
     if (['TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT'].includes(tool.id)) {
         const sources = tool.parameters.find(parameter => parameter.inputType === 'DESIGN_ELEMENTS');
         const references = tool.parameters.filter(parameter => parameter.inputType === 'REFERENCEPOINT');
         const parameters = tool.parameters.filter(parameter =>
             parameter.inputType === 'NUMBER' || parameter.inputType === 'BOOLEAN'
         ).map(parameter => `    ${JSON.stringify(parameter.id)}: ${JSON.stringify(parameter.defaultValue ?? (parameter.inputType === 'BOOLEAN' ? false : 10))}`).join(',\n');
-        return `window.patternCad.transforms.create(\n  ${JSON.stringify(tool.id)},\n  ${sources ? '["A-1"]' : '[]'},\n  {\n${parameters}\n  },\n  [${references.map((_, index) => JSON.stringify(`A-${index + 2}`)).join(', ')}]\n);`;
+        return `window.arkenlyne.transforms.create(\n  ${JSON.stringify(tool.id)},\n  ${sources ? '["A-1"]' : '[]'},\n  {\n${parameters}\n  },\n  [${references.map((_, index) => JSON.stringify(`A-${index + 2}`)).join(', ')}]\n);`;
     }
     const inputs = tool.parameters.map((parameter, index) => `    ${JSON.stringify(parameter.id)}: ${exampleValue(parameter, index)}`).join(',\n');
-    return `window.patternCad.tools.create(\n  ${JSON.stringify(tool.id)},\n  {\n${inputs}\n  }\n);`;
+    return `window.arkenlyne.tools.create(\n  ${JSON.stringify(tool.id)},\n  {\n${inputs}\n  }\n);`;
 }
 
 function renderToolPage(tool) {

@@ -7,7 +7,7 @@ export type AutosaveEntry = {
 
 type AutosaveRecord = AutosaveEntry & { json: string };
 
-const DATABASE_NAME = 'pattern-cad-autosaves';
+const DATABASE_NAME = 'arkenlyne-autosaves';
 const DATABASE_VERSION = 1;
 const STORE_NAME = 'designs';
 const AVAILABILITY_PROBE_KEY = '__availability_probe__';

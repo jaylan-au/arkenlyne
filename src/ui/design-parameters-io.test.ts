@@ -12,9 +12,9 @@ describe('design parameter import/export', () => {
     });
 
     it('rejects unsupported formats and invalid parameter entries', () => {
-        expect(() => parseDesignParameters('{}')).toThrow('not a supported Pattern CAD parameters file');
+        expect(() => parseDesignParameters('{}')).toThrow('not a supported Arkenlyne parameters file');
         expect(() => parseDesignParameters(JSON.stringify({
-            format: 'pattern-cad-parameters',
+            format: 'arkenlyne-parameters',
             version: 1,
             parameters: [{ name: 'waist', expression: 96 }]
         }))).toThrow('must have a name and expression');

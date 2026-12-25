@@ -1,6 +1,6 @@
 # Design Files
 
-Pattern CAD design files are JSON documents. **Save File (JSON)** saves an editable design file;
+Arkenlyne design files are JSON documents. **Save File (JSON)** saves an editable design file;
 PDF and SVG downloads are exports for printing or sharing and cannot be loaded as editable designs.
 
 ## File Structure

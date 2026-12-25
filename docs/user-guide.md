@@ -1,6 +1,6 @@
-# Pattern CAD User Guide
+# Arkenlyne User Guide
 
-Pattern CAD is a browser-based workspace for drafting measured designs, turning canvas geometry
+Arkenlyne is a browser-based workspace for drafting measured designs, turning canvas geometry
 into pattern pieces, and preparing those pieces for printing. This guide walks through the main
 areas of the app and a typical design-to-print workflow. Tool descriptions and on-screen prompts
 provide details for individual construction operations.
@@ -212,7 +212,7 @@ Auto-saves are stored in this browser for this site only; they are not uploaded 
 with the same name use the same backup, so each auto-save replaces the previous snapshot. Renaming a
 design stores later snapshots under its new name and leaves the old-name backup available until you
 delete it. Clearing this browser's site data also removes auto-saves. If browser storage is blocked
-or unavailable, Pattern CAD reports the failed attempt and skips that interval.
+or unavailable, Arkenlyne reports the failed attempt and skips that interval.
 
 ## Units and Validation
 

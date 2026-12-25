@@ -1,4 +1,4 @@
-.pattern-cad-root-link {
+.arkenlyne-root-link {
     display: flex;
     align-items: center;
     padding: 0 12px;
@@ -9,12 +9,12 @@
     transition: color 0.25s;
 }
 
-.pattern-cad-root-link:hover,
-.pattern-cad-root-link-mobile:hover {
+.arkenlyne-root-link:hover,
+.arkenlyne-root-link-mobile:hover {
     color: var(--vp-c-brand-1);
 }
 
-.pattern-cad-root-link-mobile {
+.arkenlyne-root-link-mobile {
     display: block;
     border-bottom: 1px solid var(--vp-c-divider);
     padding: 12px 0 11px;
@@ -26,13 +26,13 @@
 }
 
 @media (max-width: 767px) {
-    .pattern-cad-root-link {
+    .arkenlyne-root-link {
         display: none;
     }
 }
 
 @media (min-width: 768px) {
-    .pattern-cad-root-link-mobile {
+    .arkenlyne-root-link-mobile {
         display: none;
     }
 }

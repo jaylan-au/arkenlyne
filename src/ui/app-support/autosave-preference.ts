@@ -1,4 +1,4 @@
-const AUTOSAVE_PREFERENCE_KEY = 'pattern-cad-autosave-enabled';
+const AUTOSAVE_PREFERENCE_KEY = 'arkenlyne-autosave-enabled';
 
 export function loadAutosavePreference(): boolean {
     try {

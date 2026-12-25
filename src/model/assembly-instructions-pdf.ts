@@ -137,7 +137,7 @@ export function createAssemblyInstructionsPdf({
         pdf.setPage(pageNumber);
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8);
-        pdf.text(designName.trim() || 'Pattern CAD', contentLeft, heightMm - margins.bottom - 2);
+        pdf.text(designName.trim() || 'Arkenlyne', contentLeft, heightMm - margins.bottom - 2);
         pdf.text(`Page ${pageNumber} of ${pageCount}`, contentRight, heightMm - margins.bottom - 2, { align: 'right' });
     }
 

@@ -1,17 +1,17 @@
 Terms of Use
 Effective date: October 5, 2026
 
-These terms apply to your use of Pattern CAD, including its browser-based design tools and any auto-save feature provided with the app. By using the app, you agree to these terms. If you do not agree, do not use it.
+These terms apply to your use of Arkenlyne, including its browser-based design tools and any auto-save feature provided with the app. By using the app, you agree to these terms. If you do not agree, do not use it.
 
 Cloudflare hosting (only if applicable)
 
-This section applies only while Pattern CAD is hosted using Cloudflare services. In that case, Cloudflare may process technical request information and may provide or use basic traffic analytics in connection with hosting the app. The information involved and its handling depend on the Cloudflare services used, this site's configuration, and Cloudflare's policies. See Cloudflare's Privacy and Data Protection page for details: https://www.cloudflare.com/en-au/trust-hub/privacy-and-data-protection/
+This section applies only while Arkenlyne is hosted using Cloudflare services. In that case, Cloudflare may process technical request information and may provide or use basic traffic analytics in connection with hosting the app. The information involved and its handling depend on the Cloudflare services used, this site's configuration, and Cloudflare's policies. See Cloudflare's Privacy and Data Protection page for details: https://www.cloudflare.com/en-au/trust-hub/privacy-and-data-protection/
 
 Copyright and other rights in Cloudflare's name, logos, services, and other materials remain with Cloudflare, Inc. or their respective rights holders. This reference identifies a possible hosting provider and does not imply affiliation with or endorsement by Cloudflare.
 
 Your designs and responsibility
 
-As between you and the app authors and host, you retain the rights you hold in original designs you create with Pattern CAD. The app authors and host do not claim ownership of those designs. You are responsible for your designs, any material you include, ensuring you have rights to use that material, and deciding whether the designs and exported files are suitable for your purpose.
+As between you and the app authors and host, you retain the rights you hold in original designs you create with Arkenlyne. The app authors and host do not claim ownership of those designs. You are responsible for your designs, any material you include, ensuring you have rights to use that material, and deciding whether the designs and exported files are suitable for your purpose.
 
 You are responsible for checking measurements, geometry, scale, print output, and any physical item made from a design. Review your work before relying on it. You are also responsible for keeping independent copies of designs and files you need. Auto-saves are browser-local convenience copies and may fail, be deleted, or become unavailable; the app does not guarantee that a design or file will be preserved.
 

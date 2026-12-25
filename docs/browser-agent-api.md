@@ -2,10 +2,10 @@
 
 ## Enable
 
-The supported API is exposed as `window.patternCad`. Enable it in either of these ways:
+The supported API is exposed as `window.arkenlyne`. Enable it in either of these ways:
 
-- Open Pattern CAD with `?agentapi=1` in the URL, for example `http://localhost:5173/?agentapi=1`.
-- Open **Design Setup** and check **Enable window.patternCad**.
+- Open Arkenlyne with `?agentapi=1` in the URL, for example `http://localhost:5173/?agentapi=1`.
+- Open **Design Setup** and check **Enable window.arkenlyne**.
 
 The query parameter sets the initial state on page load. The Setup checkbox can change exposure until the next refresh. Without the parameter, the API starts disabled. The existing `window.patternEngine` global is retained for compatibility and is not controlled by this opt-in; this is not an access-control boundary.
 
@@ -21,10 +21,10 @@ Every API operation returns a JSON-friendly result:
 Inspect the version and available capabilities before issuing commands:
 
 ```js
-window.patternCad.version
-window.patternCad.capabilities()
-window.patternCad.design.get()
-window.patternCad.tools.list()
+window.arkenlyne.version
+window.arkenlyne.capabilities()
+window.arkenlyne.design.get()
+window.arkenlyne.tools.list()
 ```
 
 Tool schemas are read from the registered drawing tools and include parameter IDs, input kinds, required/default values, expression support, choices, and accepted output shape types. Use those IDs as keys in `tools.create` and `elements.update`.
@@ -34,7 +34,7 @@ Tool schemas are read from the registered drawing tools and include parameter ID
 Create an element by tool ID. Element references are IDs or `{ elementId }` objects; arrays of references are used for element-list inputs. Reference-point inputs refer to the owning element ID. Numeric inputs accept finite numbers, or expression strings when the tool schema allows expressions. Boolean, string, and select inputs are validated against their declared kinds and choices.
 
 ```js
-const created = window.patternCad.tools.create("TPA", {
+const created = window.arkenlyne.tools.create("TPA", {
   X: 20,
   Y: 35
 });
@@ -43,21 +43,21 @@ const created = window.patternCad.tools.create("TPA", {
 The exact IDs and required values depend on `tools.list()`. Creation uses the current design board unless `options.boardId` is supplied. Use the persistent board `id` from `design.get().boards`. Update or remove drawn elements by ID:
 
 ```js
-window.patternCad.elements.update("A-2", { X: "=params.waist / 4" });
-window.patternCad.elements.delete("A-2");
+window.arkenlyne.elements.update("A-2", { X: "=params.waist / 4" });
+window.arkenlyne.elements.delete("A-2");
 ```
 
 Create or update named design parameters with expressions:
 
 ```js
-window.patternCad.parameters.save({ name: "waist", expression: "720" });
-window.patternCad.parameters.list();
+window.arkenlyne.parameters.save({ name: "waist", expression: "720" });
+window.arkenlyne.parameters.list();
 ```
 
 Use the associative transform operations rather than creating transform-tool elements directly. Supply source element IDs, operation parameters, and reference element IDs required by the operation schema:
 
 ```js
-window.patternCad.transforms.create("TTRANSLATE", ["A-2"], {
+window.arkenlyne.transforms.create("TTRANSLATE", ["A-2"], {
   DeltaX: 10,
   DeltaY: 0
 });
@@ -76,4 +76,4 @@ Non-print settings are managed through `settings.saveStyle`, `settings.deleteSty
 
 ## Raw Access
 
-`window.patternCad.raw` exposes live getters for `engine`, `design`, `services`, and `tools`. These are direct model objects, not stable API contracts. Prefer the versioned operations above; raw mutations may bypass validation, dependency maintenance, rendering, and UI notifications.
+`window.arkenlyne.raw` exposes live getters for `engine`, `design`, `services`, and `tools`. These are direct model objects, not stable API contracts. Prefer the versioned operations above; raw mutations may bypass validation, dependency maintenance, rendering, and UI notifications.

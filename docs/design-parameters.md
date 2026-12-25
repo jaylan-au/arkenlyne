@@ -32,7 +32,7 @@ dependency is refused with an error.
 
 Choose **Dependencies** on a saved row to see what that parameter depends on and which elements
 depend on it. When a parameter changes, its dependants recalculate. If you rename a parameter,
-Pattern CAD updates references in dependent expressions where possible.
+Arkenlyne updates references in dependent expressions where possible.
 
 You cannot delete a parameter while other parameters or design elements depend on it. Remove or
 change those references first. Parameters used by geometry may also be edited safely: dependent

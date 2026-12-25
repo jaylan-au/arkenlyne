@@ -1,6 +1,6 @@
-# Pattern CAD
+# Arkenlyne
 
-Pattern CAD is a browser-based 2D CAD application for drafting parametric craft patterns and
+Arkenlyne is a browser-based 2D CAD application for drafting parametric craft patterns and
 preparing them for print. Designs are built from geometry on a canvas; values and references can
 connect elements so that edits flow through dependent geometry. Pattern pieces can be assembled
 from design geometry, arranged for output, and exported as tiled pages or vector files.
@@ -75,7 +75,7 @@ variables control optional content:
   `src/legal/privacy-policy.txt`, and `src/legal/terms-of-use.txt`.
 - `VITE_APP_HOSTING_URL` — absolute URL where the app is hosted. The app exposes this in
   `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
-  Pattern CAD. Set it when building the app and docs for hosting.
+  Arkenlyne. Set it when building the app and docs for hosting.
 - `VITE_UI_SELECTION_HIT_STROKE_WIDTH` — positive width in design units for the invisible
   selection hit area around arcs, polylines, and Bézier paths; defaults to `6`.
 

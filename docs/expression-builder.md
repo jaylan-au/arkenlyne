@@ -25,7 +25,7 @@ expression.
 
 The entries are scoped to the design location where the builder was opened. Design parameters use
 the `params.name` form. Reference-point outputs use paths such as `elements["A-4"].x` and
-`elements["A-4"].y`. Registered Pattern CAD functions appear under `cad`, such as
+`elements["A-4"].y`. Registered Arkenlyne functions appear under `cad`, such as
 `cad.bendAllowance(...)`.
 
 The builder lists app-scoped items, not the Math.js library. Math.js built-in functions are

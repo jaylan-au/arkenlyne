@@ -2,7 +2,7 @@
 layout: home
 
 hero:
-  name: Pattern CAD
+  name: Arkenlyne
   text: Documentation
   tagline: Guides for drafting parametric designs and preparing pattern pieces for print.
   actions:
@@ -10,6 +10,6 @@ hero:
       text: Read the user guide
       link: /user-guide
     - theme: brand
-      text: Return to Pattern CAD
+      text: Return to Arkenlyne
       link: /..
 ---

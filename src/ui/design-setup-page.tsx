@@ -787,7 +787,7 @@ export class DesignSetupPage extends Component<
                             checked={this.props.agentApiEnabled}
                             onChange={event => this.props.onAgentApiEnabledChange((event.currentTarget as HTMLInputElement).checked)}
                         />
-                        <span>Enable window.patternCad</span>
+                        <span>Enable window.arkenlyne</span>
                     </label>
                     </section>
                 </details>

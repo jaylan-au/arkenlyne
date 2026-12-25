@@ -5,8 +5,8 @@ export default defineConfig(({ mode }) => {
     const appHostingUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_APP_HOSTING_URL || '/';
 
     return {
-        title: 'Pattern CAD Documentation',
-        description: 'Guides and references for Pattern CAD.',
+        title: 'Arkenlyne Documentation',
+        description: 'Guides and references for Arkenlyne.',
         base: '/docs/',
         outDir: '../dist/docs',
         srcExclude: ['tools/fragments/**'],
@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
         transformPageData(pageData) {
             if (pageData.relativePath !== 'index.md') return;
             const actions = pageData.frontmatter.hero?.actions;
-            const appAction = actions?.find((action: { text?: string }) => action.text === 'Return to Pattern CAD');
+            const appAction = actions?.find((action: { text?: string }) => action.text === 'Return to Arkenlyne');
             if (appAction) appAction.link = appHostingUrl;
         },
         themeConfig: {

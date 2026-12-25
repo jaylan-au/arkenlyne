@@ -12,7 +12,7 @@ In a regular numeric field, begin the expression with `=`. For example:
 =params.waist / 4
 ```
 
-A plain number such as `24` is a literal value. The leading `=` tells Pattern CAD to evaluate the
+A plain number such as `24` is a literal value. The leading `=` tells Arkenlyne to evaluate the
 rest as an expression. In the Expression Builder, enter only the expression body; saving adds the
 leading `=` to the field.
 
@@ -52,7 +52,7 @@ The Expression Builder can insert these references for you.
 
 ### Functions
 
-Custom Pattern CAD functions use the `cad.` namespace, for example:
+Custom Arkenlyne functions use the `cad.` namespace, for example:
 
 ```text
 =cad.bendAllowance(90, 3, 2)
@@ -68,13 +68,13 @@ functions.
 
 ## Scope and Dependencies
 
-Scope is the set of values available to a particular expression. For a design element, Pattern CAD
+Scope is the set of values available to a particular expression. For a design element, Arkenlyne
 exposes earlier elements in the design order that are on the same board or have no board assigned.
 Later elements are not available to earlier ones; this ordering keeps the dependency graph
 acyclic. A design parameter can use parameters and point outputs already in its scope. The builder
 shows the values available at the location where it was opened.
 
-Whenever an expression refers to a parameter or point output, Pattern CAD records that dependency.
+Whenever an expression refers to a parameter or point output, Arkenlyne records that dependency.
 If the referenced value changes, dependent expressions and geometry are recalculated. The
 **Dependencies** view on the Parameters page shows what a parameter relies on and which elements
 rely on it. Dependencies also prevent deleting or reordering values in ways that would break the

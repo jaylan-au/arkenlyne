@@ -5,14 +5,14 @@ export interface DesignParameterData {
 }
 
 interface DesignParameterFile {
-    format: 'pattern-cad-parameters';
+    format: 'arkenlyne-parameters';
     version: 1;
     parameters: DesignParameterData[];
 }
 
 export function serializeDesignParameters(parameters: DesignParameterData[]): string {
     const file: DesignParameterFile = {
-        format: 'pattern-cad-parameters',
+        format: 'arkenlyne-parameters',
         version: 1,
         parameters
     };
@@ -22,12 +22,12 @@ export function serializeDesignParameters(parameters: DesignParameterData[]): st
 export function parseDesignParameters(json: string): DesignParameterData[] {
     const file: unknown = JSON.parse(json);
     if (!file || typeof file !== 'object' || Array.isArray(file)) {
-        throw new Error('The file must contain a Pattern CAD parameters object.');
+        throw new Error('The file must contain an Arkenlyne parameters object.');
     }
 
     const candidate = file as Partial<DesignParameterFile>;
-    if (candidate.format !== 'pattern-cad-parameters' || candidate.version !== 1) {
-        throw new Error('This is not a supported Pattern CAD parameters file.');
+    if (candidate.format !== 'arkenlyne-parameters' || candidate.version !== 1) {
+        throw new Error('This is not a supported Arkenlyne parameters file.');
     }
     if (!Array.isArray(candidate.parameters)) {
         throw new Error('The parameters property must be an array.');

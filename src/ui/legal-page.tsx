@@ -39,9 +39,9 @@ export function LegalPage(props: LegalPageProps) {
             <header class="legal-page-header">
                 <div class="legal-page-topline">
                     <a class="legal-back-link" href={props.appHostingUrl}>
-                        <span aria-hidden="true">&#8592;</span> Return to Pattern CAD
+                        <span aria-hidden="true">&#8592;</span> Return to Arkenlyne
                     </a>
-                    <p class="legal-page-eyebrow">PATTERN CAD / LEGAL</p>
+                    <p class="legal-page-eyebrow">ARKENLYNE / LEGAL</p>
                 </div>
                 <nav class="legal-document-links" aria-label="Legal documents">
                     {documents.map(document => (

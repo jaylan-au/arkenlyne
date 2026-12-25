@@ -44,10 +44,10 @@ describe('design settings import/export', () => {
     });
 
     it('rejects unsupported files and invalid settings', () => {
-        expect(() => parseDesignSettings('{}')).toThrow('not a supported Pattern CAD settings file');
+        expect(() => parseDesignSettings('{}')).toThrow('not a supported Arkenlyne settings file');
 
         const invalid = {
-            format: 'pattern-cad-settings',
+            format: 'arkenlyne-settings',
             version: 1,
             settings: {
                 ...settings,
@@ -62,7 +62,7 @@ describe('design settings import/export', () => {
 
     it('rejects invalid numeric settings before they can be applied', () => {
         const invalid = {
-            format: 'pattern-cad-settings',
+            format: 'arkenlyne-settings',
             version: 1,
             settings: {
                 ...settings,

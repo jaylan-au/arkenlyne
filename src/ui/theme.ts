@@ -1,7 +1,7 @@
 export const uiThemes = ['light', 'dark', 'solarized', 'solarized-dark'] as const;
 export type UiTheme = typeof uiThemes[number];
 
-const storageKey = 'pattern-cad-ui-theme';
+const storageKey = 'arkenlyne-ui-theme';
 
 export function loadUiTheme(): UiTheme {
     try {

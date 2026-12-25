@@ -1,6 +1,6 @@
 # Custom Expression Functions
 
-These functions are registered by Pattern CAD and are called through the `cad` namespace. The reference is generated from the function definitions in `src/model/standard-expression-functions.ts`.
+These functions are registered by Arkenlyne and are called through the `cad` namespace. The reference is generated from the function definitions in `src/model/standard-expression-functions.ts`.
 
 Use an expression prefix when entering one in a regular numeric field, for example `=cad.bendAllowance(90, 3, 2)`. In the Expression Builder, enter the expression without the leading `=`; saving adds the prefix.
 

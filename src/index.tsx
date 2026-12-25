@@ -61,7 +61,7 @@ class AppRoot extends Component<{}, AppRootState> {
     }
 
     private showFatalError(error: unknown, componentStack?: string) {
-        console.error('Pattern CAD encountered an unexpected error.', error);
+        console.error('Arkenlyne encountered an unexpected error.', error);
         const errorDetails = error instanceof Error
             ? error.stack || `${error.name}: ${error.message}`
             : String(error);
@@ -81,8 +81,8 @@ class AppRoot extends Component<{}, AppRootState> {
                     role="alert"
                     style={{ maxWidth: '40rem', margin: '10vh auto', padding: '2rem', fontFamily: 'sans-serif' }}
                 >
-                    <h1>Pattern CAD encountered an error</h1>
-                    <p>An unexpected problem stopped the application. Reload Pattern CAD to continue.</p>
+                    <h1>Arkenlyne encountered an error</h1>
+                    <p>An unexpected problem stopped the application. Reload Arkenlyne to continue.</p>
                     <p>
                         If local autosaves exist, they remain in this browser. After reloading, open File
                         &gt; Autosaves to restore the most recent saved design.
@@ -95,20 +95,20 @@ class AppRoot extends Component<{}, AppRootState> {
                             </pre>
                         </details>
                     )}
-                    <button type="button" onClick={() => window.location.reload()}>Reload Pattern CAD</button>
+                    <button type="button" onClick={() => window.location.reload()}>Reload Arkenlyne</button>
                 </main>
             );
         }
 
         return this.state.patternEngine
             ? <App patternEngine={this.state.patternEngine} />
-            : <main aria-live="polite">Starting Pattern CAD…</main>;
+            : <main aria-live="polite">Starting Arkenlyne…</main>;
     }
 }
 
 const appContainer = document.getElementById('app');
 if (!appContainer) {
-    document.body.textContent = 'Pattern CAD could not start because its application container is missing.';
+    document.body.textContent = 'Arkenlyne could not start because its application container is missing.';
 } else {
     render(<AppRoot />, appContainer);
 }
