@@ -63,6 +63,31 @@ edit its X/Y position and uniform scale in **Property Inspector**. Images are no
 pattern-piece boundaries or internal features. The **Fade (%)** setting defaults to `50` to make
 the image less distracting; increase it to fade the image further.
 
+## Use the Command Line
+
+Advanced users can open the floating command panel with **Ctrl+Backslash** on Windows/Linux or
+**Cmd+Backslash** on macOS (the `\` key; Shift is not required). Press **Esc** or the shortcut
+again to close it; closing clears the current command history and output.
+
+Type `help` to list commands. For example:
+
+```text
+tools list
+elements list
+elements dependencies A-4
+parameters add waist "params.hip + 2"
+elements add TPA --X 25 --Y 40
+transforms create TTRANSLATE --Sources A-1,A-2 --DeltaX 10 --DeltaY 0
+```
+
+Tool inputs can be supplied as `--<input-id> <value>`. The command line prompts for missing
+required inputs and offers available element IDs for reference inputs. Element references can use
+IDs or names; canvas picking is not available in the command line. Use **Tab** to complete commands
+and arguments, the arrow keys to navigate suggestions or command history, and quoted values for
+text containing spaces. Use `transforms create` for associative transform tools. The interface is
+enabled by default; builds can disable it with
+`VITE_ENABLE_COMMAND_LINE=false`.
+
 ## Reuse Measurements
 
 Use **Parameters** for measurements that should be named, reused, or easy to adjust in one place.

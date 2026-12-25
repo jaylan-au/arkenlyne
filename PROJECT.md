@@ -61,7 +61,7 @@ npm test
 npm run build
 ```
 
-## Optional Splash Content
+## Build-time Configuration
 
 The splash screen is shown by default and can be bypassed with `?nosplash=1`. Build-time Vite
 variables control optional content:
@@ -73,6 +73,8 @@ variables control optional content:
   File menu and splash screen. The page displays one legal document at a time and links to the
   Apache 2.0 license, privacy policy, and terms bundled from `src/legal/license.txt`,
   `src/legal/privacy-policy.txt`, and `src/legal/terms-of-use.txt`.
+- `VITE_ENABLE_COMMAND_LINE` — defaults to enabled; set to `false` to disable the command-line
+  interface at build time.
 - `VITE_APP_HOSTING_URL` — absolute URL where the app is hosted. The app exposes this in
   `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
   Arkenlyne. Set it when building the app and docs for hosting.

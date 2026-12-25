@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added a floating command line for inspecting and editing design elements and parameters, discovering tools, and completing commands with Tab. Open it with Ctrl+Backslash on Windows/Linux or Command+Backslash on macOS.
 - Added an Add parameter button at the bottom of the Design Parameters list.
 - New designs start with Outline, Construction, Centre, and Fold styles plus Construction and Outline layers.
 - Find Element can list elements with errors and open them in the property inspector.

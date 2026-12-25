@@ -1,0 +1,167 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CommandService, completeCommandInput, getCommandCompletions, tokenizeCommand } from './command-service';
+import type { PatternEngine } from '../../model/engine';
+import { ToolPointAbsolute } from '../../model/point-tools';
+import { DesignBoard, DesignLayer, DesignStyle, DrawnDesignElement } from '../../model/model';
+import { ToolTranslateCopy } from '../../model/transform-tools';
+import { Point2D } from '../../model/geometry';
+import { ReferencePoint2D } from '../../model/shapes';
+
+describe('command tokenization', () => {
+    it('preserves quoted expressions and supports escaped quote characters', () => {
+        expect(tokenizeCommand(`parameters add waist "=params.hip + 2" --description "body \\"ease\\""`))
+            .toEqual(['parameters', 'add', 'waist', '=params.hip + 2', '--description', 'body "ease"']);
+    });
+
+    it('reports unclosed quotes', () => {
+        expect(() => tokenizeCommand('elements add POINT --name "waist')).toThrow('Unclosed quote');
+    });
+});
+
+describe('command completion', () => {
+    it('completes command groups and context-specific tool arguments', () => {
+        const tool = new ToolPointAbsolute('TPOINT');
+        const engine = {
+            currentDesignFile: { designElements: [], getDesignParameters: () => [] },
+            getToolLibrary: () => [tool]
+        } as unknown as PatternEngine;
+
+        expect(getCommandCompletions('ele', engine)).toEqual(['elements']);
+        expect(getCommandCompletions('elements ', engine)).toContain('elements dependencies');
+        expect(getCommandCompletions('elements add ', engine)).toContain(`elements add ${tool.id}`);
+    });
+
+    it('completes a unique suggestion and extends shared prefixes', () => {
+        expect(completeCommandInput('tools li', ['tools list'])).toBe('tools list ');
+        expect(completeCommandInput('elements dep', ['elements dependencies', 'elements dependants']))
+            .toBe('elements depend');
+        expect(completeCommandInput('elements ', ['elements add', 'elements delete'])).toBeUndefined();
+    });
+
+    it('suggests transform tools after the transforms command', () => {
+        const tool = new ToolTranslateCopy('TTRANSLATE');
+        const engine = {
+            currentDesignFile: { designElements: [], getDesignParameters: () => [] },
+            getToolLibrary: () => [tool]
+        } as unknown as PatternEngine;
+
+        expect(getCommandCompletions('transforms create ', engine)).toContain('transforms create TTRANSLATE');
+    });
+});
+
+describe('command execution', () => {
+    it('uses the existing parameter save operation and preserves quoted expressions', async () => {
+        const saveDesignParameterElement = vi.fn((_id, name, description, expression) => ({
+            id: '1', name, description, expression
+        }));
+        const engine = {
+            currentDesignFile: { getDesignParameters: () => [] },
+            getNextDesignParameterId: () => '1',
+            saveDesignParameterElement
+        } as unknown as PatternEngine;
+        const service = new CommandService(engine);
+
+        const output = await service.execute(
+            'parameters add waist "params.hip + 2" --description "Body ease"',
+            async () => ''
+        );
+
+        expect(saveDesignParameterElement).toHaveBeenCalledWith('1', 'waist', 'Body ease', 'params.hip + 2');
+        expect(output).toEqual(['Saved parameter waist (1).']);
+    });
+
+    it('lists a design element’s dependencies by stable ID and display name', async () => {
+        const element = new DrawnDesignElement({ id: 'A-1', name: 'Copy' });
+        const dependency = new DrawnDesignElement({ id: 'A-2', name: 'Base point' });
+        const engine = {
+            currentDesignFile: {
+                designName: 'Draft',
+                designBoards: [],
+                styles: [],
+                designElements: [element, dependency],
+                getDesignParameters: () => []
+            },
+            designServices: {
+                designElementGraph: {
+                    getDependencies: () => [dependency],
+                    getDependants: () => []
+                }
+            },
+            getToolLibrary: () => []
+        } as unknown as PatternEngine;
+        const service = new CommandService(engine);
+
+        await expect(service.execute('elements dependencies A-1', async () => ''))
+            .resolves.toEqual(['A-2  Base point']);
+    });
+
+    it('prompts for required tool inputs and applies the active style and layer', async () => {
+        const tool = new ToolPointAbsolute('TPA');
+        for (const parameter of tool.getToolParameters()) parameter.defaultValue = undefined;
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const style = { styleName: 'Construction' } as DesignStyle;
+        const layer = { layerName: 'Construction' } as DesignLayer;
+        const element = new DrawnDesignElement({
+            id: 'A-1',
+            drawingTool: tool,
+            drawingToolId: tool.id,
+            inputParameters: tool.initializeInputParameters()
+        });
+        const engine = {
+            getToolLibrary: () => [tool],
+            currentDesignBoard: board,
+            currentDesignFile: {
+                designName: 'Draft',
+                designBoards: [board],
+                styles: [style],
+                designElements: [element],
+                getDesignParameters: () => []
+            },
+            startNewDesignElement: () => element,
+            assignDesignLayer: vi.fn((target: DrawnDesignElement) => { target.designLayers = [layer]; }),
+            applyDataChange: vi.fn(),
+            deleteDesignElement: vi.fn()
+        } as unknown as PatternEngine;
+        const answers = ['10', '20'];
+        const prompt = vi.fn(async () => answers.shift() ?? '');
+        const service = new CommandService(engine, style.styleName, layer.layerName);
+
+        const output = await service.execute('elements add TPA', prompt);
+
+        expect(prompt).toHaveBeenCalledTimes(2);
+        expect(element.inputParameters).toMatchObject([{ id: 'X', value: 10 }, { id: 'Y', value: 20 }]);
+        expect(element.designStyle).toBe(style);
+        expect(element.designLayers).toEqual([layer]);
+        expect(output).toEqual(['Created A-1 using TPA.']);
+    });
+
+    it('creates transform copies from selected source IDs and defaulted values', async () => {
+        const tool = new ToolTranslateCopy('TTRANSLATE');
+        const source = new DrawnDesignElement({
+            id: 'A-1',
+            outputShape: new ReferencePoint2D(new Point2D(0, 0), 'A-1')
+        });
+        source.setReferencePoint(new Point2D(0, 0));
+        const copy = new DrawnDesignElement({ id: 'A-2' });
+        const createTransformedCopies = vi.fn(() => [copy]);
+        const engine = {
+            getToolLibrary: () => [tool],
+            currentDesignFile: {
+                designName: 'Draft',
+                designBoards: [],
+                styles: [],
+                designElements: [source],
+                getDesignParameters: () => []
+            },
+            createTransformedCopies
+        } as unknown as PatternEngine;
+        const prompt = vi.fn(async () => 'A-1');
+        const service = new CommandService(engine);
+
+        const output = await service.execute('transforms create TTRANSLATE', prompt);
+
+        expect(prompt).toHaveBeenCalledOnce();
+        expect(createTransformedCopies).toHaveBeenCalledWith('TTRANSLATE', [source], {}, []);
+        expect(output).toEqual(['Created A-2.']);
+    });
+});

@@ -24,6 +24,92 @@ describe('autosave preference', () => {
     });
 });
 
+describe('command line keyboard shortcut', () => {
+    class EditableElement {
+        isContentEditable = false;
+        matches() { return true; }
+    }
+
+    const createApp = () => {
+        const storage = { getItem: () => null, setItem: vi.fn() };
+        vi.stubGlobal('window', { localStorage: storage, location: { pathname: '/design', search: '?nosplash=1' } });
+        vi.stubGlobal('document', { documentElement: { dataset: {} } });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        return new App({ patternEngine: engine });
+    };
+
+    const shortcutEvent = (overrides: Partial<KeyboardEvent> = {}) => ({
+        code: 'Backslash',
+        key: '\\',
+        ctrlKey: true,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        target: null,
+        preventDefault: vi.fn(),
+        ...overrides
+    } as unknown as KeyboardEvent);
+
+    it('opens with Ctrl+Backslash but does not steal the shortcut from another input', () => {
+        vi.stubGlobal('navigator', { platform: 'Linux' });
+        vi.stubGlobal('HTMLElement', EditableElement);
+        const app = createApp() as any;
+        app.openCommandLine = vi.fn();
+        app.closeCommandLine = vi.fn();
+
+        const event = shortcutEvent();
+        app.handleWindowKeyDown(event);
+        expect(app.openCommandLine).toHaveBeenCalledOnce();
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+
+        app.openCommandLine.mockClear();
+        app.state.commandLineOpen = true;
+        const closeEvent = shortcutEvent({ target: new EditableElement() as unknown as EventTarget });
+        app.handleWindowKeyDown(closeEvent);
+        expect(app.closeCommandLine).toHaveBeenCalledOnce();
+        expect(closeEvent.preventDefault).toHaveBeenCalledOnce();
+
+        app.state.commandLineOpen = false;
+        app.handleWindowKeyDown(shortcutEvent({ repeat: true }));
+        expect(app.openCommandLine).not.toHaveBeenCalled();
+        app.handleWindowKeyDown(shortcutEvent({ target: new EditableElement() as unknown as EventTarget }));
+        expect(app.openCommandLine).not.toHaveBeenCalled();
+        app.handleWindowKeyDown(shortcutEvent({ shiftKey: true }));
+        expect(app.openCommandLine).not.toHaveBeenCalled();
+    });
+
+    it('opens with Command+Backslash on macOS and rejects Control+Backslash', () => {
+        vi.stubGlobal('navigator', { platform: 'MacIntel' });
+        vi.stubGlobal('HTMLElement', EditableElement);
+        const app = createApp() as any;
+        app.openCommandLine = vi.fn();
+        app.closeCommandLine = vi.fn();
+
+        app.handleWindowKeyDown(shortcutEvent({ ctrlKey: false, metaKey: true }));
+
+        expect(app.openCommandLine).toHaveBeenCalledOnce();
+
+        app.openCommandLine.mockClear();
+        app.handleWindowKeyDown(shortcutEvent());
+        expect(app.openCommandLine).not.toHaveBeenCalled();
+    });
+
+    it('closes an open command line with Escape', () => {
+        vi.stubGlobal('navigator', { platform: 'Linux' });
+        const app = createApp() as any;
+        app.state = { ...app.state, commandLineOpen: true, showSplash: false };
+        app.openCommandLine = vi.fn();
+        app.closeCommandLine = vi.fn();
+
+        const event = shortcutEvent({ key: 'Escape', code: 'Escape' });
+        app.handleWindowKeyDown(event);
+
+        expect(app.closeCommandLine).toHaveBeenCalledOnce();
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+    });
+});
+
 describe('new file menu action', () => {
     it('replaces the design and clears an in-progress selection and design-specific UI state', () => {
         const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };

@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PatternEngine } from './engine';
 import { createBrowserAgentApi, shouldEnableBrowserAgentApi } from './browser-agent-api';
-import { DesignBoard, DrawnDesignElement, PatternPieceElement } from './model';
+import { DesignBoard, DesignLayer, DesignStyle, DrawnDesignElement, PatternPieceElement } from './model';
 import { Point2D } from './geometry';
 import { CubicBezier2D, ReferencePoint2D } from './shapes';
 import { ToolArcWaveBetweenPoints } from './tools';
+import { ToolPointAbsolute } from './point-tools';
 
 describe('browser agent API opt-in', () => {
     it('is enabled only by the exact agentapi=1 query value', () => {
@@ -81,6 +82,44 @@ describe('browser agent API opt-in', () => {
             ok: false,
             error: { name: 'Error', message: 'Design element "missing" was not found.' }
         });
+    });
+
+    it('applies optional style and layer defaults when creating a drawn element', () => {
+        const tool = new ToolPointAbsolute('TPA');
+        const board = new DesignBoard({ boardName: 'Main', idPrefix: 'A' });
+        const style = { styleName: 'Construction' } as DesignStyle;
+        const layer = { layerName: 'Construction' } as DesignLayer;
+        const element = new DrawnDesignElement({
+            id: 'A-1',
+            drawingTool: tool,
+            drawingToolId: tool.id,
+            inputParameters: tool.initializeInputParameters()
+        });
+        const engine = {
+            getToolLibrary: () => [tool],
+            currentDesignBoard: board,
+            currentDesignFile: {
+                designName: 'Draft',
+                designBoards: [board],
+                styles: [style],
+                designElements: [element]
+            },
+            startNewDesignElement: () => element,
+            assignDesignLayer: vi.fn((target: DrawnDesignElement) => { target.designLayers = [layer]; }),
+            applyDataChange: vi.fn(),
+            deleteDesignElement: vi.fn()
+        } as unknown as PatternEngine;
+
+        const result = createBrowserAgentApi(engine).tools.create(
+            tool.id,
+            { X: 10, Y: 20 },
+            { styleName: style.styleName, layerName: layer.layerName }
+        );
+
+        expect(result.ok).toBe(true);
+        expect(element.designStyle).toBe(style);
+        expect(element.designLayers).toEqual([layer]);
+        expect(engine.assignDesignLayer).toHaveBeenCalledWith(element, layer.layerName);
     });
 
     it('does not partially apply invalid pattern-piece updates', () => {

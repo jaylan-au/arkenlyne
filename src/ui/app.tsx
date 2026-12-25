@@ -1,4 +1,4 @@
-import { Component, type JSX, type VNode } from 'preact';
+import { Component, type ComponentType, type JSX, type VNode } from 'preact';
 import Router, { Link, route } from 'preact-router';
 
 // preact-router's Link declaration omits its href prop, though the component uses it at runtime.
@@ -29,6 +29,13 @@ import { downloadDesignFile, getFilenameWithoutExtension } from './app-support/d
 export { loadAutosavePreference } from './app-support/autosave-preference';
 
 export const RECOVERABLE_ERROR_EVENT = 'arkenlyne:recoverable-error';
+
+type CommandLinePanelProps = {
+    patternEngine: PatternEngine;
+    defaultStyleName: string;
+    defaultLayerName: string;
+    onClose: () => void;
+};
 
 type DesignActivationResult = {
     missingTools: string[];
@@ -67,6 +74,8 @@ export class App extends Component<
         isClearAutosavesConfirming: boolean;
         autosaveManagerError?: string;
         splashError?: string;
+        commandLineOpen: boolean;
+        commandLinePanel?: ComponentType<CommandLinePanelProps>;
     }
 > {
     private pendingParameterIds = new Set<string>();
@@ -103,6 +112,7 @@ export class App extends Component<
             isAutosaveManagerOpen: false,
             autosaveEntries: [],
             isClearAutosavesConfirming: false,
+            commandLineOpen: false,
             showSplash: (window.location.pathname === '/' || window.location.pathname === '/design') &&
                 new URLSearchParams(window.location.search).get('nosplash') !== '1',
         };
@@ -185,6 +195,22 @@ export class App extends Component<
 
     handleWindowKeyDown = (event: KeyboardEvent) => {
         const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+        const isCommandLineShortcut = appConfig.features.commandLine.enabled &&
+            !event.repeat && event.code === 'Backslash' && !event.altKey && !event.shiftKey &&
+            (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+        if (isCommandLineShortcut) {
+            if (!this.state.commandLineOpen &&
+                (this.state.showSplash || this.isEditableTarget(event.target))) return;
+            event.preventDefault();
+            if (this.state.commandLineOpen) this.closeCommandLine();
+            else this.openCommandLine();
+            return;
+        }
+        if (event.key === 'Escape' && this.state.commandLineOpen) {
+            event.preventDefault();
+            this.closeCommandLine();
+            return;
+        }
         const isSaveShortcut = event.key.toLowerCase() === 's' && !event.altKey && !event.shiftKey &&
             (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
         if (isSaveShortcut) {
@@ -205,6 +231,27 @@ export class App extends Component<
         } else if (this.props.patternEngine.cancelDesignElementsSelection()) {
             event.preventDefault();
         }
+    };
+
+    private isEditableTarget(target: EventTarget | null): boolean {
+        return target instanceof HTMLElement &&
+            (target.isContentEditable || target.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
+    }
+
+    private openCommandLine = () => {
+        if (!appConfig.features.commandLine.enabled || this.state.showSplash) return;
+        this.setState({ commandLineOpen: true });
+        if (this.state.commandLinePanel) return;
+        void import('./command-line/terminal-panel').then(({ CommandLinePanel }) => {
+            this.setState({ commandLinePanel: CommandLinePanel });
+        }).catch(error => {
+            this.setState({ commandLineOpen: false });
+            this.showToast(error instanceof Error ? error.message : 'Could not load the command line.', 'error');
+        });
+    };
+
+    private closeCommandLine = () => {
+        this.setState({ commandLineOpen: false });
     };
 
     handleToolPalettePointerDown = (event: PointerEvent) => {
@@ -720,8 +767,10 @@ export class App extends Component<
             autosaveEntries,
             restoreCandidate,
             isClearAutosavesConfirming,
-            autosaveManagerError
+            autosaveManagerError,
+            commandLineOpen
         } = this.state;
+        const CommandLinePanel = this.state.commandLinePanel;
 
         if (showSplash) {
             return (
@@ -916,6 +965,14 @@ export class App extends Component<
                     </Router>
                 </div>
                 <ToastNotification message={toast?.message} type={toast?.type} />
+                {appConfig.features.commandLine.enabled && commandLineOpen && CommandLinePanel && (
+                    <CommandLinePanel
+                        patternEngine={patternEngine}
+                        defaultStyleName={this.state.defaultDesignStyleName}
+                        defaultLayerName={this.state.defaultDesignLayerName}
+                        onClose={this.closeCommandLine}
+                    />
+                )}
                 <ModalDialog
                     isOpen={isLoadModalOpen}
                     title="Load design from JSON"

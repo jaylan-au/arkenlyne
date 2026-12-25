@@ -282,7 +282,12 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                     acceptedOutputShapeType: parameter.acceptedOutputShapeType ?? null
                 }))
             }))),
-            create: (toolId: string, inputs: Record<string, unknown>, options: { name?: string; boardId?: string } = {}) => withChange(() => {
+            create: (toolId: string, inputs: Record<string, unknown>, options: {
+                name?: string;
+                boardId?: string;
+                styleName?: string;
+                layerName?: string;
+            } = {}) => withChange(() => {
                 const tool = engine.getToolLibrary().find(item => item.id === toolId);
                 if (!tool) throw new Error(`Tool "${toolId}" was not found.`);
                 if (['TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT', 'TTRANSLATED'].includes(toolId)) {
@@ -305,6 +310,12 @@ export function createBrowserAgentApi(engine: PatternEngine) {
                         !element.inputParameters.some(input => input.id === parameter.id && input.value !== undefined));
                     if (missing.length) throw new Error(`Missing required inputs: ${missing.map(item => item.name).join(', ')}.`);
                     if (options.name !== undefined) engine.setDrawnDesignElementName(element.id, options.name);
+                    if (options.styleName) {
+                        const style = file.styles.find(item => item.styleName === options.styleName);
+                        if (!style) throw new Error(`Style "${options.styleName}" was not found.`);
+                        element.designStyle = style;
+                    }
+                    if (options.layerName) engine.assignDesignLayer(element, options.layerName);
                     for (const [id, value] of resolvedInputs) element.setInputParameterValue(id, value, false);
                     engine.applyDataChange(element);
                     return describeElement(element);

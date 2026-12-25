@@ -31,7 +31,10 @@ export const appConfig = {
         termsOfUseText
     },
     features: {
-        draggableReferencePointLabels: true
+        draggableReferencePointLabels: true,
+        commandLine: {
+            enabled: import.meta.env.VITE_ENABLE_COMMAND_LINE !== 'false'
+        }
     },
     colorPalette: [
         { name: 'Black', value: '#000000' },
