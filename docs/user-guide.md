@@ -81,11 +81,13 @@ transforms create TTRANSLATE --Sources A-1,A-2 --DeltaX 10 --DeltaY 0
 ```
 
 Tool inputs can be supplied as `--<input-id> <value>`. The command line prompts for missing
-required inputs and offers available element IDs for reference inputs. Element references can use
-IDs or names; canvas picking is not available in the command line. Use **Tab** to complete commands
-and arguments, the arrow keys to navigate suggestions or command history, and quoted values for
-text containing spaces. Use `transforms create` for associative transform tools. The interface is
-enabled by default; builds can disable it with
+required inputs and offers available element IDs for reference inputs. Tool reference inputs accept
+IDs or names. Relative references such as `@-1` (most recent) and `@-2` (second most recent) also
+work in element-target commands and tool inputs. They follow design order; for tool inputs, offsets
+count only elements eligible for that input. Canvas picking is not available in the command line.
+Use **Tab** to complete commands and arguments, the arrow keys to navigate suggestions or command
+history, and quoted values for text containing spaces. Use `transforms create` for associative
+transform tools. The interface is enabled by default; builds can disable it with
 `VITE_ENABLE_COMMAND_LINE=false`.
 
 ## Reuse Measurements

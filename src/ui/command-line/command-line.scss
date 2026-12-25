@@ -9,12 +9,13 @@
     max-height: min(55vh, 540px);
     overflow: hidden;
     transform: translateX(-50%);
-    color: #f1f5f9;
-    background: rgba(13, 20, 31, 0.92);
-    border: 1px solid rgba(203, 213, 225, 0.3);
+    color: var(--ui-text-primary);
+    background: color-mix(in srgb, var(--ui-surface) 94%, transparent);
+    border: 1px solid var(--ui-border);
     border-radius: 10px;
-    box-shadow: 0 14px 45px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 14px 45px rgba(var(--ui-shadow-rgb), calc(0.35 * var(--ui-shadow-strength)));
     backdrop-filter: blur(14px);
+    color-scheme: inherit;
     font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -24,15 +25,15 @@
     gap: 12px;
     min-height: 38px;
     padding: 4px 10px 4px 14px;
-    color: #e2e8f0;
-    border-bottom: 1px solid rgba(203, 213, 225, 0.18);
+    color: var(--ui-text-primary);
+    border-bottom: 1px solid var(--ui-border);
     font-family: system-ui, sans-serif;
 }
 
 .command-line-prompt-message {
     flex: 1;
     overflow: hidden;
-    color: #cbd5e1;
+    color: var(--ui-text-secondary);
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 12px;
@@ -41,12 +42,15 @@
 .command-line-close {
     margin-left: auto;
     padding: 0 6px;
-    color: #cbd5e1;
+    color: var(--ui-text-secondary);
     background: transparent;
     border: 0;
+    border-radius: 4px;
     cursor: pointer;
     font-size: 22px;
     line-height: 1;
+
+    &:hover { color: var(--ui-text-primary); background: var(--ui-surface-hover); }
 }
 
 .command-line-output {
@@ -57,7 +61,7 @@
 
 .command-line-entry {
     margin: 0;
-    color: #cbd5e1;
+    color: var(--ui-text-secondary);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
@@ -67,16 +71,16 @@
 }
 
 .command-line-entry.is-command {
-    color: #7dd3fc;
+    color: var(--ui-accent);
 }
 
 .command-line-entry.is-error {
-    color: #fca5a5;
+    color: var(--ui-danger);
 }
 
 .command-line-status,
 .command-line-help {
-    color: #94a3b8;
+    color: var(--ui-text-muted);
     font-size: 11px;
 }
 
@@ -88,6 +92,7 @@
     max-height: 100px;
     overflow: auto;
     padding: 0 12px 8px;
+    font-family: system-ui, sans-serif;
 }
 
 .command-line-suggestions button,
@@ -95,9 +100,9 @@
     max-width: 100%;
     overflow: hidden;
     padding: 3px 7px;
-    color: #cbd5e1;
-    background: rgba(51, 65, 85, 0.72);
-    border: 1px solid rgba(148, 163, 184, 0.24);
+    color: var(--ui-text-secondary);
+    background: var(--ui-surface-raised);
+    border: 1px solid var(--ui-border);
     border-radius: 4px;
     cursor: pointer;
     text-overflow: ellipsis;
@@ -109,8 +114,9 @@
 .command-line-suggestions button.is-selected,
 .command-line-suggestions button:hover,
 .command-line-choices button:hover {
-    color: #fff;
-    background: rgba(14, 116, 144, 0.8);
+    color: var(--ui-on-accent);
+    background: var(--ui-button-accent);
+    border-color: var(--ui-button-accent);
 }
 
 .command-line-input-row {
@@ -118,18 +124,18 @@
     align-items: center;
     gap: 8px;
     padding: 8px 14px;
-    border-top: 1px solid rgba(203, 213, 225, 0.18);
+    border-top: 1px solid var(--ui-border);
 }
 
 .command-line-input-label {
-    color: #67e8f9;
+    color: var(--ui-accent);
 }
 
 .command-line-input-row input {
     flex: 1;
     min-width: 0;
     padding: 3px 0;
-    color: #f8fafc;
+    color: var(--ui-text-primary);
     background: transparent;
     border: 0;
     outline: 0;
@@ -137,7 +143,7 @@
 }
 
 .command-line-input-row input::placeholder {
-    color: #64748b;
+    color: var(--ui-text-muted);
 }
 
 .command-line-help {

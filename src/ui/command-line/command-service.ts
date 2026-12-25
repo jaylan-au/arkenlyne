@@ -232,6 +232,8 @@ function parseInputValue(value: string, inputType: string, acceptsExpression: bo
 
 function resolveElementReference(value: unknown, choices: { id: string; name?: string }[]): string {
     if (typeof value !== 'string') throw new Error('Element references must be IDs or names.');
+    const relativeReference = resolveRelativeElementReference(value, choices);
+    if (relativeReference !== undefined) return relativeReference;
     const normalized = value.trim().toLowerCase();
     const matches = choices.filter(choice =>
         choice.id.toLowerCase() === normalized || choice.name?.trim().toLowerCase() === normalized
@@ -239,6 +241,23 @@ function resolveElementReference(value: unknown, choices: { id: string; name?: s
     if (!matches.length) throw new Error(`No design element matches "${value}".`);
     if (matches.length > 1) throw new Error(`"${value}" matches multiple elements; use an element ID.`);
     return matches[0].id;
+}
+
+function resolveRelativeElementReference(
+    value: string,
+    choices: { id: string; name?: string }[]
+): string | undefined {
+    const match = /^@-(\d+)$/.exec(value.trim());
+    if (!match) return undefined;
+    const offset = Number(match[1]);
+    if (!Number.isSafeInteger(offset) || offset < 1) {
+        throw new Error(`Relative element reference "${value}" must use @-1 or a larger offset.`);
+    }
+    const choice = choices[choices.length - offset];
+    if (!choice) {
+        throw new Error(`Relative element reference "${value}" is out of range; ${choices.length} eligible element(s) available.`);
+    }
+    return choice.id;
 }
 
 type ElementChoice = {
@@ -261,6 +280,10 @@ function getDrawnElementChoices(engine: PatternEngine): ElementChoice[] {
             hasOutputShape: !!element.outputShape,
             boardId: element.designBoard?.id
         }));
+}
+
+function getRelativeElementReferenceChoices(choices: { id: string }[]): string[] {
+    return Array.from({ length: choices.length }, (_, index) => `@-${index + 1}`);
 }
 
 function getCompatibleElementChoices(parameter: {
@@ -319,16 +342,18 @@ export class CommandService {
             });
         }
         if (group === 'elements' && action === 'show' && args.length === 1) {
-            return [stringify(unwrap(this.api.elements.get(args[0])))];
+            const id = resolveRelativeElementReference(args[0], getDrawnElementChoices(this.engine)) ?? args[0];
+            return [stringify(unwrap(this.api.elements.get(id)))];
         }
         if (group === 'elements' && (action === 'dependencies' || action === 'dependants') && args.length === 1) {
-            unwrap(this.api.elements.get(args[0]));
+            const id = resolveRelativeElementReference(args[0], getDrawnElementChoices(this.engine)) ?? args[0];
+            unwrap(this.api.elements.get(id));
             const graph = this.engine.designServices.designElementGraph;
             const linked = action === 'dependencies'
-                ? graph.getDependencies(args[0])
-                : graph.getDependants(args[0]);
+                ? graph.getDependencies(id)
+                : graph.getDependants(id);
             const elements = this.engine.currentDesignFile?.designElements ?? [];
-            if (!linked.length) return [`No ${action} for ${args[0]}.`];
+            if (!linked.length) return [`No ${action} for ${id}.`];
             return linked.map(item => {
                 const current = elements.find(element => element.id === item.id);
                 return `${item.id}${current?.name ? `  ${current.name}` : ''}`;
@@ -341,7 +366,8 @@ export class CommandService {
             return this.updateElement(args);
         }
         if (group === 'elements' && action === 'delete' && args.length === 1) {
-            return [stringify(unwrap(this.api.elements.delete(args[0])))];
+            const id = resolveRelativeElementReference(args[0], getDrawnElementChoices(this.engine)) ?? args[0];
+            return [stringify(unwrap(this.api.elements.delete(id)))];
         }
         if (group === 'transforms' && action === 'create' && args.length >= 1) {
             return this.createTransform(args, prompt);
@@ -425,15 +451,22 @@ export class CommandService {
                     parameter.inputType === ToolInputParameterType.REFERENCEPOINT
                     ? compatibleElements.map(element => element.id)
                     : parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
-                        ? compatibleElements.map(element => element.id)
+                        ? [...getRelativeElementReferenceChoices(compatibleElements), ...compatibleElements.map(element => element.id)]
                         : parameter.inputType === ToolInputParameterType.SELECT
                             ? (Array.isArray(parameter.options) ? parameter.options : []).map(option => String(option && typeof option === 'object' && 'value' in option
                                 ? (option as { value: unknown }).value
                                 : option))
                             : undefined;
+                const referenceChoices = [
+                    ...getRelativeElementReferenceChoices(compatibleElements),
+                    ...compatibleElements.map(element => element.id)
+                ];
                 raw = await prompt({
                     message: `${parameter.name}${parameter.description ? ` (${parameter.description})` : ''}${parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS ? ' (comma-separated element IDs)' : ''}:`,
-                    choices
+                    choices: parameter.inputType === ToolInputParameterType.DESIGN_ELEMENT ||
+                        parameter.inputType === ToolInputParameterType.REFERENCEPOINT
+                        ? referenceChoices
+                        : choices
                 });
                 if (!raw.trim()) throw new Error(`Creation cancelled: "${parameter.name}" is required.`);
             }
@@ -463,7 +496,7 @@ export class CommandService {
     private updateElement(args: string[]): string[] {
         const { positional, options } = parseOptions(args);
         if (positional.length !== 1) throw new Error('Usage: elements update <id> [--name <name>] [--<input-id> <value>].');
-        const id = positional[0];
+        const id = resolveRelativeElementReference(positional[0], getDrawnElementChoices(this.engine)) ?? positional[0];
         const current = unwrap(this.api.elements.get(id));
         if (current.type !== 'drawn') throw new Error(`Element "${id}" is not a drawn design element.`);
         const tool = unwrap(this.api.tools.list()).find(item => item.id === current.toolId);
@@ -481,9 +514,15 @@ export class CommandService {
             const value = inputs[parameter.id];
             if (parameter.inputType === ToolInputParameterType.DESIGN_ELEMENT ||
                 parameter.inputType === ToolInputParameterType.REFERENCEPOINT) {
-                if (value !== undefined) inputs[parameter.id] = resolveElementReference(value, availableElements);
+                if (value !== undefined) {
+                    inputs[parameter.id] = resolveElementReference(
+                        value,
+                        getCompatibleElementChoices(parameter, availableElements)
+                    );
+                }
             } else if (parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS && Array.isArray(value)) {
-                inputs[parameter.id] = value.map(item => resolveElementReference(item, availableElements));
+                const compatibleElements = getCompatibleElementChoices(parameter, availableElements);
+                inputs[parameter.id] = value.map(item => resolveElementReference(item, compatibleElements));
             }
         }
         const updated = unwrap(this.api.elements.update(id, inputs, { name: options.get('name') }));
@@ -517,7 +556,10 @@ export class CommandService {
         if (sourceValue === undefined) {
             sourceValue = await prompt({
                 message: 'Source element IDs (comma-separated):',
-                choices: sourceChoices.map(element => element.id)
+                choices: [
+                    ...getRelativeElementReferenceChoices(sourceChoices),
+                    ...sourceChoices.map(element => element.id)
+                ]
             });
         }
         const parsedSources = parseInputValue(sourceValue, sourceParameter.inputType, sourceParameter.acceptsExpression);
@@ -543,7 +585,10 @@ export class CommandService {
                 }
                 value = await prompt({
                     message: `${parameter.name}:`,
-                    choices: compatibleElements.map(element => element.id)
+                    choices: [
+                        ...getRelativeElementReferenceChoices(compatibleElements),
+                        ...compatibleElements.map(element => element.id)
+                    ]
                 });
             }
             if (value !== undefined && value.trim()) {

@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added a floating command line for inspecting and editing design elements and parameters, discovering tools, and completing commands with Tab. Open it with Ctrl+Backslash on Windows/Linux or Command+Backslash on macOS.
+- Added a floating command line for inspecting and editing design elements and parameters, discovering tools, and completing commands with Tab. Element references support relative shortcuts such as `@-1` for the most recent eligible element. Open it with Ctrl+Backslash on Windows/Linux or Command+Backslash on macOS.
 - Added an Add parameter button at the bottom of the Design Parameters list.
 - New designs start with Outline, Construction, Centre, and Fold styles plus Construction and Outline layers.
 - Find Element can list elements with errors and open them in the property inspector.
@@ -17,6 +17,7 @@
 
 ### Changed
 
+- The command-line panel now uses the selected interface theme.
 - Renamed the application to Arkenlyne, including its browser API, autosave/preferences, and parameter/settings file identifiers. Previously saved autosaves and preferences are not migrated, and old parameter/settings exports are no longer accepted.
 - Breaking change: Arc, chord, and radius expression functions now use `cad.arc.`. Math.js functions and constants are also available through the `math.` namespace, with lowercase `pi` remaining a bare constant.
 - Moving a parameter briefly highlights its new row position, with a longer accent hint for jump moves.
