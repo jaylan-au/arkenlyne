@@ -160,48 +160,54 @@ export class DesignParametersPage extends Component<
         }));
     };
 
-    private syncRows = (savedId?: string) => {
-        const existingRows = this.state.rows;
+    private syncRows = (savedIds: ReadonlySet<string> = new Set()) => {
         const designParameters = this.props.patternEngine.currentDesignFile?.getDesignParameters() ?? [];
-        const rows = designParameters.map(parameter => {
-            const draft = existingRows.find(row => row.id === parameter.id);
-            if (draft && draft.id !== savedId && this.isDirty(draft)) {
-                return { ...draft, currentValue: parameter.getValue() };
-            }
-            return {
-                id: parameter.id,
-                name: parameter.name,
-                description: parameter.description ?? '',
-                expression: parameter.getExpressionString(),
-                currentValue: parameter.getValue(),
-                savedName: parameter.name,
-                savedDescription: parameter.description ?? '',
-                savedExpression: parameter.getExpressionString(),
-                isNew: false
-            };
+        this.setState(state => {
+            const rows = designParameters.map(parameter => {
+                const draft = state.rows.find(row => row.id === parameter.id);
+                if (draft && !savedIds.has(draft.id) && this.isDirty(draft)) {
+                    return { ...draft, currentValue: parameter.getValue() };
+                }
+                return {
+                    id: parameter.id,
+                    name: parameter.name,
+                    description: parameter.description ?? '',
+                    expression: parameter.getExpressionString(),
+                    currentValue: parameter.getValue(),
+                    savedName: parameter.name,
+                    savedDescription: parameter.description ?? '',
+                    savedExpression: parameter.getExpressionString(),
+                    isNew: false
+                };
+            });
+            const unsavedRows = state.rows.filter(row =>
+                row.isNew && !designParameters.some(parameter => parameter.id === row.id)
+            );
+            return { rows: [...rows, ...unsavedRows] };
         });
-        const unsavedRows = existingRows.filter(row =>
-            row.isNew && !designParameters.some(parameter => parameter.id === row.id)
-        );
-        this.setState({ rows: [...rows, ...unsavedRows] });
     };
 
-    private saveRow = (row: ParameterDraft) => {
+    private saveRow = (row: ParameterDraft, sync = true): boolean => {
         try {
             this.props.patternEngine.saveDesignParameterElement(row.id, row.name, row.description, row.expression);
-            this.syncRows(row.id);
+            if (sync) this.syncRows(new Set([row.id]));
+            return true;
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Could not save this parameter.';
             this.setState(state => ({
                 rows: state.rows.map(item => item.id === row.id ? { ...item, error: message } : item)
             }));
+            return false;
         }
     };
 
     private saveAllUnsavedRows = () => {
-        for (const row of this.state.rows.filter(item => this.isDirty(item))) {
-            this.saveRow(row);
+        const unsavedRows = this.state.rows.filter(item => this.isDirty(item));
+        const savedIds = new Set<string>();
+        for (const row of unsavedRows) {
+            if (this.saveRow(row, false)) savedIds.add(row.id);
         }
+        if (savedIds.size) this.syncRows(savedIds);
     };
 
     private handleKeyDown = (event: KeyboardEvent) => {

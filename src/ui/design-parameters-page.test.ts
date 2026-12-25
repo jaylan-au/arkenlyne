@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DesignParametersPage } from './design-parameters-page';
 import { serializeDesignParameters } from './design-parameters-io';
+import { PatternEngine } from '../model/engine';
+import { DesignFile, DesignServicesContainer } from '../model/model';
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
 
 describe('parameter import', () => {
     it('merges matching rows, retains their saved identity, and appends new names', async () => {
@@ -187,5 +193,86 @@ describe('parameter editing shortcuts', () => {
         (page as any).saveAllUnsavedRows();
 
         expect(saveDesignParameterElement.mock.calls.map(([id]) => id)).toEqual(['2', '3']);
+    });
+
+    it('runs save all from the Control/Command+Shift+Enter shortcut while editing a row', () => {
+        class EditableTarget {
+            matches() { return true; }
+            closest() { return { dataset: { parameterId: '1' } }; }
+        }
+        vi.stubGlobal('HTMLElement', EditableTarget);
+        const page = new DesignParametersPage({
+            patternEngine: {
+                currentDesignFile: { getDesignParameters: () => [] },
+                getNextDesignParameterId: vi.fn()
+            } as never
+        });
+        page.state.rows = [
+            { id: '1', name: 'draft', description: '', expression: '1', savedName: '', savedDescription: '', savedExpression: '', isNew: true }
+        ];
+        const saveAllUnsavedRows = vi.fn();
+        (page as any).saveAllUnsavedRows = saveAllUnsavedRows;
+        const event = {
+            ctrlKey: true,
+            metaKey: false,
+            altKey: false,
+            shiftKey: true,
+            key: 'Enter',
+            target: new EditableTarget(),
+            preventDefault: vi.fn()
+        };
+
+        (page as any).handleKeyDown(event);
+
+        expect(saveAllUnsavedRows).toHaveBeenCalledOnce();
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+    });
+
+    it('saves dirty drafts once in list order and leaves failed rows for the user to fix', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({ designServices }, false);
+        const patternEngine = Object.create(PatternEngine.prototype) as PatternEngine;
+        patternEngine.designServices = designServices;
+        patternEngine.currentDesignFile = designFile;
+        patternEngine.applyDataChange = vi.fn();
+        const page = new DesignParametersPage({ patternEngine });
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+        page.state.rows = [
+            { id: '2', name: 'derived', description: '', expression: 'params.base * 2', savedName: '', savedDescription: '', savedExpression: '', isNew: true },
+            { id: '1', name: 'base', description: '', expression: '20', savedName: '', savedDescription: '', savedExpression: '', isNew: true }
+        ];
+
+        (page as any).saveAllUnsavedRows();
+
+        expect(designFile.getDesignParameters().map(parameter => parameter.name)).toEqual(['base']);
+        expect(page.state.rows.find(row => row.id === '2')?.error).toContain('Could not update design parameter "derived"');
+        expect(page.state.rows.find(row => row.id === '1')?.error).toBeUndefined();
+    });
+
+    it('marks all successfully batch-saved parameter rows clean in the interface', () => {
+        const designServices = new DesignServicesContainer();
+        const designFile = new DesignFile({ designServices }, false);
+        const patternEngine = Object.create(PatternEngine.prototype) as PatternEngine;
+        patternEngine.designServices = designServices;
+        patternEngine.currentDesignFile = designFile;
+        patternEngine.applyDataChange = vi.fn();
+        const page = new DesignParametersPage({ patternEngine });
+        page.setState = ((update: any) => {
+            page.state = { ...page.state, ...(typeof update === 'function' ? update(page.state, page.props) : update) };
+        }) as typeof page.setState;
+        page.state.rows = [
+            { id: '1', name: 'base', description: '', expression: '20', savedName: '', savedDescription: '', savedExpression: '', isNew: true },
+            { id: '2', name: 'derived', description: '', expression: '40', savedName: '', savedDescription: '', savedExpression: '', isNew: true }
+        ];
+
+        (page as any).saveAllUnsavedRows();
+
+        expect(page.state.rows).toMatchObject([
+            { id: '1', name: 'base', savedName: 'base', isNew: false },
+            { id: '2', name: 'derived', savedName: 'derived', isNew: false }
+        ]);
+        expect(page.state.rows.every(row => !(page as any).isDirty(row))).toBe(true);
     });
 });

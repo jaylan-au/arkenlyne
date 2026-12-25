@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Saving all parameter drafts attempts each changed row once in list order, updates successful rows in the table, and leaves failures for the user to correct.
 - Reserved `params` as a name for drawn elements and design parameters.
 - Invalid default fillet radii show an error and select the editable element in the property inspector.
 - Dependency popups show element names with IDs and identify transformation operations by type.
