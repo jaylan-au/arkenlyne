@@ -218,6 +218,13 @@ export class App extends Component<
             this.handleFileDownload();
             return;
         }
+        if (event.key === 'Delete' && this.state.currentPath === '/design' &&
+            !this.state.showSplash && !this.state.commandLineOpen &&
+            this.state.selectedElement && !this.isEditableTarget(event.target)) {
+            event.preventDefault();
+            this.handleElementDelete(this.state.selectedElement);
+            return;
+        }
         if (event.key === 'Enter' && !(event.target instanceof HTMLInputElement) &&
             this.props.patternEngine.completeDesignElementsSelection()) {
             event.preventDefault();

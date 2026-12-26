@@ -108,6 +108,39 @@ describe('command line keyboard shortcut', () => {
         expect(app.closeCommandLine).toHaveBeenCalledOnce();
         expect(event.preventDefault).toHaveBeenCalledOnce();
     });
+
+    it('deletes the selected design element with Delete outside editable controls', () => {
+        vi.stubGlobal('navigator', { platform: 'Linux' });
+        vi.stubGlobal('HTMLElement', EditableElement);
+        const app = createApp() as any;
+        const selectedElement = new DrawnDesignElement({ id: 'A-1' });
+        app.state = { ...app.state, selectedElement, showSplash: false };
+        app.handleElementDelete = vi.fn();
+
+        const event = shortcutEvent({ key: 'Delete', code: 'Delete' });
+        app.handleWindowKeyDown(event);
+
+        expect(app.handleElementDelete).toHaveBeenCalledWith(selectedElement);
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+    });
+
+    it('does not delete the selected design element while editing or outside the design route', () => {
+        vi.stubGlobal('navigator', { platform: 'Linux' });
+        vi.stubGlobal('HTMLElement', EditableElement);
+        const app = createApp() as any;
+        app.state = { ...app.state, selectedElement: new DrawnDesignElement({ id: 'A-1' }), showSplash: false };
+        app.handleElementDelete = vi.fn();
+
+        app.handleWindowKeyDown(shortcutEvent({
+            key: 'Delete',
+            code: 'Delete',
+            target: new EditableElement() as unknown as EventTarget
+        }));
+        app.state.currentPath = '/setup';
+        app.handleWindowKeyDown(shortcutEvent({ key: 'Delete', code: 'Delete' }));
+
+        expect(app.handleElementDelete).not.toHaveBeenCalled();
+    });
 });
 
 describe('new file menu action', () => {

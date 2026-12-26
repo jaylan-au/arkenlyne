@@ -1,4 +1,4 @@
-export const uiThemes = ['light', 'dark', 'solarized', 'solarized-dark'] as const;
+export const uiThemes = ['light', 'dark', 'solarized', 'solarized-dark', 'cyberpunk'] as const;
 export type UiTheme = typeof uiThemes[number];
 
 const storageKey = 'arkenlyne-ui-theme';

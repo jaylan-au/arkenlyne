@@ -774,6 +774,7 @@ export class DesignSetupPage extends Component<
                             <option value="dark">Modern dark</option>
                             <option value="solarized">Solarized Light</option>
                             <option value="solarized-dark">Solarized Dark</option>
+                            <option value="cyberpunk">Cyberpunk</option>
                         </select>
                     </label>
                     </section>

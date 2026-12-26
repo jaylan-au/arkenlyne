@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Added an experimental Cyberpunk interface theme with a midnight drawing canvas, luminous cyan grid and geometry halos, electric cyan and magenta accents, and translucent glass panels.
+
+### Changed
+
+- Press Delete with a design element selected to request its deletion.
+
 ## 1.4.0 - 2026-12-26
 
 ### Added

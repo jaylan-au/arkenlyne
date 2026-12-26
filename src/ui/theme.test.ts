@@ -18,6 +18,12 @@ describe('loadUiTheme', () => {
         expect(loadUiTheme()).toBe('dark');
     });
 
+    it('preserves the cyberpunk theme', () => {
+        vi.stubGlobal('window', { localStorage: { getItem: () => 'cyberpunk' } });
+
+        expect(loadUiTheme()).toBe('cyberpunk');
+    });
+
     it('defaults to light when storage is unavailable', () => {
         vi.stubGlobal('window', { localStorage: { getItem: () => { throw new Error('Unavailable'); } } });
 
