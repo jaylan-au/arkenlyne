@@ -69,30 +69,13 @@ Advanced users can open the floating command panel with **Ctrl+Backslash** on Wi
 **Cmd+Backslash** on macOS (the `\` key; Shift is not required). Press **Esc** or the shortcut
 again to close it; closing clears the current command history and output.
 
-Type `help` to list commands. For example:
+The command line can inspect and edit the current design, create elements and transforms, and
+manage design parameters. Type `help` in the panel to see its commands. For the command reference,
+input formats, prompts, relative element references, and output filtering, see the
+[Command Line guide](/command-line).
 
-```text
-tools list
-elements list
-elements list | grep "Point"
-tools list | grep -i "translate"
-elements dependencies A-4
-parameters add waist "params.hip + 2"
-elements add TPA --X 25 --Y 40
-transforms create TTRANSLATE --Sources A-1,A-2 --DeltaX 10 --DeltaY 0
-```
-
-Tool inputs can be supplied as `--<input-id> <value>`. The command line prompts for missing
-required inputs and offers available element IDs for reference inputs. Tool reference inputs accept
-IDs or names. Relative references such as `@-1` (most recent) and `@-2` (second most recent) also
-work in element-target commands and tool inputs. They follow design order; for tool inputs, offsets
-count only elements eligible for that input. Canvas picking is not available in the command line.
-Use **Tab** to complete commands and arguments, the arrow keys to navigate suggestions or command
-history, and quoted values for text containing spaces. Use `transforms create` for associative
-transform tools. A single output filter can be added with `| grep "<phrase>"` for literal,
-case-sensitive matching or `grep -i` to ignore case. The source command still runs if no output
-lines match, and command errors remain visible. The interface is enabled by default; builds can
-disable it with `VITE_ENABLE_COMMAND_LINE=false`.
+Canvas picking is not available in the command line. The interface is enabled by default; builds
+can disable it with `VITE_ENABLE_COMMAND_LINE=false`.
 
 ## Reuse Measurements
 

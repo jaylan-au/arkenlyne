@@ -21,13 +21,15 @@ export default defineConfig(({ mode }) => {
         },
         themeConfig: {
             nav: [
-                { text: 'User Guide', link: '/user-guide' }
+                { text: 'User Guide', link: '/user-guide' },
+                { text: 'Command Line', link: '/command-line' }
             ],
             sidebar: [
             {
                 text: 'Getting Started',
                 items: [
                     { text: 'User Guide', link: '/user-guide' },
+                    { text: 'Command Line', link: '/command-line' },
                     { text: 'Drawing Tools', link: '/tools/' },
                     { text: 'Design Files', link: '/design-files' },
                 ]
