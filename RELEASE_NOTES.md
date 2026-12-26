@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-26
+
 ### Added
 
 - Added a floating command line for inspecting and editing design elements and parameters, discovering tools, completing commands with Tab, and filtering output with `| grep`. Element references support relative shortcuts such as `@-1` for the most recent eligible element. Open it with Ctrl+Backslash on Windows/Linux or Command+Backslash on macOS.
