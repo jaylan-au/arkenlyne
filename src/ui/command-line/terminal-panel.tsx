@@ -186,38 +186,39 @@ export class CommandLinePanel extends Component<Props, State> {
                     ))}
                     {isRunning && !prompt && <div class="command-line-status">Working…</div>}
                 </div>
-                {suggestions.length > 0 && (
-                    <div class="command-line-suggestions" role="listbox" aria-label="Command completions">
-                        {suggestions.slice(0, 12).map((suggestion, index) => (
-                            <button
-                                type="button"
-                                role="option"
-                                aria-selected={index === selectedSuggestion}
-                                class={index === selectedSuggestion ? 'is-selected' : ''}
-                                onMouseDown={event => event.preventDefault()}
-                                onClick={() => this.chooseSuggestion(suggestion)}
-                            >
-                                {suggestion}
-                            </button>
-                        ))}
-                    </div>
-                )}
-                {prompt?.choices?.length ? (
-                    <div class="command-line-choices" aria-label="Available values">
-                        {prompt.choices.map(choice => (
-                            <button
-                                type="button"
-                                onMouseDown={event => event.preventDefault()}
-                                onClick={() => {
-                                    this.updateInput(choice);
-                                    this.inputElement?.focus();
-                                }}
-                            >
-                                {choice}
-                            </button>
-                        ))}
-                    </div>
-                ) : null}
+                <div class="command-line-option-row">
+                    {suggestions.length > 0 ? (
+                        <div class="command-line-suggestions" role="listbox" aria-label="Command completions">
+                            {suggestions.slice(0, 12).map((suggestion, index) => (
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected={index === selectedSuggestion}
+                                    class={index === selectedSuggestion ? 'is-selected' : ''}
+                                    onMouseDown={event => event.preventDefault()}
+                                    onClick={() => this.chooseSuggestion(suggestion)}
+                                >
+                                    {suggestion}
+                                </button>
+                            ))}
+                        </div>
+                    ) : prompt?.choices?.length ? (
+                        <div class="command-line-choices" aria-label="Available values">
+                            {prompt.choices.map(choice => (
+                                <button
+                                    type="button"
+                                    onMouseDown={event => event.preventDefault()}
+                                    onClick={() => {
+                                        this.updateInput(choice);
+                                        this.inputElement?.focus();
+                                    }}
+                                >
+                                    {choice}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+                </div>
                 <form
                     class="command-line-input-row"
                     onSubmit={event => {

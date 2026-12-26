@@ -21,6 +21,7 @@
 
 .command-line-header {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 12px;
     min-height: 38px;
@@ -54,9 +55,18 @@
 }
 
 .command-line-output {
-    min-height: 72px;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
     padding: 10px 14px;
+}
+
+.command-line-option-row {
+    display: flex;
+    flex: 0 0 32px;
+    height: 32px;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .command-line-entry {
@@ -80,6 +90,7 @@
 
 .command-line-status,
 .command-line-help {
+    flex: 0 0 auto;
     color: var(--ui-text-muted);
     font-size: 11px;
 }
@@ -87,16 +98,19 @@
 .command-line-suggestions,
 .command-line-choices {
     display: flex;
-    flex-wrap: wrap;
+    flex: 1 1 auto;
+    align-items: center;
+    flex-wrap: nowrap;
     gap: 5px;
-    max-height: 100px;
-    overflow: auto;
-    padding: 0 12px 8px;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 12px;
     font-family: system-ui, sans-serif;
 }
 
 .command-line-suggestions button,
 .command-line-choices button {
+    flex: 0 0 auto;
     max-width: 100%;
     overflow: hidden;
     padding: 3px 7px;
@@ -121,6 +135,7 @@
 
 .command-line-input-row {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
     padding: 8px 14px;

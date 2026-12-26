@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added a floating command line for inspecting and editing design elements and parameters, discovering tools, and completing commands with Tab. Element references support relative shortcuts such as `@-1` for the most recent eligible element. Open it with Ctrl+Backslash on Windows/Linux or Command+Backslash on macOS.
+- Added a floating command line for inspecting and editing design elements and parameters, discovering tools, completing commands with Tab, and filtering output with `| grep`. Element references support relative shortcuts such as `@-1` for the most recent eligible element. Open it with Ctrl+Backslash on Windows/Linux or Command+Backslash on macOS.
 - Added an Add parameter button at the bottom of the Design Parameters list.
 - New designs start with Outline, Construction, Centre, and Fold styles plus Construction and Outline layers.
 - Find Element can list elements with errors and open them in the property inspector.
@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- Command-line completion and prompt choices stay in a reserved single row instead of being clipped by long output.
 - Saving all parameter drafts attempts each changed row once in list order, updates successful rows in the table, and leaves failures for the user to correct.
 - Reserved `params` as a name for drawn elements and design parameters.
 - Invalid default fillet radii show an error and select the editable element in the property inspector.

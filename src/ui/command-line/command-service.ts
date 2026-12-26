@@ -66,6 +66,68 @@ export function tokenizeCommand(input: string): string[] {
     return tokens;
 }
 
+type OutputFilter = {
+    phrase: string;
+    ignoreCase: boolean;
+};
+
+function findUnquotedPipes(input: string): number[] {
+    const pipes: number[] = [];
+    let quote: '"' | "'" | undefined;
+    let escaped = false;
+
+    for (let index = 0; index < input.length; index++) {
+        const character = input[index];
+        if (escaped) {
+            escaped = false;
+        } else if (quote && character === '\\') {
+            escaped = true;
+        } else if (quote) {
+            if (character === quote) quote = undefined;
+        } else if (character === '"' || character === "'") {
+            quote = character;
+        } else if (character === '|') {
+            pipes.push(index);
+        }
+    }
+    return pipes;
+}
+
+function parseOutputFilter(input: string): { command: string; filter?: OutputFilter } {
+    const pipes = findUnquotedPipes(input);
+    if (pipes.length > 1) throw new Error('Only one output filter is supported.');
+    if (!pipes.length) return { command: input };
+
+    const pipeIndex = pipes[0];
+    const command = input.slice(0, pipeIndex).trim();
+    if (!command) throw new Error('A command is required before "| grep".');
+    const filterTokens = tokenizeCommand(input.slice(pipeIndex + 1).trim());
+    if (filterTokens[0] !== 'grep') {
+        throw new Error('Only grep is supported after a pipe. Usage: <command> | grep [-i] <phrase>.');
+    }
+
+    let index = 1;
+    let ignoreCase = false;
+    if (filterTokens[index] === '-i') {
+        ignoreCase = true;
+        index++;
+    }
+    if (filterTokens.length !== index + 1 || filterTokens[index] === undefined) {
+        throw new Error('Usage: <command> | grep [-i] <phrase>.');
+    }
+    if (filterTokens[index].startsWith('-')) {
+        throw new Error(`Unsupported grep option "${filterTokens[index]}"; only -i is supported.`);
+    }
+    return { command, filter: { phrase: filterTokens[index], ignoreCase } };
+}
+
+function filterOutputLines(output: string[], filter: OutputFilter): string[] {
+    const phrase = filter.ignoreCase ? filter.phrase.toLowerCase() : filter.phrase;
+    return output
+        .flatMap(entry => entry.split(/\r\n|\n|\r/))
+        .filter(line => (filter.ignoreCase ? line.toLowerCase() : line).includes(phrase));
+}
+
 function getNextCandidates(completed: string[], engine: PatternEngine): string[] {
     const allElements = engine.currentDesignFile?.designElements ?? [];
     const drawnElements = allElements
@@ -124,6 +186,24 @@ function getNextCandidates(completed: string[], engine: PatternEngine): string[]
 }
 
 export function getCommandCompletions(input: string, engine: PatternEngine): string[] {
+    const pipes = findUnquotedPipes(input);
+    if (pipes.length) {
+        if (pipes.length > 1) return [];
+        const filterInput = input.slice(pipes[0] + 1);
+        let filterTokens: string[];
+        try {
+            filterTokens = tokenizeCommand(filterInput.trimEnd());
+        } catch {
+            return [];
+        }
+        const hasTrailingSpace = /\s$/.test(filterInput);
+        const partial = hasTrailingSpace ? '' : filterTokens.pop() ?? '';
+        if (filterTokens.length) return [];
+        return ['grep']
+            .filter(candidate => candidate.startsWith(partial.toLowerCase()))
+            .map(candidate => `${input.slice(0, pipes[0] + 1)} ${candidate}`);
+    }
+
     const beforeCursor = input;
     const hasTrailingSpace = /\s$/.test(beforeCursor);
     let completed: string[];
@@ -282,10 +362,6 @@ function getDrawnElementChoices(engine: PatternEngine): ElementChoice[] {
         }));
 }
 
-function getRelativeElementReferenceChoices(choices: { id: string }[]): string[] {
-    return Array.from({ length: choices.length }, (_, index) => `@-${index + 1}`);
-}
-
 function getCompatibleElementChoices(parameter: {
     inputType: string;
     acceptedOutputShapeType?: unknown;
@@ -312,12 +388,21 @@ export class CommandService {
     }
 
     async execute(input: string, prompt: PromptForCommandInput): Promise<string[]> {
+        const { command, filter } = parseOutputFilter(input);
+        const output = await this.executeCommand(command, prompt);
+        return filter ? filterOutputLines(output, filter) : output;
+    }
+
+    private async executeCommand(input: string, prompt: PromptForCommandInput): Promise<string[]> {
         const tokens = tokenizeCommand(input.trim());
         if (!tokens.length) return [];
         const [group, action, ...args] = tokens;
 
         if (tokens.length === 1 && group === 'help') {
-            return commandHelp.map(([command, description]) => `${command.padEnd(76)} ${description}`);
+            return [
+                ...commandHelp.map(([command, description]) => `${command.padEnd(76)} ${description}`),
+                `${'<command> | grep [-i] <phrase>'.padEnd(76)} Filter output lines by literal text`
+            ];
         }
 
         if (group === 'tools' && action === 'list' && args.length === 0) {
@@ -451,22 +536,15 @@ export class CommandService {
                     parameter.inputType === ToolInputParameterType.REFERENCEPOINT
                     ? compatibleElements.map(element => element.id)
                     : parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS
-                        ? [...getRelativeElementReferenceChoices(compatibleElements), ...compatibleElements.map(element => element.id)]
+                    ? compatibleElements.map(element => element.id)
                         : parameter.inputType === ToolInputParameterType.SELECT
                             ? (Array.isArray(parameter.options) ? parameter.options : []).map(option => String(option && typeof option === 'object' && 'value' in option
                                 ? (option as { value: unknown }).value
                                 : option))
                             : undefined;
-                const referenceChoices = [
-                    ...getRelativeElementReferenceChoices(compatibleElements),
-                    ...compatibleElements.map(element => element.id)
-                ];
                 raw = await prompt({
                     message: `${parameter.name}${parameter.description ? ` (${parameter.description})` : ''}${parameter.inputType === ToolInputParameterType.DESIGN_ELEMENTS ? ' (comma-separated element IDs)' : ''}:`,
-                    choices: parameter.inputType === ToolInputParameterType.DESIGN_ELEMENT ||
-                        parameter.inputType === ToolInputParameterType.REFERENCEPOINT
-                        ? referenceChoices
-                        : choices
+                    choices
                 });
                 if (!raw.trim()) throw new Error(`Creation cancelled: "${parameter.name}" is required.`);
             }
@@ -556,10 +634,7 @@ export class CommandService {
         if (sourceValue === undefined) {
             sourceValue = await prompt({
                 message: 'Source element IDs (comma-separated):',
-                choices: [
-                    ...getRelativeElementReferenceChoices(sourceChoices),
-                    ...sourceChoices.map(element => element.id)
-                ]
+                choices: sourceChoices.map(element => element.id)
             });
         }
         const parsedSources = parseInputValue(sourceValue, sourceParameter.inputType, sourceParameter.acceptsExpression);
@@ -585,10 +660,7 @@ export class CommandService {
                 }
                 value = await prompt({
                     message: `${parameter.name}:`,
-                    choices: [
-                        ...getRelativeElementReferenceChoices(compatibleElements),
-                        ...compatibleElements.map(element => element.id)
-                    ]
+                    choices: compatibleElements.map(element => element.id)
                 });
             }
             if (value !== undefined && value.trim()) {

@@ -64,6 +64,17 @@ describe('command completion', () => {
             'elements show A-2'
         ]);
     });
+
+    it('completes grep after an output pipe', () => {
+        const engine = {
+            currentDesignFile: { designElements: [] },
+            getToolLibrary: () => []
+        } as unknown as PatternEngine;
+
+        expect(getCommandCompletions('elements list | gr', engine))
+            .toEqual(['elements list | grep']);
+        expect(getCommandCompletions('elements list | grep ', engine)).toEqual([]);
+    });
 });
 
 describe('command execution', () => {
@@ -85,6 +96,58 @@ describe('command execution', () => {
 
         expect(saveDesignParameterElement).toHaveBeenCalledWith('1', 'waist', 'Body ease', 'params.hip + 2');
         expect(output).toEqual(['Saved parameter waist (1).']);
+    });
+
+    it('filters output lines by literal text and supports case-insensitive matching', async () => {
+        const engine = {
+            currentDesignFile: {
+                designElements: [
+                    new DrawnDesignElement({ id: 'A-1', name: 'Base | Point' }),
+                    new DrawnDesignElement({ id: 'A-2', name: 'Top Point' })
+                ]
+            }
+        } as unknown as PatternEngine;
+        const service = new CommandService(engine);
+
+        const quotedPipe = await service.execute('elements list | grep "Base | Point"', async () => '');
+        const caseSensitive = await service.execute('elements list | grep "base"', async () => '');
+        const caseInsensitive = await service.execute('elements list | grep -i "base"', async () => '');
+
+        expect(quotedPipe).toHaveLength(1);
+        expect(quotedPipe[0]).toContain('A-1');
+        expect(caseSensitive).toEqual([]);
+        expect(caseInsensitive).toHaveLength(1);
+        expect(caseInsensitive[0]).toContain('A-1');
+    });
+
+    it('executes the source command even when grep filters out all output', async () => {
+        const saveDesignParameterElement = vi.fn(() => ({
+            id: '1',
+            name: 'waist',
+            description: '',
+            expression: '96'
+        }));
+        const engine = {
+            currentDesignFile: { getDesignParameters: () => [] },
+            getNextDesignParameterId: () => '1',
+            saveDesignParameterElement
+        } as unknown as PatternEngine;
+        const service = new CommandService(engine);
+
+        await expect(service.execute('parameters add waist 96 | grep "not found"', async () => ''))
+            .resolves.toEqual([]);
+        expect(saveDesignParameterElement).toHaveBeenCalledWith('1', 'waist', '', '96');
+    });
+
+    it('keeps source-command errors visible and rejects multiple output filters', async () => {
+        const service = new CommandService({
+            currentDesignFile: { designElements: [] }
+        } as unknown as PatternEngine);
+
+        await expect(service.execute('unknown command | grep "text"', async () => ''))
+            .rejects.toThrow('Unknown command or invalid arguments');
+        await expect(service.execute('elements list | grep one | grep two', async () => ''))
+            .rejects.toThrow('Only one output filter is supported');
     });
 
     it('lists a design element’s dependencies by stable ID and display name', async () => {
@@ -211,7 +274,7 @@ describe('command execution', () => {
         expect(prompt).toHaveBeenCalledTimes(promptedValue ? 1 : 0);
         if (promptedValue) {
             expect(prompt).toHaveBeenCalledWith(expect.objectContaining({
-                choices: ['@-1', 'A-1']
+                choices: ['A-1']
             }));
         }
     });
