@@ -169,15 +169,18 @@ cancel. Existing internal lines can be restyled, reordered, or removed.
 ## Write Assembly Instructions
 
 Open **Assembly instructions** from the File menu to add an ordered list of steps and design notes.
-Use **Add step** to create an instruction, then move or remove steps to arrange the assembly sequence.
-The steps and notes are saved with the design file and included in its JSON export.
+Add a design description, then use **Add step** to create an instruction and move or remove steps to
+arrange the assembly sequence. The description, steps, and notes are saved with the design file and
+included in its JSON export. A design description is printed above the bill of pieces.
 
 On **Print**, choose **Download assembly instructions PDF** to create a separate document from the
 pattern-piece print layout. It lists every pattern piece and its print quantity, followed by the
 ordered instructions and design notes. The PDF uses the page size and margins configured in Setup
 and continues onto additional pages as needed. Assembly steps can also use placeholders such as
 <code v-pre>{{params.waist}}</code>; their values are substituted when the PDF is generated, not in
-the editor.
+the editor. On **Assembly Instructions**, enable **Include design parameters, formulas, and values**
+to append every design parameter, its formula, and its current value to the PDF. This option is off
+by default.
 
 ![The Assembly Instructions editor, with the current pattern pieces listed beside the steps and design notes.](/guide-images/assembly-instructions.png)
 

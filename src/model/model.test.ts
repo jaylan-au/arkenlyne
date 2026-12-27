@@ -1577,16 +1577,20 @@ describe('Design file autosave settings', () => {
 describe('Design file assembly instructions', () => {
     it('saves and restores ordered instructions and design notes', () => {
         const file = new DesignFile({ designServices: new DesignServicesContainer() }, false);
+        file.designDescription = 'A simple sample garment.';
         file.assemblyInstructions = ['Join the side seams.', 'Press the seam allowance.'];
         file.assemblyNotes = 'Use a medium-weight fabric.';
+        file.includeDesignParametersInAssemblyPdf = true;
 
         const restored = DesignFile.fromJSONForLoad(file.toJSONForSave(), new DesignServicesContainer());
 
+        expect(restored.designDescription).toBe('A simple sample garment.');
         expect(restored.assemblyInstructions).toEqual([
             'Join the side seams.',
             'Press the seam allowance.'
         ]);
         expect(restored.assemblyNotes).toBe('Use a medium-weight fabric.');
+        expect(restored.includeDesignParametersInAssemblyPdf).toBe(true);
     });
 
     it('defaults legacy files to an empty instruction list and notes', () => {
@@ -1595,11 +1599,15 @@ describe('Design file assembly instructions', () => {
         }, false).toJSONForSave());
         delete legacyData.assemblyInstructions;
         delete legacyData.assemblyNotes;
+        delete legacyData.designDescription;
+        delete legacyData.includeDesignParametersInAssemblyPdf;
 
         const restored = DesignFile.fromJSONForLoad(legacyData, new DesignServicesContainer());
 
         expect(restored.assemblyInstructions).toEqual([]);
         expect(restored.assemblyNotes).toBe('');
+        expect(restored.designDescription).toBe('');
+        expect(restored.includeDesignParametersInAssemblyPdf).toBe(false);
     });
 });
 

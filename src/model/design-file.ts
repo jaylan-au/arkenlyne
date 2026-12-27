@@ -105,8 +105,10 @@ export class DesignFile {
     autoSaveIntervalMinutes = DEFAULT_AUTO_SAVE_INTERVAL_MINUTES;
     lengthExpressionOutputsEnabled = true;
     printedOutputOptions: PrintedOutputOptions = new PrintedOutputOptions();
+    designDescription = '';
     assemblyInstructions: string[] = [];
     assemblyNotes = '';
+    includeDesignParametersInAssemblyPdf = false;
     boardPrefixGenerator: IdPrefixGenerator;
     private nextDesignParameterIndex = 1;
 
@@ -129,6 +131,8 @@ export class DesignFile {
             ? this.assemblyInstructions.filter((instruction): instruction is string => typeof instruction === 'string')
             : [];
         this.assemblyNotes = typeof this.assemblyNotes === 'string' ? this.assemblyNotes : '';
+        this.designDescription = typeof this.designDescription === 'string' ? this.designDescription : '';
+        this.includeDesignParametersInAssemblyPdf = this.includeDesignParametersInAssemblyPdf === true;
         const parameters = this.designElements.filter(element => element instanceof DesignParameterElement);
         const otherElements = this.designElements.filter(element => !(element instanceof DesignParameterElement));
         this.designElements.splice(0, this.designElements.length, ...parameters, ...otherElements);
@@ -381,8 +385,10 @@ export class DesignFile {
                 ...this.printedOutputOptions,
                 margins: { ...this.printedOutputOptions.margins }
             },
+            designDescription: this.designDescription,
             assemblyInstructions: [...this.assemblyInstructions],
             assemblyNotes: this.assemblyNotes,
+            includeDesignParametersInAssemblyPdf: this.includeDesignParametersInAssemblyPdf,
             designBoards: this.designBoards.map(board => board.toJSONForSave()),
             designElements: this.designElements.map((element, index) => {
                 element.updateOrderIndex = index;
@@ -569,8 +575,10 @@ export class DesignFile {
             autoSaveIntervalMinutes: data.autoSaveIntervalMinutes ?? DEFAULT_AUTO_SAVE_INTERVAL_MINUTES,
             lengthExpressionOutputsEnabled: data.lengthExpressionOutputsEnabled !== false,
             printedOutputOptions: data.printedOutputOptions,
+            designDescription: data.designDescription,
             assemblyInstructions: data.assemblyInstructions,
             assemblyNotes: data.assemblyNotes,
+            includeDesignParametersInAssemblyPdf: data.includeDesignParametersInAssemblyPdf,
             designBoards,
             designElements: elements,
             designServices,

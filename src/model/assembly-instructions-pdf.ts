@@ -1,19 +1,29 @@
 import { jsPDF } from 'jspdf';
 import { PatternPieceElement, PrintedOutputOptions, PRINTED_PAGE_SIZES } from './model';
 
+type AssemblyInstructionParameter = {
+    name: string;
+    formula: string;
+    value: number | undefined;
+};
+
 type AssemblyInstructionsPdfContent = {
     designName: string;
+    designDescription?: string;
     instructions: string[];
     notes: string;
     pieces: PatternPieceElement[];
+    parameters?: AssemblyInstructionParameter[];
     options: PrintedOutputOptions;
 };
 
 export function createAssemblyInstructionsPdf({
     designName,
+    designDescription = '',
     instructions,
     notes,
     pieces,
+    parameters,
     options
 }: AssemblyInstructionsPdfContent): Blob {
     const pageSize = options.pageSize === 'custom'
@@ -65,6 +75,23 @@ export function createAssemblyInstructionsPdf({
             cursorY += lineHeight;
         }
     };
+    const addParameterField = (label: string, value: string) => {
+        const labelX = contentLeft + 2;
+        const valueX = contentLeft + 24;
+        const valueLines = pdf.splitTextToSize(value, contentRight - valueX) as string[];
+        valueLines.forEach((line, index) => {
+            ensureSpace(lineHeight);
+            if (index === 0) {
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(10);
+                pdf.text(`${label}:`, labelX, cursorY);
+            }
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(10);
+            pdf.text(line, valueX, cursorY);
+            cursorY += lineHeight;
+        });
+    };
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(18);
@@ -78,6 +105,12 @@ export function createAssemblyInstructionsPdf({
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(11);
         addWrappedText(designName);
+        cursorY += 3;
+    }
+
+    if (designDescription.trim()) {
+        addSectionHeading('Design description');
+        addWrappedText(designDescription.trim());
         cursorY += 3;
     }
 
@@ -131,6 +164,36 @@ export function createAssemblyInstructionsPdf({
 
     addSectionHeading('Design notes');
     addWrappedText(notes.trim() || 'No design notes provided.');
+
+    if (parameters) {
+        cursorY += 3;
+        addSectionHeading('Design parameters');
+        if (!parameters.length) {
+            addWrappedText('No design parameters defined.');
+        } else {
+            for (const parameter of parameters) {
+                cursorY += 2;
+                ensureSpace(lineHeight * 3);
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(11);
+                const nameLines = pdf.splitTextToSize(
+                    parameter.name || 'Unnamed parameter',
+                    contentRight - contentLeft
+                ) as string[];
+                for (const line of nameLines) {
+                    ensureSpace(lineHeight);
+                    pdf.text(line, contentLeft, cursorY);
+                    cursorY += lineHeight;
+                }
+                addParameterField('Formula', parameter.formula);
+                addParameterField('Value', String(parameter.value ?? 'Not evaluated'));
+                pdf.setDrawColor(190);
+                pdf.setLineWidth(0.2);
+                pdf.line(contentLeft, cursorY, contentRight, cursorY);
+                cursorY += 3;
+            }
+        }
+    }
 
     const pageCount = pdf.getNumberOfPages();
     for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {

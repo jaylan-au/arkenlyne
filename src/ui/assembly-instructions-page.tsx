@@ -57,6 +57,20 @@ export class AssemblyInstructionsPage extends Component<
         this.setState(state => ({ revision: state.revision + 1 }));
     };
 
+    private updateDesignDescription = (description: string) => {
+        const designFile = this.getDesignFile();
+        if (!designFile) return;
+        designFile.designDescription = description;
+        this.setState(state => ({ revision: state.revision + 1 }));
+    };
+
+    private updateIncludeDesignParameters = (include: boolean) => {
+        const designFile = this.getDesignFile();
+        if (!designFile) return;
+        designFile.includeDesignParametersInAssemblyPdf = include;
+        this.setState(state => ({ revision: state.revision + 1 }));
+    };
+
     render() {
         const designFile = this.getDesignFile();
         const instructions = designFile?.assemblyInstructions ?? [];
@@ -76,6 +90,17 @@ export class AssemblyInstructionsPage extends Component<
                 ) : (
                     <div class="assembly-instructions-layout">
                         <div class="assembly-instructions-editor">
+                            <section class="assembly-instructions-section" aria-labelledby="assembly-description-title">
+                                <label class="assembly-notes-field">
+                                    <span id="assembly-description-title">Design description</span>
+                                    <textarea
+                                        rows={4}
+                                        value={designFile.designDescription}
+                                        onInput={event => this.updateDesignDescription((event.currentTarget as HTMLTextAreaElement).value)}
+                                        placeholder="Describe this design for the assembly instructions."
+                                    />
+                                </label>
+                            </section>
                             <section class="assembly-instructions-section" aria-labelledby="assembly-steps-title">
                                 <div class="assembly-instructions-section-heading">
                                     <div>
@@ -130,6 +155,22 @@ export class AssemblyInstructionsPage extends Component<
                                         onInput={event => this.updateNotes((event.currentTarget as HTMLTextAreaElement).value)}
                                         placeholder="Materials, fitting notes, or other details for the maker."
                                     />
+                                </label>
+                            </section>
+                            <section class="assembly-instructions-section" aria-labelledby="assembly-pdf-options-title">
+                                <div class="assembly-instructions-section-heading">
+                                    <div>
+                                        <h2 id="assembly-pdf-options-title">PDF output options</h2>
+                                        <p>Choose additional information to include in the assembly instructions PDF.</p>
+                                    </div>
+                                </div>
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={designFile.includeDesignParametersInAssemblyPdf}
+                                        onChange={event => this.updateIncludeDesignParameters(event.currentTarget.checked)}
+                                    />
+                                    Include design parameters, formulas, and values
                                 </label>
                             </section>
                         </div>

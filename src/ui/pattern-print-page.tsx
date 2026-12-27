@@ -183,9 +183,17 @@ export class PatternPrintPage extends Component<
             const templateErrors = [...new Set(resolutions.flatMap(resolution => resolution.errors))];
             const blob = createAssemblyInstructionsPdf({
                 designName: designFile.designName,
+                designDescription: designFile.designDescription,
                 instructions: resolutions.map(resolution => resolution.value),
                 notes: designFile.assemblyNotes,
                 pieces: this.getPieces(),
+                parameters: designFile.includeDesignParametersInAssemblyPdf
+                    ? designFile.getDesignParameters().map(parameter => ({
+                        name: parameter.name,
+                        formula: parameter.getExpressionString(),
+                        value: parameter.getValue()
+                    }))
+                    : undefined,
                 options: designFile.printedOutputOptions
             });
             if (!blob.size) throw new Error('Assembly instructions PDF generation produced an empty file.');
