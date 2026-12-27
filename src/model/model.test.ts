@@ -485,6 +485,7 @@ describe('DrawnDesignElement input updates', () => {
 
     it('adds a construction line from the middle point to the bisector output', () => {
         const designServices = new DesignServicesContainer();
+        const tool = new ToolPointBisector('TPB', { designServices });
         const points = [
             new DrawnDesignElement({ id: 'a', designServices }),
             new DrawnDesignElement({ id: 'b', designServices }),
@@ -498,22 +499,53 @@ describe('DrawnDesignElement input updates', () => {
         const element = new DrawnDesignElement({
             id: 'bisector',
             designServices,
-            drawingTool: new ToolPointBisector('TPB', { designServices }),
+            drawingTool: tool,
             inputParameters: [
                 { id: 'PointA', value: points[0] },
                 { id: 'PointB', value: points[1] },
-                { id: 'PointC', value: points[2] }
+                { id: 'PointC', value: points[2] },
+                { id: 'Length', value: 5 }
             ]
         });
 
         element.executeOrderedUpdate();
 
+        expect(tool.version).toBe(2);
+        expect(tool.getToolParameters().find(parameter => parameter.id === 'Length')?.defaultValue).toBe(50);
         expect(element.outputShape).toBeInstanceOf(ReferencePoint2D);
         const pointShape = element.outputShape as ReferencePoint2D;
+        expect(pointShape.point.x).toBeCloseTo(10 - 5 / Math.sqrt(2));
+        expect(pointShape.point.y).toBeCloseTo(5 / Math.sqrt(2));
         expect(pointShape.constructionShapes).toHaveLength(1);
         expect(pointShape.constructionShapes[0]).toBeInstanceOf(Line2D);
         expect((pointShape.constructionShapes[0] as Line2D).start).toEqual(points[1].referencePoint);
         expect((pointShape.constructionShapes[0] as Line2D).end).toEqual(element.referencePoint);
+    });
+
+    it('places a negative bisector length outside the angle and handles angle wraparound', () => {
+        const designServices = new DesignServicesContainer();
+        const pointB = new Point2D(0, 0);
+        const points = [
+            new ReferencePoint2D(new Point2D(Math.cos(170 * Math.PI / 180), Math.sin(170 * Math.PI / 180)), 'a'),
+            new ReferencePoint2D(pointB, 'b'),
+            new ReferencePoint2D(new Point2D(Math.cos(-170 * Math.PI / 180), Math.sin(-170 * Math.PI / 180)), 'c')
+        ];
+        const element = new DrawnDesignElement({
+            id: 'bisector',
+            designServices,
+            drawingTool: new ToolPointBisector('TPB', { designServices }),
+            inputParameters: [
+                { id: 'PointA', value: points[0] },
+                { id: 'PointB', value: points[1] },
+                { id: 'PointC', value: points[2] },
+                { id: 'Length', value: -10 }
+            ]
+        });
+
+        element.executeOrderedUpdate();
+
+        expect(element.referencePoint.x).toBeCloseTo(10);
+        expect(element.referencePoint.y).toBeCloseTo(0);
     });
 
     it('adds a construction line from Point A to angle-from-line output', () => {

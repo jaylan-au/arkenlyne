@@ -352,8 +352,9 @@ export class ToolPointBisector extends DrawingTool {
 
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id,init);
+        this.version = 2;
         this.name = "Point Bisector";
-        this.description = "Creates a point at the bisector of the angle formed by three reference points.";
+        this.description = "Creates a point along the bisector of the angle formed by three reference points.";
         this.icon = "icon-point-bisector";
         this.category = "Point";
 
@@ -365,20 +366,28 @@ export class ToolPointBisector extends DrawingTool {
         this.addReferencePointParameter("PointA","Point A");
         this.addReferencePointParameter("PointB","Point B");
         this.addReferencePointParameter("PointC","Point C");
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "Length",
+            name: "Length",
+            inputType: ToolInputParameterType.NUMBER,
+            required: true,
+            defaultValue: 50,
+            description: "Signed distance from Point B; positive points inside the angle and negative points outside"
+        }));
     }
 
     public execute(designElement: DrawnDesignElement, inputParameters: Record<string, any>): Shape2D {
         let pointA: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointA"], "PointA", designElement.id);
         let pointB: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointB"], "PointB", designElement.id);
         let pointC: ReferencePoint2D = this.resolveInputParameterValue(inputParameters["PointC"], "PointC", designElement.id);
+        let length = this.resolveInputParameterValue(inputParameters["Length"], "Length", designElement.id);
 
-        if (pointA === undefined || pointB === undefined || pointC === undefined) {
-            throw new Error("Required input parameters 'PointA', 'PointB', and 'PointC' must be specified.");
+        if (pointA === undefined || pointB === undefined || pointC === undefined || !Number.isFinite(length)) {
+            throw new Error("Reference points 'PointA', 'PointB', and 'PointC' and a finite Length must be specified.");
         }
 
         let calculatedAngle = GeometryUtils.angleDBisector(pointA.point, pointB.point, pointC.point);
-        // Calculate the point on the bisector line at a default distance (e.g., 1 unit) from pointB
-        let calculatedPoint = GeometryUtils.pointAtAngleDAndDistance(pointB.point, calculatedAngle, 1); 
+        let calculatedPoint = GeometryUtils.pointAtAngleDAndDistance(pointB.point, calculatedAngle, length);
         let returnedShape = new ReferencePoint2D(calculatedPoint, designElement.id);
         returnedShape.addConstructionShape(new Line2D(pointB.point, calculatedPoint));
 

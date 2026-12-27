@@ -366,9 +366,23 @@ export class GeometryUtils {
     }
 
     public static angleRBisector(pointA: Point2D, pointB: Point2D, pointC: Point2D): number {
-        const angleAB = GeometryUtils.angleRBetweenPoints(pointB, pointA);
-        const angleCB = GeometryUtils.angleRBetweenPoints(pointB, pointC);
-        return (angleAB + angleCB) / 2;
+        const vectorAX = pointA.x - pointB.x;
+        const vectorAY = pointA.y - pointB.y;
+        const vectorCX = pointC.x - pointB.x;
+        const vectorCY = pointC.y - pointB.y;
+        const lengthA = Math.hypot(vectorAX, vectorAY);
+        const lengthC = Math.hypot(vectorCX, vectorCY);
+        if (lengthA === 0 || lengthC === 0) {
+            throw new Error("Point A and Point C must be distinct from Point B.");
+        }
+
+        const bisectorX = vectorAX / lengthA + vectorCX / lengthC;
+        const bisectorY = vectorAY / lengthA + vectorCY / lengthC;
+        if (Math.hypot(bisectorX, bisectorY) < Number.EPSILON) {
+            throw new Error("The angle must not be a straight angle.");
+        }
+
+        return Math.atan2(bisectorY, bisectorX);
     }
 
     public static angleDBisector(pointA: Point2D, pointB: Point2D, pointC: Point2D): number {

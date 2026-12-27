@@ -9,6 +9,7 @@
 ### Changed
 
 - Press Delete with a design element selected to request its deletion.
+- Added a signed Length input to Point Bisector; positive lengths point inside the angle and negative lengths point outside.
 
 ## 1.4.0 - 2026-12-26
 
