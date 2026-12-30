@@ -7,6 +7,8 @@ type AppBuildConfig = {
     splashGuideUrl: string;
     legalPageEnabled: boolean;
     commandLineEnabled: boolean;
+    undoRedoEnabled: boolean;
+    undoRedoHistoryLimit: number;
     appHostingUrl: string;
     selectionHitStrokeWidth: number;
 };
@@ -37,6 +39,10 @@ export const appConfig = {
         draggableReferencePointLabels: true,
         commandLine: {
             enabled: __APP_BUILD_CONFIG__.commandLineEnabled
+        },
+        undoRedo: {
+            enabled: __APP_BUILD_CONFIG__.undoRedoEnabled,
+            historyLimit: __APP_BUILD_CONFIG__.undoRedoHistoryLimit
         }
     },
     colorPalette: [

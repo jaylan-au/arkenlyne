@@ -63,6 +63,24 @@ edit its X/Y position and uniform scale in **Property Inspector**. Images are no
 pattern-piece boundaries or internal features. The **Fade (%)** setting defaults to `50` to make
 the image less distracting; increase it to fade the image further.
 
+## Undo and Redo
+
+In **Design**, use **Undo** and **Redo** in the design toolbar, or press **Ctrl+Z** /
+**Cmd+Z** to undo and **Ctrl+Shift+Z** / **Cmd+Shift+Z** to redo. **Ctrl+Y** also redoes on
+Windows and Linux. Editable fields keep their native undo and redo behavior.
+
+History covers completed Design element creation and deletion, including generated reference
+points and grouped transform operations. Property Inspector edits remain outside this history;
+their current values are preserved when an element is removed and later restored. Edits on other
+pages do not invalidate this history. Before replay, it checks whether current element dependencies
+still allow the operation; unsafe actions are refused without changing the design. Browser API
+mutations are not recorded, and raw mutations may bypass these checks.
+
+History is in memory for the current design only. Loading or starting another design clears it.
+The history holds at most 10 actions by default and discards the oldest action when full. Builds
+can hide the controls and disable shortcuts with `"undoRedoEnabled": false` in
+`config/app-config.json`; `"undoRedoHistoryLimit"` sets the positive action limit.
+
 ## Use the Command Line
 
 Advanced users can open the floating command panel with **Ctrl+Backslash** on Windows/Linux or

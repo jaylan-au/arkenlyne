@@ -236,6 +236,9 @@ export type DesignServicesEvents = {
     'DesignElement:Deleted': DesignElement;
         'User:ElementsSelected': { designElements: DrawnDesignElement[] };
     'User:ElementClicked': { e: MouseEvent; designElement: DrawnDesignElement };
+    'UndoRedo:StateChanged': { undoAvailable: boolean; redoAvailable: boolean };
+    'UndoRedo:HistoryInvalidated': { reason: string };
+    'UndoRedo:ActionFailed': { reason: string };
 };
 
 /**

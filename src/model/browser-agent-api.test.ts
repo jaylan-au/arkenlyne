@@ -6,6 +6,7 @@ import { Point2D } from './geometry';
 import { CubicBezier2D, ReferencePoint2D } from './shapes';
 import { ToolArcWaveBetweenPoints } from './tools';
 import { ToolPointAbsolute } from './point-tools';
+import { appConfig } from '../app-config';
 
 describe('browser agent API opt-in', () => {
     it('is enabled only by the exact agentapi=1 query value', () => {
@@ -120,6 +121,41 @@ describe('browser agent API opt-in', () => {
         expect(element.designStyle).toBe(style);
         expect(element.designLayers).toEqual([layer]);
         expect(engine.assignDesignLayer).toHaveBeenCalledWith(element, layer.layerName);
+    });
+
+    it.each([false, true])('does not serialize design state or invalidate history for browser API mutations (enabled: %s)', enabled => {
+        const tool = new ToolPointAbsolute('TPA');
+        const element = new DrawnDesignElement({
+            id: 'A-1',
+            drawingTool: tool,
+            drawingToolId: tool.id,
+            inputParameters: tool.initializeInputParameters()
+        });
+        const designFile = {
+            designElements: [element],
+            toJSONForSave: vi.fn(() => '{}')
+        };
+        const engine = {
+            currentDesignFile: designFile,
+            applyDataChange: vi.fn(),
+            invalidateUndoRedoHistory: vi.fn()
+        } as unknown as PatternEngine;
+        const originalEnabled = appConfig.features.undoRedo.enabled;
+        Object.defineProperty(appConfig.features.undoRedo, 'enabled', { value: enabled, writable: true, configurable: true });
+        try {
+            const result = createBrowserAgentApi(engine).elements.update(element.id, { X: 12 });
+
+            expect(result.ok).toBe(true);
+            expect(element.inputParameters.find(input => input.id === 'X')?.value).toBe(12);
+            expect(designFile.toJSONForSave).not.toHaveBeenCalled();
+            expect(engine.invalidateUndoRedoHistory).not.toHaveBeenCalled();
+        } finally {
+            Object.defineProperty(appConfig.features.undoRedo, 'enabled', {
+                value: originalEnabled,
+                writable: true,
+                configurable: true
+            });
+        }
     });
 
     it('does not partially apply invalid pattern-piece updates', () => {

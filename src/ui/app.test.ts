@@ -24,6 +24,89 @@ describe('autosave preference', () => {
     });
 });
 
+describe('undo/redo mutation barriers', () => {
+    const createApp = () => {
+        const storage = { getItem: () => null, setItem: vi.fn() };
+        vi.stubGlobal('window', { localStorage: storage, location: { pathname: '/design', search: '?nosplash=1' } });
+        vi.stubGlobal('document', { documentElement: { dataset: {} } });
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.currentDesignBoard = { idPrefix: 'A' } as never;
+        engine.hasActiveDesignAreaSelection = vi.fn(() => false);
+        engine.getUndoRedoState = vi.fn(() => ({ undoAvailable: true, redoAvailable: true }));
+        engine.undo = vi.fn(() => true);
+        engine.redo = vi.fn(() => true);
+        engine.deleteDesignElementUndoably = vi.fn(() => true);
+        engine.deleteTransformOperationUndoably = vi.fn(() => true);
+        const app = new App({ patternEngine: engine });
+        app.setState = vi.fn() as typeof app.setState;
+        return { app: app as any, engine };
+    };
+
+    it('blocks undo/redo while a creation session or design-area selection is active', () => {
+        const { app, engine } = createApp();
+        app.state = { ...app.state, creationSession: {} };
+        expect(app.isUndoRedoInteractionActive()).toBe(true);
+        app.runUndoRedo(false);
+        app.runUndoRedo(true);
+
+        app.state = { ...app.state, creationSession: undefined };
+        engine.hasActiveDesignAreaSelection.mockReturnValue(true);
+        expect(app.isUndoRedoInteractionActive()).toBe(true);
+        app.runUndoRedo(false);
+
+        expect(engine.undo).not.toHaveBeenCalled();
+        expect(engine.redo).not.toHaveBeenCalled();
+    });
+
+    it('surfaces deletion rollback failures instead of letting them escape the UI handler', () => {
+        const { app, engine } = createApp();
+        app.showToast = vi.fn();
+        engine.deleteDesignElementUndoably.mockImplementation(() => {
+            throw new Error('Deletion rollback incomplete.');
+        });
+
+        app.handleElementDelete(new DrawnDesignElement({ id: 'A-1' }));
+
+        expect(app.showToast).toHaveBeenCalledWith('Deletion rollback incomplete.', 'error');
+    });
+
+    it('refreshes history controls when inspector selection starts and is cancelled', () => {
+        vi.stubGlobal('navigator', { platform: 'Linux' });
+        const { app, engine } = createApp();
+        const element = new DrawnDesignElement({ id: 'A-1' });
+        app.state = { ...app.state, selectedElement: element };
+        engine.beginDesignElementsSelection = vi.fn();
+        engine.cancelDesignElementsSelection = vi.fn(() => true);
+
+        app.handleDesignElementsParameterSelect('Sources', []);
+        expect(engine.beginDesignElementsSelection).toHaveBeenCalledOnce();
+        expect(app.setState).toHaveBeenCalledOnce();
+
+        app.setState.mockClear();
+        app.handleWindowKeyDown({
+            key: 'Escape', target: null, preventDefault: vi.fn()
+        } as unknown as KeyboardEvent);
+        expect(engine.cancelDesignElementsSelection).toHaveBeenCalledOnce();
+        expect(app.setState).toHaveBeenCalledOnce();
+    });
+
+    it('does not consume undo shortcuts while creation is awaiting a reference point', () => {
+        vi.stubGlobal('navigator', { platform: 'Linux' });
+        const { app, engine } = createApp();
+        app.state = { ...app.state, creationSession: {} };
+        const event = {
+            key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
+            repeat: false, target: null, preventDefault: vi.fn()
+        } as unknown as KeyboardEvent;
+
+        app.handleWindowKeyDown(event);
+
+        expect(engine.undo).not.toHaveBeenCalled();
+        expect(event.preventDefault).not.toHaveBeenCalled();
+    });
+});
+
 describe('command line keyboard shortcut', () => {
     class EditableElement {
         isContentEditable = false;
@@ -77,6 +160,55 @@ describe('command line keyboard shortcut', () => {
         expect(app.openCommandLine).not.toHaveBeenCalled();
         app.handleWindowKeyDown(shortcutEvent({ shiftKey: true }));
         expect(app.openCommandLine).not.toHaveBeenCalled();
+    });
+
+    describe('undo and redo keyboard shortcuts', () => {
+        class EditableElement {
+            isContentEditable = false;
+            matches() { return true; }
+        }
+
+        const createApp = () => {
+            const storage = { getItem: () => null, setItem: vi.fn() };
+            vi.stubGlobal('window', { localStorage: storage, location: { pathname: '/design', search: '?nosplash=1' } });
+            vi.stubGlobal('document', { documentElement: { dataset: {} } });
+            vi.stubGlobal('navigator', { platform: 'Linux' });
+            const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+            engine.designServices = new DesignServicesContainer();
+            engine.getUndoRedoState = vi.fn(() => ({ undoAvailable: true, redoAvailable: true }));
+            engine.undo = vi.fn(() => true);
+            engine.redo = vi.fn(() => true);
+            return new App({ patternEngine: engine });
+        };
+
+        it('handles Ctrl+Z and Ctrl+Shift+Z outside editable controls', () => {
+            const app = createApp() as any;
+            const undoEvent = {
+                key: 'z', code: 'KeyZ', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
+                repeat: false, target: null, preventDefault: vi.fn()
+            } as unknown as KeyboardEvent;
+            app.handleWindowKeyDown(undoEvent);
+            expect((app.props.patternEngine as PatternEngine).undo).toHaveBeenCalledOnce();
+            expect(undoEvent.preventDefault).toHaveBeenCalledOnce();
+
+            const redoEvent = { ...undoEvent, shiftKey: true, preventDefault: vi.fn() } as KeyboardEvent;
+            app.handleWindowKeyDown(redoEvent);
+            expect((app.props.patternEngine as PatternEngine).redo).toHaveBeenCalledOnce();
+            expect(redoEvent.preventDefault).toHaveBeenCalledOnce();
+        });
+
+        it('leaves native editable-field undo untouched', () => {
+            vi.stubGlobal('HTMLElement', EditableElement);
+            const app = createApp() as any;
+            const event = {
+                key: 'z', code: 'KeyZ', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
+                repeat: false, target: new EditableElement(), preventDefault: vi.fn()
+            } as unknown as KeyboardEvent;
+            app.handleWindowKeyDown(event);
+
+            expect((app.props.patternEngine as PatternEngine).undo).not.toHaveBeenCalled();
+            expect(event.preventDefault).not.toHaveBeenCalled();
+        });
     });
 
     it('opens with Command+Backslash on macOS and rejects Control+Backslash', () => {

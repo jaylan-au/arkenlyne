@@ -8,6 +8,8 @@ type AppBuildConfig = {
     splashGuideUrl: string;
     legalPageEnabled: boolean;
     commandLineEnabled: boolean;
+    undoRedoEnabled: boolean;
+    undoRedoHistoryLimit: number;
     appHostingUrl: string;
     selectionHitStrokeWidth: number;
 };
@@ -48,7 +50,7 @@ export function readAppBuildConfig(
         if (typeof value !== 'string') throw new Error(`Invalid build configuration option "${key}".`);
         return value;
     };
-    const booleanOption = (key: 'legalPageEnabled' | 'commandLineEnabled'): boolean => {
+    const booleanOption = (key: 'legalPageEnabled' | 'commandLineEnabled' | 'undoRedoEnabled'): boolean => {
         const value = config[key];
         if (typeof value !== 'boolean') throw new Error(`Invalid build configuration option "${key}".`);
         return value;
@@ -58,12 +60,18 @@ export function readAppBuildConfig(
         !Number.isFinite(selectionHitStrokeWidth) || selectionHitStrokeWidth <= 0) {
         throw new Error('Invalid build configuration option "selectionHitStrokeWidth".');
     }
+    const undoRedoHistoryLimit = config.undoRedoHistoryLimit;
+    if (!Number.isSafeInteger(undoRedoHistoryLimit) || (undoRedoHistoryLimit as number) < 1) {
+        throw new Error('Invalid build configuration option "undoRedoHistoryLimit".');
+    }
 
     return {
         splashTemplateFile: stringOption('splashTemplateFile'),
         splashGuideUrl: stringOption('splashGuideUrl'),
         legalPageEnabled: booleanOption('legalPageEnabled'),
         commandLineEnabled: booleanOption('commandLineEnabled'),
+        undoRedoEnabled: booleanOption('undoRedoEnabled'),
+        undoRedoHistoryLimit: undoRedoHistoryLimit as number,
         appHostingUrl: stringOption('appHostingUrl'),
         selectionHitStrokeWidth
     };

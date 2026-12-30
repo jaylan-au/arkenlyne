@@ -150,21 +150,38 @@ export class App extends Component<
                     this.setState({ selectedElement: undefined });
                 }
             });
+            designServices.emitter.on('UndoRedo:StateChanged', () => {
+                this.setState(state => ({ designRevision: state.designRevision + 1 }));
+            });
+            designServices.emitter.on('UndoRedo:HistoryInvalidated', ({ reason }) => {
+                this.showToast(`${reason} Undo and redo history was cleared.`, 'info');
+            });
+            designServices.emitter.on('UndoRedo:ActionFailed', ({ reason }) => {
+                this.showToast(reason, 'error');
+            });
         }
     }
 
     handleElementDelete = (designElement: DrawnDesignElement) => {
-        if (!this.props.patternEngine.deleteDesignElement(designElement)) {
-            this.showToast('This element cannot be deleted while other elements depend on it.', 'error');
+        try {
+            if (!this.props.patternEngine.deleteDesignElementUndoably(designElement)) {
+                this.showToast('This element cannot be deleted while other elements depend on it.', 'error');
+            }
+        } catch (error) {
+            this.showToast(error instanceof Error ? error.message : 'Could not delete the element.', 'error');
         }
     };
 
     handleTransformOperationDelete = (operation: TransformOperationElement) => {
-        if (!this.props.patternEngine.deleteTransformOperation(operation)) {
-            this.showToast(
-                'This transformation cannot be deleted while its generated elements have dependants.',
-                'error'
-            );
+        try {
+            if (!this.props.patternEngine.deleteTransformOperationUndoably(operation)) {
+                this.showToast(
+                    'This transformation cannot be deleted while its generated elements have dependants.',
+                    'error'
+                );
+            }
+        } catch (error) {
+            this.showToast(error instanceof Error ? error.message : 'Could not delete the transformation.', 'error');
         }
     };
 
@@ -195,6 +212,23 @@ export class App extends Component<
 
     handleWindowKeyDown = (event: KeyboardEvent) => {
         const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+        const isUndoRedoShortcut = appConfig.features.undoRedo.enabled &&
+            (this.state.currentPath === '/' || this.state.currentPath === '/design') &&
+            !this.state.showSplash && !this.state.commandLineOpen &&
+            (event.key.toLowerCase() === 'z' || (!isMac && event.key.toLowerCase() === 'y')) &&
+            (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+            !event.altKey && !event.repeat && !this.isEditableTarget(event.target) &&
+            !this.isUndoRedoInteractionActive();
+        if (isUndoRedoShortcut) {
+            const isRedo = event.key.toLowerCase() === 'y' ||
+                (event.key.toLowerCase() === 'z' && event.shiftKey);
+            const state = this.props.patternEngine.getUndoRedoState();
+            if (isRedo ? state.redoAvailable : state.undoAvailable) {
+                event.preventDefault();
+                this.runUndoRedo(isRedo);
+            }
+            return;
+        }
         const isCommandLineShortcut = appConfig.features.commandLine.enabled &&
             !event.repeat && event.code === 'Backslash' && !event.altKey && !event.shiftKey &&
             (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
@@ -237,13 +271,28 @@ export class App extends Component<
             this.setState({ creationSession: undefined });
         } else if (this.props.patternEngine.cancelDesignElementsSelection()) {
             event.preventDefault();
+            this.setState(state => ({ designRevision: state.designRevision + 1 }));
         }
     };
 
     private isEditableTarget(target: EventTarget | null): boolean {
-        return target instanceof HTMLElement &&
+        return typeof HTMLElement !== 'undefined' && target instanceof HTMLElement &&
             (target.isContentEditable || target.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
     }
+
+    private isUndoRedoInteractionActive(): boolean {
+        return !!this.state.creationSession ||
+            (this.props.patternEngine.hasActiveDesignAreaSelection?.() ?? false);
+    }
+
+    private runUndoRedo = (redo: boolean) => {
+        if (this.isUndoRedoInteractionActive()) return;
+        const changed = redo ? this.props.patternEngine.redo() : this.props.patternEngine.undo();
+        if (!changed && !this.props.patternEngine.getUndoRedoState().undoAvailable &&
+            !this.props.patternEngine.getUndoRedoState().redoAvailable) {
+            this.setState(state => ({ designRevision: state.designRevision + 1 }));
+        }
+    };
 
     private openCommandLine = () => {
         if (!appConfig.features.commandLine.enabled || this.state.showSplash) return;
@@ -483,6 +532,7 @@ export class App extends Component<
             this.pendingParameterIds.add(paramId);
             this.setState({ selectedElement }, this.handleParameterCommit);
         }, append ? [] : compatibleInitialElements, selectionScope);
+        this.setState(state => ({ designRevision: state.designRevision + 1 }));
     };
 
     handleElementStyleChange = (designStyle: DesignStyle | undefined, localStyle: LineStyleDescriptor) => {
@@ -778,6 +828,8 @@ export class App extends Component<
             commandLineOpen
         } = this.state;
         const CommandLinePanel = this.state.commandLinePanel;
+        const undoRedoInteractionActive = this.isUndoRedoInteractionActive();
+        const undoRedoState = patternEngine.getUndoRedoState();
 
         if (showSplash) {
             return (
@@ -891,6 +943,14 @@ export class App extends Component<
                             onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
                             onDefaultDesignLayerChange={this.handleDefaultDesignLayerChange}
                             onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
+                            undoRedoEnabled={appConfig.features.undoRedo.enabled}
+                            undoAvailable={undoRedoState.undoAvailable && !undoRedoInteractionActive}
+                            redoAvailable={undoRedoState.redoAvailable && !undoRedoInteractionActive}
+                            undoRedoDisabledReason={undoRedoInteractionActive
+                                ? 'Finish or cancel the active operation before using history.'
+                                : undefined}
+                            onUndo={() => this.runUndoRedo(false)}
+                            onRedo={() => this.runUndoRedo(true)}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onElementNameChange={this.handleElementNameChange}
@@ -928,6 +988,14 @@ export class App extends Component<
                             onDefaultDesignStyleChange={this.handleDefaultDesignStyleChange}
                             onDefaultDesignLayerChange={this.handleDefaultDesignLayerChange}
                             onCurrentBoardIdPrefixChange={this.handleCurrentBoardIdPrefixChange}
+                            undoRedoEnabled={appConfig.features.undoRedo.enabled}
+                            undoAvailable={undoRedoState.undoAvailable && !undoRedoInteractionActive}
+                            redoAvailable={undoRedoState.redoAvailable && !undoRedoInteractionActive}
+                            undoRedoDisabledReason={undoRedoInteractionActive
+                                ? 'Finish or cancel the active operation before using history.'
+                                : undefined}
+                            onUndo={() => this.runUndoRedo(false)}
+                            onRedo={() => this.runUndoRedo(true)}
                             onParameterChange={this.handleParameterChange}
                             onParameterCommit={this.handleParameterCommit}
                             onElementNameChange={this.handleElementNameChange}

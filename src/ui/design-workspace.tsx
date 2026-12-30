@@ -23,6 +23,12 @@ export type DesignWorkspaceProps = {
     onDefaultDesignStyleChange: (styleName: string) => void;
     onDefaultDesignLayerChange: (layerName: string) => void;
     onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
+    undoRedoEnabled: boolean;
+    undoAvailable: boolean;
+    redoAvailable: boolean;
+    undoRedoDisabledReason?: string;
+    onUndo: () => void;
+    onRedo: () => void;
     onParameterChange: (paramId: string, value: any) => void;
     onParameterCommit: () => void;
     onElementNameChange: (name: string) => string | undefined;
@@ -123,6 +129,12 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                 onDefaultDesignStyleChange={props.onDefaultDesignStyleChange}
                 onDefaultDesignLayerChange={props.onDefaultDesignLayerChange}
                 onCurrentBoardIdPrefixChange={props.onCurrentBoardIdPrefixChange}
+                undoRedoEnabled={props.undoRedoEnabled}
+                undoAvailable={props.undoAvailable}
+                redoAvailable={props.redoAvailable}
+                undoRedoDisabledReason={props.undoRedoDisabledReason}
+                onUndo={props.onUndo}
+                onRedo={props.onRedo}
             />
             <div
                 ref={props.toolPaletteRef}

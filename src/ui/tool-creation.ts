@@ -101,30 +101,32 @@ export class ToolCreationController {
     private async createImageReference(tool: ToolImageReference, file: File): Promise<void> {
         try {
             const imported = await importImageReferenceFile(file);
-            const element = this.engine.startNewDesignElement(
-                tool,
-                this.engine.currentDesignBoard
-            ) as DrawnDesignElement;
-            const rawName = imported.name.replace(/\.[^.]+$/, '').trim() || 'Image Reference';
-            const fileName = /^[A-Z]-\d+$/i.test(rawName) ? `Image ${rawName}` : rawName;
-            let elementName = fileName;
-            let suffix = 2;
-            while (this.engine.currentDesignFile?.designElements.some(candidate =>
-                candidate instanceof DrawnDesignElement &&
-                candidate.name?.trim().toLowerCase() === elementName.toLowerCase()
-            )) {
-                elementName = `${fileName} (${suffix++})`;
-            }
-            this.engine.setDrawnDesignElementName(element.id, elementName);
-            element.setInputParameterValue('ImageData', imported.dataUrl, false);
-            element.setInputParameterValue('ImageWidth', imported.widthMm, false);
-            element.setInputParameterValue('ImageHeight', imported.heightMm, false);
-            if (!this.engine.currentDesignFile?.layers.some(layer => layer.layerName === REFERENCE_IMAGE_LAYER_NAME)) {
-                this.engine.saveDesignLayer(REFERENCE_IMAGE_LAYER_NAME);
-            }
-            this.engine.assignDesignLayer(element, REFERENCE_IMAGE_LAYER_NAME);
-            this.engine.applyDataChange(element);
-            this.callbacks.onCreated(element);
+            this.engine.performUndoableCreation(() => {
+                const element = this.engine.startNewDesignElement(
+                    tool,
+                    this.engine.currentDesignBoard
+                ) as DrawnDesignElement;
+                const rawName = imported.name.replace(/\.[^.]+$/, '').trim() || 'Image Reference';
+                const fileName = /^[A-Z]-\d+$/i.test(rawName) ? `Image ${rawName}` : rawName;
+                let elementName = fileName;
+                let suffix = 2;
+                while (this.engine.currentDesignFile?.designElements.some(candidate =>
+                    candidate instanceof DrawnDesignElement &&
+                    candidate.name?.trim().toLowerCase() === elementName.toLowerCase()
+                )) {
+                    elementName = `${fileName} (${suffix++})`;
+                }
+                this.engine.setDrawnDesignElementName(element.id, elementName);
+                element.setInputParameterValue('ImageData', imported.dataUrl, false);
+                element.setInputParameterValue('ImageWidth', imported.widthMm, false);
+                element.setInputParameterValue('ImageHeight', imported.heightMm, false);
+                if (!this.engine.currentDesignFile?.layers.some(layer => layer.layerName === REFERENCE_IMAGE_LAYER_NAME)) {
+                    this.engine.saveDesignLayer(REFERENCE_IMAGE_LAYER_NAME);
+                }
+                this.engine.assignDesignLayer(element, REFERENCE_IMAGE_LAYER_NAME);
+                this.engine.applyDataChange(element);
+                this.callbacks.onCreated(element);
+            });
         } catch (error) {
             this.callbacks.onError(error instanceof Error ? error.message : 'Could not add the image reference.');
         }
@@ -278,6 +280,7 @@ export class ToolCreationController {
 
     private createElement = (session: ToolCreationSession) => {
         try {
+            this.engine.performUndoableCreation(() => {
             const inputParameters = Object.fromEntries([
                 ...session.referenceParameters.map((parameter, index) => [
                     parameter.id,
@@ -366,6 +369,7 @@ export class ToolCreationController {
             });
             this.engine.applyDataChange(designElement);
             this.callbacks.onCreated(designElement);
+            });
         } catch (error) {
             this.engine.cancelDesignAreaSelection();
             this.callbacks.setSession(undefined);

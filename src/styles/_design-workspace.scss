@@ -99,6 +99,37 @@
     white-space: nowrap;
 }
 
+.design-control-toolbar-history {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.design-control-toolbar-history-button {
+    min-height: 30px;
+    padding: 3px 8px;
+    border: 1px solid var(--ui-border);
+    border-radius: 3px;
+    background: var(--ui-surface-raised);
+    color: var(--ui-text-primary);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: var(--ui-surface-hover);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-accent);
+        outline-offset: 1px;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
+
 .design-control-toolbar-setting-icon {
     display: inline-grid;
     flex: 0 0 18px;

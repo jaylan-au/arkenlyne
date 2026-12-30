@@ -8,10 +8,41 @@ import { ToolStitchingMarkPolyline } from '../model/stitching-tools';
 import { ToolCubicBezier } from '../model/bezier-tools';
 import { ToolOffsetPolyLine } from '../model/offset-tools';
 import { ToolFilletBetweenLines } from '../model/arc-tools';
+import { ToolPointAbsolute } from '../model/point-tools';
 import { ReferencePoint2D } from '../model/shapes';
 import { ToolCreationController } from './tool-creation';
 
 describe('ToolCreationController', () => {
+    it('records a completed point creation as one history action', () => {
+        const tool = new ToolPointAbsolute('TPA');
+        const board = new DesignBoard({ boardName: 'Board', idPrefix: 'A' });
+        const element = tool.createNewDesignElement(board) as DrawnDesignElement;
+        const performUndoableCreation = vi.fn((action: () => unknown) => action());
+        const onCreated = vi.fn();
+        const engine = {
+            cancelDesignAreaSelection: vi.fn(),
+            currentDesignBoard: board,
+            currentDesignFile: { styles: [], layers: [] },
+            performUndoableCreation,
+            startNewDesignElement: vi.fn(() => element),
+            applyDataChange: vi.fn()
+        } as any;
+        const controller = new ToolCreationController(engine, {
+            getSession: () => undefined,
+            setSession: vi.fn(),
+            getDefaultStyleName: () => '',
+            getDefaultLayerName: () => '',
+            onCreated,
+            onError: vi.fn()
+        });
+
+        controller.start(tool);
+
+        expect(performUndoableCreation).toHaveBeenCalledOnce();
+        expect(onCreated).toHaveBeenCalledWith(element);
+        expect(engine.applyDataChange).toHaveBeenCalledWith(element);
+    });
+
     it.each([
         ['offset polylines', () => new ToolOffsetPolyLine('TOPL')],
         ['stitching paths', () => new ToolStitchingMarkPolyline('TSMP')],
@@ -37,6 +68,7 @@ describe('ToolCreationController', () => {
             },
             currentDesignBoard: {},
             designServices: { designElements: [source] },
+            performUndoableCreation: (action: () => unknown) => action(),
             startNewDesignElement
         } as any;
         const controller = new ToolCreationController(engine, {
@@ -100,6 +132,7 @@ describe('ToolCreationController', () => {
             currentDesignBoard: board,
             currentDesignFile: { styles: [], layers: [] },
             designServices,
+            performUndoableCreation: (action: () => unknown) => action(),
             startNewDesignElement: (drawingTool: ToolFilletBetweenLines) => {
                 const element = drawingTool.createNewDesignElement(board);
                 designServices.designElements.push(element);

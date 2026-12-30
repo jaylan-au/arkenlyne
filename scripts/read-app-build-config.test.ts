@@ -20,6 +20,8 @@ function createConfigRoot(localConfig?: unknown): string {
         splashGuideUrl: '/docs/',
         legalPageEnabled: false,
         commandLineEnabled: true,
+        undoRedoEnabled: true,
+        undoRedoHistoryLimit: 10,
         appHostingUrl: '/',
         selectionHitStrokeWidth: 6
     }));
@@ -30,14 +32,25 @@ function createConfigRoot(localConfig?: unknown): string {
 }
 
 describe('readAppBuildConfig', () => {
+    it('enables undo and redo by default', () => {
+        expect(readAppBuildConfig(createConfigRoot())).toMatchObject({
+            undoRedoEnabled: true,
+            undoRedoHistoryLimit: 10
+        });
+    });
+
     it('uses example defaults and merges local overrides', () => {
         const config = readAppBuildConfig(createConfigRoot({
             commandLineEnabled: false,
+            undoRedoEnabled: false,
+            undoRedoHistoryLimit: 3,
             appHostingUrl: 'https://example.test/arkenlyne/'
         }));
 
         expect(config).toMatchObject({
             commandLineEnabled: false,
+            undoRedoEnabled: false,
+            undoRedoHistoryLimit: 3,
             appHostingUrl: 'https://example.test/arkenlyne/',
             splashGuideUrl: '/docs/',
             selectionHitStrokeWidth: 6
@@ -49,5 +62,12 @@ describe('readAppBuildConfig', () => {
 
         expect(() => readAppBuildConfig(root))
             .toThrow('Invalid build configuration option "selectionHitStrokeWidth".');
+    });
+
+    it('rejects non-positive or fractional history limits', () => {
+        for (const limit of [0, -1, 1.5]) {
+            expect(() => readAppBuildConfig(createConfigRoot({ undoRedoHistoryLimit: limit })))
+                .toThrow('Invalid build configuration option "undoRedoHistoryLimit".');
+        }
     });
 });
