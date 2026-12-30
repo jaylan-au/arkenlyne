@@ -8,6 +8,7 @@ import { ToolPointAbsolute } from "./point-tools";
 import { ToolCatmullRomSpline } from "./spline-tools";
 import { ToolStitchingMarkPolyline } from "./stitching-tools";
 import { ReferencePoint2D, StitchingMarksPath2D } from "./shapes";
+import { ValueExpression } from "./value-expression";
 
 function createSources(length: number): ReferencePoint2D[] {
     return [
@@ -37,13 +38,83 @@ describe("ToolStitchingMarkPolyline", () => {
         expect(tool.getToolParameters().find(parameter => parameter.id === "Offset")?.defaultValue).toBe(0);
         expect(tool.getToolParameters().find(parameter => parameter.id === "StitchMarkSize")?.defaultValue).toBe(1);
         expect(tool.getToolParameters().find(parameter => parameter.id === "StitchMarkPitch")?.defaultValue).toBe(3);
+        expect(tool.getToolParameters().find(parameter => parameter.id === "StitchPitchAsCount")?.defaultValue).toBe(false);
         expect(tool.getToolParameters().find(parameter => parameter.id === "Closed")?.defaultValue).toBe(false);
         expect(shape).toBeInstanceOf(StitchingMarksPath2D);
         expect((shape as StitchingMarksPath2D).markCenters.map(center => center.x)).toEqual([3, 6, 9, 12, 15, 18]);
         expect((shape as StitchingMarksPath2D).pathString.match(/M /g)).toHaveLength(6);
         expect((shape as StitchingMarksPath2D).pathString).not.toContain(" L ");
+        expect(tool.getNumericExpressionOutputs(shape)).toEqual([
+            { name: "length", displayName: "Length", description: "Length of the offset stitch path", value: 20 },
+            { name: "count", displayName: "Count", description: "Number of stitch marks in the path", value: 6 }
+        ]);
         element.setOutputShape(shape);
         expect(element.outputShapeType).toBe("Polyline");
+    });
+
+    it("distributes the truncated pitch count evenly along an open path", () => {
+        const { shape } = executeTool({
+            StitchPitchAsCount: true,
+            StitchMarkPitch: 4.9
+        });
+        const output = shape as StitchingMarksPath2D;
+
+        expect(output.markCenters.map(center => center.x)).toEqual([4, 8, 12, 16]);
+        expect(output.pathLength).toBe(20);
+    });
+
+    it("exposes count as an expression output that another stitch line can reuse", () => {
+        const tool = new ToolStitchingMarkPolyline("TSMP");
+        const services = new DesignServicesContainer({ toolLibrary: [tool] });
+        const first = new DrawnDesignElement({
+            id: "first",
+            designServices: services,
+            drawingTool: tool,
+            inputParameters: [
+                { id: "Sources", value: [
+                    new ReferencePoint2D(new Point2D(0, 0)),
+                    new ReferencePoint2D(new Point2D(20, 0))
+                ] },
+                { id: "Centroid", value: new ReferencePoint2D(new Point2D(10, 10)) },
+                { id: "StitchPitchAsCount", value: true },
+                { id: "StitchMarkPitch", value: 3 }
+            ]
+        });
+        services.designElements.push(first);
+        first.executeOrderedUpdate();
+
+        const second = new DrawnDesignElement({
+            id: "second",
+            designServices: services,
+            drawingTool: tool,
+            inputParameters: [
+                { id: "Sources", value: [
+                    new ReferencePoint2D(new Point2D(0, 0)),
+                    new ReferencePoint2D(new Point2D(30, 0))
+                ] },
+                { id: "Centroid", value: new ReferencePoint2D(new Point2D(10, 10)) },
+                { id: "StitchPitchAsCount", value: true },
+                { id: "StitchMarkPitch", value: new ValueExpression('elements["first"].count', { designServices: services }) }
+            ]
+        });
+        services.designElements.push(second);
+        second.executeOrderedUpdate();
+
+        expect(first.getNumericExpressionOutputs().find(output => output.name === "count")?.value).toBe(3);
+        expect(second.getNumericExpressionOutputs().find(output => output.name === "count")?.value).toBe(3);
+        expect(services.designElementGraph.getDependencies("second")).toEqual([first]);
+    });
+
+    it("truncates counts below one to zero marks and still reports the path length", () => {
+        const tool = new ToolStitchingMarkPolyline("TSMP");
+        const { shape } = executeTool({ StitchPitchAsCount: true, StitchMarkPitch: 0.9 });
+        const marks = shape as StitchingMarksPath2D;
+
+        expect(marks.markCenters).toEqual([]);
+        expect(tool.getNumericExpressionOutputs(marks)).toMatchObject([
+            { name: "length", value: 20 },
+            { name: "count", value: 0 }
+        ]);
     });
 
     it("places marks along the closing segment when Closed is enabled", () => {
@@ -99,7 +170,8 @@ describe("ToolStitchingMarkPolyline", () => {
         expect(restored).toBeInstanceOf(StitchingMarksPath2D);
         expect(restored).toMatchObject({
             markCenters: (shape as StitchingMarksPath2D).markCenters,
-            radius: 0.5
+            radius: 0.5,
+            pathLength: 20
         });
     });
 

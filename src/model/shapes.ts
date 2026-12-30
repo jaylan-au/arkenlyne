@@ -163,14 +163,16 @@ export class Polyline2D extends Shape2D {
 export class StitchingMarksPath2D extends Polyline2D {
     markCenters: Point2D[];
     radius: number;
+    pathLength?: number;
 
-    constructor(markCenters: Point2D[], radius: number) {
+    constructor(markCenters: Point2D[], radius: number, pathLength?: number) {
         const centers = markCenters.map(Point2D.fromPoint2D);
         const start = centers[0] ?? new Point2D();
         const end = centers[centers.length - 1] ?? new Point2D();
         super(start, end, []);
         this.markCenters = centers;
         this.radius = radius;
+        this.pathLength = pathLength;
         const format = (value: number) => Number(value.toFixed(6)).toString();
         this.pathString = centers.map(center => {
             const left = center.x - radius;
@@ -188,12 +190,16 @@ export class StitchingMarksPath2D extends Polyline2D {
     }
 
     public reversed(): StitchingMarksPath2D {
-        return new StitchingMarksPath2D([...this.markCenters].reverse(), this.radius);
+        return new StitchingMarksPath2D([...this.markCenters].reverse(), this.radius, this.pathLength);
     }
 
     public transformed(transform: Transform2D): StitchingMarksPath2D {
         assertRigidTransform(transform);
-        return new StitchingMarksPath2D(this.markCenters.map(center => transform.applyToPoint(center)), this.radius);
+        return new StitchingMarksPath2D(
+            this.markCenters.map(center => transform.applyToPoint(center)),
+            this.radius,
+            this.pathLength
+        );
     }
 }
 

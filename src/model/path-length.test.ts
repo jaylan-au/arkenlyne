@@ -4,6 +4,7 @@ import { Arc2D, CatmullRomSpline2D, Circle2D, CubicBezier2D, Line2D, Polyline2D,
 import { getPathLength } from './path-length';
 import { DesignServicesContainer } from './design-services';
 import { ToolLineSegment } from './line-tools';
+import { ToolOffsetPolyLine } from './offset-tools';
 
 describe('getPathLength', () => {
     it('calculates line and arc lengths directly, including full and reversed arcs', () => {
@@ -24,6 +25,9 @@ describe('getPathLength', () => {
         );
 
         expect(getPathLength(path)).toBeCloseTo(2 + Math.PI);
+        expect(new ToolOffsetPolyLine('TOPL').getNumericExpressionOutputs(path)).toMatchObject([
+            { name: 'length', value: 2 + Math.PI }
+        ]);
     });
 
     it('approximates cubic Bézier and Catmull-Rom path lengths', () => {

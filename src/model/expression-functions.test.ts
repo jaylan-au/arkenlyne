@@ -50,6 +50,17 @@ describe('ExpressionFunctionRegistry', () => {
         });
     });
 
+    it('recognizes count as a dependency on an element output', () => {
+        const expression = new ValueExpression('elements["stitches-A"].count + 1');
+
+        expect(expression.evaluate([{ elements: { 'stitches-A': { count: 5 } } }])).toBe(6);
+        expect(expression.dependsOnElements()).toEqual(['elements["stitches-A"].count']);
+        expect(ValueExpression.getElementOutputDependency('elements["stitches-A"].count')).toEqual({
+            elementId: 'stitches-A',
+            output: 'count'
+        });
+    });
+
     it('keeps disabled length references as dependencies while evaluating them as invalid', () => {
         const expression = new ValueExpression('elements["path-A"].length + 1');
 

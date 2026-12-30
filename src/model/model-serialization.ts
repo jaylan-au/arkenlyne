@@ -74,7 +74,8 @@ export function serializeOutputShape(shape: Shape2D | undefined): Record<string,
         return {
             type: 'StitchingMarksPath',
             markCenters: shape.markCenters.map(center => ({ x: center.x, y: center.y })),
-            radius: shape.radius
+            radius: shape.radius,
+            pathLength: shape.pathLength
         };
     }
     if (shape instanceof Polyline2D) {
@@ -169,7 +170,11 @@ export function restoreOutputShape(data: any): Shape2D | undefined {
         Number.isFinite(data.radius) && data.radius > 0) {
         const markCenters = data.markCenters.map(point);
         if (markCenters.every(Boolean)) {
-            return new StitchingMarksPath2D(markCenters, data.radius);
+            return new StitchingMarksPath2D(
+                markCenters,
+                data.radius,
+                Number.isFinite(data.pathLength) ? data.pathLength : undefined
+            );
         }
     }
     if (data?.type === 'Bezier') {

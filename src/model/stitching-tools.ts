@@ -98,7 +98,15 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
             inputType: ToolInputParameterType.NUMBER,
             required: true,
             defaultValue: 3,
-            description: "Center-to-center spacing between stitching marks in millimeters"
+            description: "Center-to-center spacing in millimeters, or mark count when Stitch Pitch as Count is enabled"
+        }));
+        this.addDrawingToolParameter(new DrawingToolParameter({
+            id: "StitchPitchAsCount",
+            name: "Stitch Pitch as Count",
+            inputType: ToolInputParameterType.BOOLEAN,
+            required: true,
+            defaultValue: false,
+            description: "Interpret the truncated Stitch Mark Pitch as the number of marks to distribute along the path"
         }));
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "GapFirst",
@@ -134,6 +142,29 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
         }));
     }
 
+    public getNumericExpressionOutputs(outputShape: Shape2D) {
+        const outputs = super.getNumericExpressionOutputs(outputShape);
+        if (!(outputShape instanceof StitchingMarksPath2D)) return outputs;
+
+        const pathLength = outputShape.pathLength;
+        if (this.designServices?.lengthExpressionOutputsEnabled !== false &&
+            typeof pathLength === "number" && Number.isFinite(pathLength)) {
+            outputs.push({
+                name: "length",
+                displayName: "Length",
+                description: "Length of the offset stitch path",
+                value: pathLength
+            });
+        }
+        outputs.push({
+            name: "count",
+            displayName: "Count",
+            description: "Number of stitch marks in the path",
+            value: outputShape.markCenters.length
+        });
+        return outputs;
+    }
+
     public validateCreationInputParameters(inputParameters: Record<string, any>): string | undefined {
         return validatePolylineSources(inputParameters.Sources);
     }
@@ -146,6 +177,7 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
         const closed = inputParameters.Closed ?? false;
         const markSize = this.resolveInputParameterValue(inputParameters.StitchMarkSize ?? 1, "StitchMarkSize", designElement.id);
         const pitch = this.resolveInputParameterValue(inputParameters.StitchMarkPitch ?? 3, "StitchMarkPitch", designElement.id);
+        const pitchAsCount = inputParameters.StitchPitchAsCount ?? false;
         const gapFirst = inputParameters.GapFirst ?? true;
         const forceGapLast = inputParameters.ForceGapLast ?? false;
         const forceWholeStitches = inputParameters.ForceWholeStitches ?? false;
@@ -160,6 +192,7 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
             typeof closed !== "boolean" ||
             !Number.isFinite(markSize) || markSize <= 0 ||
             !Number.isFinite(pitch) || pitch <= 0 ||
+            typeof pitchAsCount !== "boolean" ||
             typeof gapFirst !== "boolean" || typeof forceGapLast !== "boolean" ||
             typeof forceWholeStitches !== "boolean") {
             throw new DrawingToolLocalError("Ordered base points or arcs, an offset direction point, and valid stitch measurements are required.");
@@ -186,14 +219,16 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
             throw new Error("The offset path must have positive length.");
         }
 
-        const forced = forceGapLast || forceWholeStitches;
+        const forced = !pitchAsCount && (forceGapLast || forceWholeStitches);
         if (forced && (!Number.isInteger(adjustmentCount) || (adjustmentCount !== -1 && adjustmentCount < 1))) {
             throw new DrawingToolLocalError("Stitch spacing cannot be forced: adjustment count must be -1 or a positive whole number.");
         }
 
         const initialGap = gapFirst ? pitch : 0;
         let markCount: number;
-        if (forceGapLast) {
+        if (pitchAsCount) {
+            markCount = Math.trunc(pitch);
+        } else if (forceGapLast) {
             markCount = Math.max(1, Math.round((totalLength - initialGap - pitch) / pitch) + 1);
         } else if (forceWholeStitches) {
             markCount = Math.max(gapFirst ? 1 : 2, Math.round((totalLength - initialGap) / pitch) + 1);
@@ -202,7 +237,25 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
         }
 
         const distances: number[] = [];
-        if (!forced) {
+        if (pitchAsCount) {
+            if (markCount > 0) {
+                if (closed) {
+                    const interval = totalLength / markCount;
+                    const startIndex = gapFirst ? 1 : 0;
+                    for (let index = 0; index < markCount; index++) {
+                        distances.push((index + startIndex) * interval);
+                    }
+                } else if (markCount === 1) {
+                    distances.push(totalLength / 2);
+                } else if (gapFirst) {
+                    const interval = totalLength / (markCount + 1);
+                    for (let index = 1; index <= markCount; index++) distances.push(index * interval);
+                } else {
+                    const interval = totalLength / (markCount - 1);
+                    for (let index = 0; index < markCount; index++) distances.push(index * interval);
+                }
+            }
+        } else if (!forced) {
             for (let index = 0; index < markCount; index++) distances.push(initialGap + index * pitch);
         } else {
             const adjustedMarkCount = adjustmentCount === -1
@@ -245,7 +298,7 @@ export class ToolStitchingMarkPolyline extends DrawingTool {
             Math.abs(markDistances[markDistances.length - 1] - totalLength) <= 1e-8) {
             markCenters.pop();
         }
-        const output = new StitchingMarksPath2D(markCenters, markSize / 2);
+        const output = new StitchingMarksPath2D(markCenters, markSize / 2, totalLength);
         designElement.setReferencePoint(Point2D.fromPoint2D(path.start));
         return output;
     }

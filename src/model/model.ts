@@ -216,7 +216,7 @@ export type DesignInputParameterType = typeof ToolInputParameterType[keyof typeo
 export type DrawnDesignElementOutputShapeType = 'Arc' | 'Bezier' | 'Circle' | 'Group' | 'ImageReference' | 'Line' | 'Point' | 'Polyline' | 'Text';
 
 export type NumericExpressionOutput = {
-    name: 'x' | 'y' | 'length';
+    name: 'x' | 'y' | 'length' | 'count';
     displayName: string;
     description: string;
     value: number;
