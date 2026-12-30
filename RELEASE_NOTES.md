@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added the Standard Construction Shape tool for creating slot, tab, and English Point polylines.
 - Stitching mark polylines expose their path length and stitch count to expressions, and can distribute a requested stitch count evenly along a path.
 - The Expression Builder can save an expression as a new design parameter and use it in the selected element input.
 - Added an experimental Cyberpunk interface theme with a midnight drawing canvas, luminous cyan grid and geometry halos, electric cyan and magenta accents, and translucent glass panels.

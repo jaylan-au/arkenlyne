@@ -5,7 +5,7 @@ import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy, ToolStandardConstructionShape } from './tools';
 import { ValueExpression } from './value-expression';
 import { PatternPieceElement } from './pattern-piece-model';
 
@@ -190,7 +190,7 @@ describe('PatternEngine design element clicks', () => {
             'TTRANSLATED', 'TTRANSLATE', 'TROTATE', 'TTRANSLATEANDROTATE', 'TREFLECT',
             'TPA', 'TPAC', 'TTAP', 'TPMP', 'TIMR', 'TPDXY', 'TPAAD', 'TPTAE', 'TPDAL', 'TPFOL',
             'TPB', 'TPAADFL', 'TPIXY', 'TPIOL', 'TPAI', 'TPLAI', 'TLSEG', 'TACRA', 'TA3P',
-            'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL', 'TSMP'
+            'TCB', 'TCR', 'TOPL', 'TABPWH', 'TAWP', 'TFBL', 'TSMP', 'TSCS'
         ]);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TCB')).toBeInstanceOf(ToolCubicBezier);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TA3P')).toBeInstanceOf(ToolArcFrom3Points);
@@ -203,6 +203,7 @@ describe('PatternEngine design element clicks', () => {
         expect(engine.getToolLibrary().map(tool => tool.icon)).not.toContain(undefined);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TTAP')).toBeInstanceOf(ToolTextAtPoint);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TPMP')).toBeInstanceOf(ToolPrintedMarkerPoint);
+        expect(engine.getToolLibrary().find(tool => tool.id === 'TSCS')).toBeInstanceOf(ToolStandardConstructionShape);
         expect(engine.getToolLibrary().find(tool => tool.id === 'TIMR')?.name).toBe('Image Reference');
     });
 

@@ -30,6 +30,7 @@ import {
     ToolTranslatedCopy,
     ToolStitchingMarkPolyline
 } from "./tools";
+import { ToolStandardConstructionShape } from "./construction-tools";
 import { ToolImageReference } from "./image-reference-tool";
 import { ToolLineSegment } from "./line-tools";
 
@@ -67,5 +68,6 @@ export function createDefaultDrawingTools(): DrawingTool[] {
         new ToolArcWaveBetweenPoints('TAWP'),
         new ToolFilletBetweenLines('TFBL'),
         new ToolStitchingMarkPolyline('TSMP'),
+        new ToolStandardConstructionShape('TSCS'),
     ];
 }

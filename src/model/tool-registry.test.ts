@@ -7,7 +7,7 @@ describe("createDefaultDrawingTools", () => {
             "TTRANSLATED", "TTRANSLATE", "TROTATE", "TTRANSLATEANDROTATE", "TREFLECT",
             "TPA", "TPAC", "TTAP", "TPMP", "TIMR", "TPDXY", "TPAAD", "TPTAE", "TPDAL", "TPFOL",
             "TPB", "TPAADFL", "TPIXY", "TPIOL", "TPAI", "TPLAI",
-            "TLSEG", "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL", "TSMP"
+            "TLSEG", "TACRA", "TA3P", "TCB", "TCR", "TOPL", "TABPWH", "TAWP", "TFBL", "TSMP", "TSCS"
         ]);
     });
 
@@ -21,6 +21,7 @@ describe("createDefaultDrawingTools", () => {
             TTAP: "Markers",
             TPMP: "Markers",
             TSMP: "Markers",
+            TSCS: "Paths",
             TIMR: "Images",
             TLSEG: "Paths",
             TOPL: "Paths",
