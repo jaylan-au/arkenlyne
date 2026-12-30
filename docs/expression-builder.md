@@ -17,6 +17,9 @@ supports expressions.
 4. Check the **Preview** above the editor. A valid expression shows its evaluated numeric value. An
    incomplete or invalid expression shows an error to help you correct it.
 5. Choose **Save** to put the expression in the target field, or **Cancel** to discard the edits.
+   When opened for an element input, choose **Save as parameter** to create a design parameter from
+   the expression and use its `params.name` reference in the input. The expression must be valid in
+   design-parameter scope, so it cannot reference element outputs.
 
 Resize the builder window using its lower-right corner to make more room for the item list or
 expression.

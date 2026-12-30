@@ -8,12 +8,20 @@ type ExpressionBuilderModalProps = {
     context: ExpressionBuilderContext;
     initialExpression: string;
     onSave: (expression: string) => void;
+    onSaveAsParameter?: (name: string, expression: string) => string;
     onClose: () => void;
 };
 
 export class ExpressionBuilderModal extends Component<
     ExpressionBuilderModalProps,
-    { expression: string; search: string; selectedItem?: ExpressionScopeItem }
+    {
+        expression: string;
+        search: string;
+        selectedItem?: ExpressionScopeItem;
+        isSavingAsParameter: boolean;
+        parameterName: string;
+        parameterError?: string;
+    }
 > {
     private textarea?: HTMLTextAreaElement;
     private selectionStart = 0;
@@ -25,7 +33,9 @@ export class ExpressionBuilderModal extends Component<
             expression: ValueExpression.isExpressionString(props.initialExpression)
                 ? props.initialExpression.slice(ValueExpression.getExpressionIdentifier().length)
                 : props.initialExpression,
-            search: ''
+            search: '',
+            isSavingAsParameter: false,
+            parameterName: ''
         };
     }
 
@@ -41,7 +51,7 @@ export class ExpressionBuilderModal extends Component<
         const textarea = event.currentTarget as HTMLTextAreaElement;
         this.selectionStart = textarea.selectionStart;
         this.selectionEnd = textarea.selectionEnd;
-        this.setState({ expression: textarea.value });
+        this.setState({ expression: textarea.value, parameterError: undefined });
     };
 
     private rememberSelection = (event: Event) => {
@@ -61,6 +71,29 @@ export class ExpressionBuilderModal extends Component<
             this.selectionStart = cursor;
             this.selectionEnd = cursor;
         });
+    };
+
+    private saveAsParameter = () => {
+        const saveAsParameter = this.props.onSaveAsParameter;
+        if (!saveAsParameter) return;
+
+        const name = this.state.parameterName.trim();
+        if (!name) {
+            this.setState({ parameterError: 'Enter a parameter name.' });
+            return;
+        }
+
+        let parameterName: string;
+        try {
+            parameterName = saveAsParameter(name, this.state.expression);
+        } catch (error) {
+            this.setState({
+                parameterError: error instanceof Error ? error.message : 'Could not save the parameter.'
+            });
+            return;
+        }
+
+        this.props.onSave(ValueExpression.getParameterVariableName(parameterName));
     };
 
     private getVisibleItems(): ExpressionScopeItem[] {
@@ -179,8 +212,52 @@ export class ExpressionBuilderModal extends Component<
                             </section>
                         </section>
                     </div>
+                    {this.state.isSavingAsParameter && (
+                        <div class="expression-builder-parameter-form">
+                            <label>
+                                <span>Parameter name</span>
+                                <input
+                                    type="text"
+                                    value={this.state.parameterName}
+                                    aria-invalid={!!this.state.parameterError}
+                                    onInput={event => this.setState({
+                                        parameterName: (event.currentTarget as HTMLInputElement).value,
+                                        parameterError: undefined
+                                    })}
+                                />
+                            </label>
+                            {this.state.parameterError && (
+                                <p class="expression-builder-parameter-error" role="alert">
+                                    {this.state.parameterError}
+                                </p>
+                            )}
+                            <p class="expression-builder-parameter-help">
+                                The expression must be valid as a design parameter and cannot use element outputs.
+                            </p>
+                            <button
+                                type="button"
+                                class="expression-builder-save-parameter"
+                                disabled={!this.state.parameterName.trim() || !this.state.expression.trim()}
+                                onClick={this.saveAsParameter}
+                            >
+                                Save parameter
+                            </button>
+                        </div>
+                    )}
                     <footer class="expression-builder-actions">
                         <button type="button" class="expression-builder-cancel" onClick={this.props.onClose}>Cancel</button>
+                        {this.props.onSaveAsParameter && !this.state.isSavingAsParameter && (
+                            <button
+                                type="button"
+                                class="expression-builder-save-as-parameter"
+                                onClick={() => this.setState({
+                                    isSavingAsParameter: true,
+                                    parameterError: undefined
+                                })}
+                            >
+                                Save as parameter
+                            </button>
+                        )}
                         <button
                             type="button"
                             class="expression-builder-save"

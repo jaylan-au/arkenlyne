@@ -79,6 +79,15 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                         canDeleteTransformOperation={props.canDeleteTransformOperation}
                         onTransformOperationDelete={props.onTransformOperationDelete}
                         getExpressionBuilderContext={elementId => patternEngine.getExpressionBuilderContextForElementId(elementId)}
+                        onSaveAsParameter={(name, expression) => {
+                            const parameter = patternEngine.saveDesignParameterElement(
+                                patternEngine.getNextDesignParameterId(),
+                                name,
+                                '',
+                                expression
+                            );
+                            return parameter.name;
+                        }}
                     />
                 </SidebarSection>
                 <SidebarSection title="Layers" initiallyOpen={false}>

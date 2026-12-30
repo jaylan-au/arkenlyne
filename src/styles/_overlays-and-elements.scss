@@ -407,6 +407,64 @@
     }
 }
 
+.expression-builder-parameter-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    padding: 10px 0;
+
+    label {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+        font-size: 11px;
+    }
+
+    input {
+        min-width: 0;
+        height: 30px;
+        padding: 0 8px;
+        border: 1px solid var(--ui-border);
+        border-radius: 3px;
+        background: var(--ui-surface);
+        color: var(--ui-text-primary);
+        font: inherit;
+    }
+
+    button {
+        min-height: 30px;
+        padding: 0 12px;
+        border: 1px solid var(--ui-button-accent);
+        border-radius: 3px;
+        background: var(--ui-button-accent);
+        color: var(--ui-on-accent);
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+    }
+
+    button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+.expression-builder-parameter-help,
+.expression-builder-parameter-error {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 11px;
+}
+
+.expression-builder-parameter-help {
+    color: var(--ui-text-secondary);
+}
+
+.expression-builder-parameter-error {
+    color: var(--ui-danger);
+}
+
 @media (max-width: 620px) {
     .expression-builder-workspace {
         grid-template-columns: minmax(0, 1fr);

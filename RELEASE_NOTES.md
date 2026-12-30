@@ -4,6 +4,7 @@
 
 ### Added
 
+- The Expression Builder can save an expression as a new design parameter and use it in the selected element input.
 - Added an experimental Cyberpunk interface theme with a midnight drawing canvas, luminous cyan grid and geometry halos, electric cyan and magenta accents, and translucent glass panels.
 - Added an optional assembly-instructions PDF section listing every design parameter, its formula, and its evaluated value.
 - Added a design description field to assembly instructions; non-empty descriptions print above the bill of pieces.

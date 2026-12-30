@@ -41,6 +41,7 @@ export class PropertyInspector extends Component<{
     canDeleteTransformOperation?: (operation: TransformOperationElement) => boolean;
     onTransformOperationDelete?: (operation: TransformOperationElement) => void;
     getExpressionBuilderContext?: (elementId: string) => ExpressionBuilderContext | undefined;
+    onSaveAsParameter?: (name: string, expression: string) => string;
 }, {
     isDependencyDialogOpen: boolean;
     expressionBuilder?: { parameterId: string; context: ExpressionBuilderContext; initialExpression: string };
@@ -777,6 +778,7 @@ export class PropertyInspector extends Component<{
                         context={this.state.expressionBuilder.context}
                         initialExpression={this.state.expressionBuilder.initialExpression}
                         onSave={this.saveBuiltExpression}
+                        onSaveAsParameter={this.props.onSaveAsParameter}
                         onClose={() => this.setState({ expressionBuilder: undefined })}
                     />
                 )}
