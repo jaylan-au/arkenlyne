@@ -30,3 +30,4 @@ docs/public/tool-icons/*
 .vscode
 
 temp/
+/config/app-config.json

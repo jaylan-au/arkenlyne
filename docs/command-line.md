@@ -166,5 +166,5 @@ empty; errors from the command itself are still shown.
 
 ## Availability
 
-The command line is enabled by default. A build can disable it by setting
-`VITE_ENABLE_COMMAND_LINE=false`.
+The command line is enabled by default. To disable it, set `commandLineEnabled` to `false` in
+`config/app-config.json`.

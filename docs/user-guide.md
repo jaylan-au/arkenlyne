@@ -75,7 +75,7 @@ input formats, prompts, relative element references, and output filtering, see t
 [Command Line guide](/command-line).
 
 Canvas picking is not available in the command line. The interface is enabled by default; builds
-can disable it with `VITE_ENABLE_COMMAND_LINE=false`.
+can disable it by setting `commandLineEnabled` to `false` in `config/app-config.json`.
 
 ## Reuse Measurements
 

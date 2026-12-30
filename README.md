@@ -66,18 +66,21 @@ important design files.
 
 ## Configuration
 
-Build-time Vite variables can enable optional splash content, configure links, or adjust UI interactions:
+Application build configuration is read from `config/app-config.json`. Copy
+`config/app-config.example.json` to that path and edit the values; the local config file is ignored
+by Git. If it is absent, the example file supplies the defaults.
 
-| Variable | Purpose |
+| Option | Purpose |
 | --- | --- |
-| `VITE_SPLASH_TEMPLATE_FILE` | Filename of a design JSON placed directly in `src/assets/`; enables a template-start option. |
-| `VITE_SPLASH_GUIDE_URL` | External URL used for the online guide link. |
-| `VITE_ENABLE_LEGAL_PAGE` | Set to `true` to link the standalone legal page from the File menu and splash screen. |
-| `VITE_APP_HOSTING_URL` | Absolute hosted-app URL exposed to the application and documentation links. |
-| `VITE_UI_SELECTION_HIT_STROKE_WIDTH` | Positive width in design units for the invisible selection hit area around arcs, polylines, and Bézier paths; defaults to `6`. |
+| `splashTemplateFile` | Filename of a design JSON placed directly in `src/assets/`; enables a template-start option. |
+| `splashGuideUrl` | URL used for the online guide link. |
+| `legalPageEnabled` | Set to `true` to link the standalone legal page from the File menu and splash screen. |
+| `commandLineEnabled` | Set to `false` to disable the command line. |
+| `appHostingUrl` | Hosted-app URL exposed to the application and documentation links. |
+| `selectionHitStrokeWidth` | Positive width in design units for the invisible selection hit area around arcs, polylines, and Bézier paths. |
 
-The legal page uses the documents in `src/legal/`. Vite variables are build configuration, not
-secrets; do not put credentials in client-side environment variables.
+The legal page uses the documents in `src/legal/`. These values are bundled into the client
+application, so do not put credentials or secrets in this file.
 
 ## Project layout
 

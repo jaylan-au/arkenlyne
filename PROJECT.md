@@ -63,22 +63,22 @@ npm run build
 
 ## Build-time Configuration
 
-The splash screen is shown by default and can be bypassed with `?nosplash=1`. Build-time Vite
-variables control optional content:
+The splash screen is shown by default and can be bypassed with `?nosplash=1`. Application build
+settings come from `config/app-config.json`; copy `config/app-config.example.json` to that
+git-ignored path to customize them. If the local file is absent, the example file supplies defaults:
 
-- `VITE_SPLASH_TEMPLATE_FILE` — filename of a design JSON placed directly in `src/assets/`;
+- `splashTemplateFile` — filename of a design JSON placed directly in `src/assets/`;
   setting it adds a template-start option.
-- `VITE_SPLASH_GUIDE_URL` — external URL for the online guide link.
-- `VITE_ENABLE_LEGAL_PAGE` — set to `true` to add a link to the standalone `legal.html` page to the
+- `splashGuideUrl` — URL for the online guide link.
+- `legalPageEnabled` — set to `true` to add a link to the standalone `legal.html` page to the
   File menu and splash screen. The page displays one legal document at a time and links to the
   Apache 2.0 license, privacy policy, and terms bundled from `src/legal/license.txt`,
   `src/legal/privacy-policy.txt`, and `src/legal/terms-of-use.txt`.
-- `VITE_ENABLE_COMMAND_LINE` — defaults to enabled; set to `false` to disable the command-line
-  interface at build time.
-- `VITE_APP_HOSTING_URL` — absolute URL where the app is hosted. The app exposes this in
+- `commandLineEnabled` — defaults to enabled; set to `false` to disable the command-line interface.
+- `appHostingUrl` — absolute URL where the app is hosted. The app exposes this in
   `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
-  Arkenlyne. Set it when building the app and docs for hosting.
-- `VITE_UI_SELECTION_HIT_STROKE_WIDTH` — positive width in design units for the invisible
+  Arkenlyne.
+- `selectionHitStrokeWidth` — positive width in design units for the invisible
   selection hit area around arcs, polylines, and Bézier paths; defaults to `6`.
 
 See `AGENTS.md` for repository conventions. The application is actively evolving; treat the UI

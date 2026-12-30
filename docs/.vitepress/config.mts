@@ -1,8 +1,8 @@
-import { loadEnv } from 'vite';
 import { defineConfig } from 'vitepress';
+import { readAppBuildConfig } from '../../scripts/read-app-build-config';
 
-export default defineConfig(({ mode }) => {
-    const appHostingUrl = loadEnv(mode, process.cwd(), 'VITE_').VITE_APP_HOSTING_URL || '/';
+export default defineConfig(() => {
+    const appHostingUrl = readAppBuildConfig().appHostingUrl || '/';
 
     return {
         title: 'Arkenlyne Documentation',

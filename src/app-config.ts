@@ -2,30 +2,33 @@ import licenseText from './legal/license.txt?raw';
 import privacyPolicyText from './legal/privacy-policy.txt?raw';
 import termsOfUseText from './legal/terms-of-use.txt?raw';
 
+type AppBuildConfig = {
+    splashTemplateFile: string;
+    splashGuideUrl: string;
+    legalPageEnabled: boolean;
+    commandLineEnabled: boolean;
+    appHostingUrl: string;
+    selectionHitStrokeWidth: number;
+};
+
+declare const __APP_BUILD_CONFIG__: AppBuildConfig;
+
 const templateDesignFiles = import.meta.glob('./assets/*.json', {
     eager: true,
     query: '?raw',
     import: 'default'
 }) as Record<string, string>;
 
-const configuredTemplateFile = import.meta.env.VITE_SPLASH_TEMPLATE_FILE;
-const appHostingUrl = import.meta.env.VITE_APP_HOSTING_URL || '/';
-const configuredSelectionHitStrokeWidth = import.meta.env.VITE_UI_SELECTION_HIT_STROKE_WIDTH;
-const selectionHitStrokeWidth = configuredSelectionHitStrokeWidth === undefined
-    ? 6
-    : Number(configuredSelectionHitStrokeWidth);
-
-if (!Number.isFinite(selectionHitStrokeWidth) || selectionHitStrokeWidth <= 0) {
-    throw new Error('VITE_UI_SELECTION_HIT_STROKE_WIDTH must be a positive number.');
-}
+const configuredTemplateFile = __APP_BUILD_CONFIG__.splashTemplateFile;
+const appHostingUrl = __APP_BUILD_CONFIG__.appHostingUrl || '/';
 
 export const appConfig = {
     appHostingUrl,
     uiInteractions: {
-        selectionHitStrokeWidth
+        selectionHitStrokeWidth: __APP_BUILD_CONFIG__.selectionHitStrokeWidth
     },
     legal: {
-        enabled: import.meta.env.VITE_ENABLE_LEGAL_PAGE === 'true',
+        enabled: __APP_BUILD_CONFIG__.legalPageEnabled,
         licenseText,
         privacyPolicyText,
         termsOfUseText
@@ -33,7 +36,7 @@ export const appConfig = {
     features: {
         draggableReferencePointLabels: true,
         commandLine: {
-            enabled: import.meta.env.VITE_ENABLE_COMMAND_LINE !== 'false'
+            enabled: __APP_BUILD_CONFIG__.commandLineEnabled
         }
     },
     colorPalette: [
@@ -55,10 +58,12 @@ export const appConfig = {
         { name: 'Purple', value: '#7b1fa2' }
     ],
     splash: {
-        templateDesignName: configuredTemplateFile?.replace(/\.json$/i, ''),
+        templateDesignName: configuredTemplateFile
+            ? configuredTemplateFile.replace(/\.json$/i, '')
+            : undefined,
         templateDesignJson: configuredTemplateFile
             ? templateDesignFiles[`./assets/${configuredTemplateFile}`]
             : undefined,
-        guideUrl: import.meta.env.VITE_SPLASH_GUIDE_URL || '/docs/'
+        guideUrl: __APP_BUILD_CONFIG__.splashGuideUrl || '/docs/'
     }
 } as const;

@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Application build settings now come from the git-ignored `config/app-config.json` file instead of Vite environment variables.
 - Press Delete with a design element selected to request its deletion.
 - Added a signed Length input to Point Bisector; positive lengths point inside the angle and negative lengths point outside.
 
