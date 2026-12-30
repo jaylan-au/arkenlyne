@@ -242,6 +242,17 @@ export class ExpressionBuilderModal extends Component<
                             >
                                 Save parameter
                             </button>
+                            <button
+                                type="button"
+                                class="expression-builder-cancel-parameter"
+                                onClick={() => this.setState({
+                                    isSavingAsParameter: false,
+                                    parameterName: '',
+                                    parameterError: undefined
+                                })}
+                            >
+                                Cancel
+                            </button>
                         </div>
                     )}
                     <footer class="expression-builder-actions">

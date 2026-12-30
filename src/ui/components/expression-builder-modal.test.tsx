@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ExpressionBuilderModal } from './expression-builder-modal';
+import { ModalDialog } from './modal-dialog';
 
 function findNodes(node: any, predicate: (node: any) => boolean): any[] {
     if (Array.isArray(node)) return node.flatMap(child => findNodes(child, predicate));
@@ -64,6 +65,46 @@ describe('ExpressionBuilderModal', () => {
         expect(findNodes(modal.render(), node => node.type === 'p' &&
             node.props.class === 'expression-builder-parameter-error')[0].props.children)
             .toBe('A design parameter named "existing" already exists.');
+    });
+
+    it('cancels parameter creation without closing the builder', () => {
+        const onClose = vi.fn();
+        const modal = new ExpressionBuilderModal({
+            context: { scope: [], items: [] },
+            initialExpression: '1 + 2',
+            onSave: vi.fn(),
+            onSaveAsParameter: vi.fn(),
+            onClose
+        });
+        setStateImmediately(modal);
+        modal.state = { ...modal.state, isSavingAsParameter: true, parameterName: 'draft' };
+
+        findNodes(modal.render(), node => node.type === 'button' &&
+            node.props.class === 'expression-builder-cancel-parameter')[0].props.onClick();
+
+        expect(modal.state.isSavingAsParameter).toBe(false);
+        expect(modal.state.parameterName).toBe('');
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('uses the shared Close button to dismiss the builder overlay', () => {
+        const onClose = vi.fn();
+        const modal = new ExpressionBuilderModal({
+            context: { scope: [], items: [] },
+            initialExpression: '1 + 2',
+            onSave: vi.fn(),
+            onClose
+        });
+        const dialogProps = (modal.render() as any).props;
+        const dialog = new ModalDialog(dialogProps);
+        const closeButton = findNodes(dialog.render(), node =>
+            node.type === 'button' && node.props.class === 'modal-dialog-close'
+        )[0];
+
+        expect(closeButton.props.children).toBe('Close');
+        expect(closeButton.props['aria-label']).toBe('Close');
+        closeButton.props.onClick();
+        expect(onClose).toHaveBeenCalledOnce();
     });
 
     it('does not offer parameter creation outside the inspector', () => {

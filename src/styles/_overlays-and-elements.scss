@@ -412,6 +412,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
     gap: 8px;
+    border-top: 1px solid var(--ui-surface-raised);
     padding: 10px 0;
 
     label {
@@ -442,6 +443,12 @@
         font: inherit;
         font-size: 11px;
         cursor: pointer;
+    }
+
+    .expression-builder-cancel-parameter {
+        border-color: var(--ui-border);
+        background: var(--ui-surface-raised);
+        color: var(--ui-text-primary);
     }
 
     button:disabled {

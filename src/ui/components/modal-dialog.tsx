@@ -84,7 +84,15 @@ export class ModalDialog extends Component<{
                 >
                     <header class="modal-dialog-header">
                         <h2>{this.props.title}</h2>
-                        <button type="button" onClick={this.props.onClose}>Close</button>
+                        <button
+                            type="button"
+                            class="modal-dialog-close"
+                            aria-label="Close"
+                            title="Close"
+                            onClick={this.props.onClose}
+                        >
+                            Close
+                        </button>
                     </header>
                     <div class="modal-dialog-body">{this.props.children}</div>
                 </div>
