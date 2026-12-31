@@ -24,7 +24,10 @@ body {
     background-image:
         linear-gradient(var(--design-area-grid) 1px, transparent 1px),
         linear-gradient(90deg, var(--design-area-grid) 1px, transparent 1px);
-    background-size: 24px 24px;
+    background-size: var(--design-grid-size, 24px) var(--design-grid-size, 24px);
+    background-position:
+        var(--design-grid-offset-x, 0px)
+        var(--design-grid-offset-y, 0px);
     overflow: hidden;
 }
 

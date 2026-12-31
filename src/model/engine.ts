@@ -97,6 +97,7 @@ export class PatternEngine {
     private pendingClickElementId?: string;
     private suppressNextClick = false;
     private hoveredDesignElementId: string | undefined;
+    private displayResizeObserver?: ResizeObserver;
     defaultViewBox: { x: number; y: number; width: number; height: number };
     zoomFactor: number;
     minZoom: number;
@@ -139,6 +140,12 @@ export class PatternEngine {
             .addTo(this.displayElement)
             .size("100%", "100%")
             .viewbox(this.defaultViewBox);
+        this.updateDesignGrid();
+        this.displayResizeObserver?.disconnect();
+        if (typeof ResizeObserver !== "undefined") {
+            this.displayResizeObserver = new ResizeObserver(() => this.updateDesignGrid());
+            this.displayResizeObserver.observe(this.displayElement);
+        }
         this.primaryGroup = this.canvas.group().id("primaryGroup");
         this.selectionOverlayGroup = this.canvas.group().id("selectionOverlay").attr("pointer-events", "none");
         this.previewLayer.attach(this.canvas);
@@ -156,6 +163,32 @@ export class PatternEngine {
     public clearPatternPiecePreviews(): void {
         this.previewLayer.clear();
         this.patternPiecePreviewDrag = undefined;
+    }
+
+    private updateDesignGrid(): void {
+        if (!this.displayElement?.getBoundingClientRect || !this.canvas?.viewbox) return;
+        const bounds = this.displayElement.getBoundingClientRect();
+        if (bounds.width <= 0 || bounds.height <= 0) return;
+        const viewBox = this.canvas.viewbox();
+        const transform = this.canvas.node?.getScreenCTM?.();
+        const viewScale = transform && Number.isFinite(transform.a) && Number.isFinite(transform.d)
+            ? Math.min(Math.abs(transform.a), Math.abs(transform.d))
+            : Math.min(bounds.width / viewBox.width, bounds.height / viewBox.height);
+        const originX = transform && Number.isFinite(transform.e)
+            ? transform.e - bounds.left
+            : -viewBox.x * viewScale;
+        const originY = transform && Number.isFinite(transform.f)
+            ? transform.f - bounds.top
+            : -viewBox.y * viewScale;
+        this.displayElement.style.setProperty("--design-grid-size", `${5 * viewScale}px`);
+        this.displayElement.style.setProperty(
+            "--design-grid-offset-x",
+            `${originX}px`
+        );
+        this.displayElement.style.setProperty(
+            "--design-grid-offset-y",
+            `${originY}px`
+        );
     }
 
     public renderPatternPiecePreviews(
@@ -304,6 +337,7 @@ export class PatternEngine {
                 const deltaX = (event.clientX - panGesture.x) * viewBox.width / bounds.width;
                 const deltaY = (event.clientY - panGesture.y) * viewBox.height / bounds.height;
                 this.canvas.viewbox(viewBox.x - deltaX, viewBox.y - deltaY, viewBox.width, viewBox.height);
+                this.updateDesignGrid();
                 panGesture.x = event.clientX;
                 panGesture.y = event.clientY;
                 return;
@@ -434,6 +468,7 @@ export class PatternEngine {
                 nextWidth,
                 nextHeight
             );
+            this.updateDesignGrid();
         }, { passive: false });
 
         svgElement.addEventListener("click", (event: MouseEvent) => this.designElementClick(event));
@@ -1808,6 +1843,7 @@ export class PatternEngine {
         else height = width / viewportAspect;
 
         this.canvas.viewbox(centerX - width / 2, centerY - height / 2, width, height);
+        this.updateDesignGrid();
         return true;
     }
 
@@ -1869,6 +1905,7 @@ export class PatternEngine {
         this.selectionOverlayGroup?.clear();
         this.renderedElementGroups.clear();
         this.canvas.viewbox(this.defaultViewBox);
+        this.updateDesignGrid();
         for (const element of designFile.designElements) {
             element.executeOrderedUpdate(false);
             this.renderDesignElement(element);

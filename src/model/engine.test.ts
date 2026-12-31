@@ -14,6 +14,26 @@ describe('PatternEngine viewport defaults', () => {
     it('centers the coordinate origin in the initial canvas view', () => {
         expect(A4_VIEW_BOX).toEqual({ x: -105, y: -148.5, width: 210, height: 297 });
     });
+
+    it('keeps the 5 mm grid spacing aligned with the current view box', () => {
+        const setProperty = vi.fn();
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.displayElement = {
+            getBoundingClientRect: () => ({ left: 100, top: 50, width: 800, height: 600 }),
+            style: { setProperty }
+        } as any;
+        engine.defaultViewBox = { x: 0, y: 0, width: 200, height: 100 };
+        engine.canvas = {
+            node: { getScreenCTM: () => ({ a: 8, d: 8, e: 500, f: 300 }) },
+            viewbox: () => ({ x: 50, y: 25, width: 100, height: 50 })
+        } as any;
+
+        (engine as any).updateDesignGrid();
+
+        expect(setProperty).toHaveBeenCalledWith('--design-grid-size', '40px');
+        expect(setProperty).toHaveBeenCalledWith('--design-grid-offset-x', '400px');
+        expect(setProperty).toHaveBeenCalledWith('--design-grid-offset-y', '250px');
+    });
 });
 
 describe('Generated design names', () => {

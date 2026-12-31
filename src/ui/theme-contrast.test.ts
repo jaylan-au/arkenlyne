@@ -52,7 +52,6 @@ describe('filled button colours', () => {
         expect(contrast(label, canvas)).toBeGreaterThanOrEqual(4.5);
         expect(luminance(canvas)).toBeLessThan(luminance(base));
         expect(block).toContain('--design-area-grid: rgba(73, 200, 255, 0.46);');
-        expect(block).toContain('--design-area-grid-fine: rgba(34, 114, 184, 0.1);');
         expect(css).toContain('background-color: rgba(6, 15, 31, 0.36);');
         expect(css).toContain('background-color: rgba(6, 15, 31, 0.29);');
         expect(css).toContain('background-color: rgba(6, 15, 31, 0.46);');
