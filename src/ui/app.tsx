@@ -215,13 +215,12 @@ export class App extends Component<
         const isUndoRedoShortcut = appConfig.features.undoRedo.enabled &&
             (this.state.currentPath === '/' || this.state.currentPath === '/design') &&
             !this.state.showSplash && !this.state.commandLineOpen &&
-            (event.key.toLowerCase() === 'z' || (!isMac && event.key.toLowerCase() === 'y')) &&
+            (event.key.toLowerCase() === 'z' || event.key.toLowerCase() === 'y') &&
             (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
-            !event.altKey && !event.repeat && !this.isEditableTarget(event.target) &&
+            !event.altKey && !event.shiftKey && !event.repeat && !this.isEditableTarget(event.target) &&
             !this.isUndoRedoInteractionActive();
         if (isUndoRedoShortcut) {
-            const isRedo = event.key.toLowerCase() === 'y' ||
-                (event.key.toLowerCase() === 'z' && event.shiftKey);
+            const isRedo = event.key.toLowerCase() === 'y';
             const state = this.props.patternEngine.getUndoRedoState();
             if (isRedo ? state.redoAvailable : state.undoAvailable) {
                 event.preventDefault();

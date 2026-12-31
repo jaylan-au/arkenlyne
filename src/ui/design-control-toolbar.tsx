@@ -317,7 +317,7 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                     type="button"
                                     class="design-control-toolbar-history-button"
                                     aria-label="Redo"
-                                    title={this.props.undoRedoDisabledReason ?? 'Redo (Ctrl+Shift+Z / Cmd+Shift+Z)'}
+                                    title={this.props.undoRedoDisabledReason ?? 'Redo (Ctrl+Y / Cmd+Y)'}
                                     disabled={!this.props.redoAvailable}
                                     onClick={this.props.onRedo}
                                 >Redo</button>

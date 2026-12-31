@@ -181,7 +181,7 @@ describe('command line keyboard shortcut', () => {
             return new App({ patternEngine: engine });
         };
 
-        it('handles Ctrl+Z and Ctrl+Shift+Z outside editable controls', () => {
+        it('handles Ctrl+Z and Ctrl+Y outside editable controls', () => {
             const app = createApp() as any;
             const undoEvent = {
                 key: 'z', code: 'KeyZ', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
@@ -191,10 +191,56 @@ describe('command line keyboard shortcut', () => {
             expect((app.props.patternEngine as PatternEngine).undo).toHaveBeenCalledOnce();
             expect(undoEvent.preventDefault).toHaveBeenCalledOnce();
 
-            const redoEvent = { ...undoEvent, shiftKey: true, preventDefault: vi.fn() } as KeyboardEvent;
+            const redoYEvent = {
+                ...undoEvent, key: 'y', code: 'KeyY', preventDefault: vi.fn()
+            } as KeyboardEvent;
+            app.handleWindowKeyDown(redoYEvent);
+            expect((app.props.patternEngine as PatternEngine).redo).toHaveBeenCalledOnce();
+            expect(redoYEvent.preventDefault).toHaveBeenCalledOnce();
+
+            const shiftZEvent = {
+                ...undoEvent, shiftKey: true, preventDefault: vi.fn()
+            } as KeyboardEvent;
+            app.handleWindowKeyDown(shiftZEvent);
+            expect((app.props.patternEngine as PatternEngine).undo).toHaveBeenCalledOnce();
+            expect((app.props.patternEngine as PatternEngine).redo).toHaveBeenCalledOnce();
+            expect(shiftZEvent.preventDefault).not.toHaveBeenCalled();
+        });
+
+        it('handles Command+Z and Command+Y on macOS', () => {
+            const app = createApp() as any;
+            vi.stubGlobal('navigator', { platform: 'MacIntel' });
+            const undoEvent = {
+                key: 'z', code: 'KeyZ', ctrlKey: false, metaKey: true, shiftKey: false, altKey: false,
+                repeat: false, target: null, preventDefault: vi.fn()
+            } as unknown as KeyboardEvent;
+            app.handleWindowKeyDown(undoEvent);
+            expect((app.props.patternEngine as PatternEngine).undo).toHaveBeenCalledOnce();
+            expect(undoEvent.preventDefault).toHaveBeenCalledOnce();
+
+            const redoEvent = { ...undoEvent, key: 'y', code: 'KeyY', preventDefault: vi.fn() } as KeyboardEvent;
             app.handleWindowKeyDown(redoEvent);
             expect((app.props.patternEngine as PatternEngine).redo).toHaveBeenCalledOnce();
             expect(redoEvent.preventDefault).toHaveBeenCalledOnce();
+        });
+
+        it('does not consume undo or redo shortcuts when the action is unavailable', () => {
+            const app = createApp() as any;
+            const engine = app.props.patternEngine as PatternEngine;
+            engine.getUndoRedoState = vi.fn(() => ({ undoAvailable: false, redoAvailable: false }));
+            const undoEvent = {
+                key: 'z', code: 'KeyZ', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false,
+                repeat: false, target: null, preventDefault: vi.fn()
+            } as unknown as KeyboardEvent;
+            const redoEvent = { ...undoEvent, key: 'y', code: 'KeyY', preventDefault: vi.fn() } as KeyboardEvent;
+
+            app.handleWindowKeyDown(undoEvent);
+            app.handleWindowKeyDown(redoEvent);
+
+            expect(engine.undo).not.toHaveBeenCalled();
+            expect(engine.redo).not.toHaveBeenCalled();
+            expect(undoEvent.preventDefault).not.toHaveBeenCalled();
+            expect(redoEvent.preventDefault).not.toHaveBeenCalled();
         });
 
         it('leaves native editable-field undo untouched', () => {
