@@ -7,7 +7,7 @@ import { ToolOffsetPolyLine } from "./offset-tools";
 import { ToolPointAbsolute } from "./point-tools";
 import { ToolCatmullRomSpline } from "./spline-tools";
 import { ToolStitchingMarkPolyline } from "./stitching-tools";
-import { ReferencePoint2D, StitchingMarksPath2D } from "./shapes";
+import { CatmullRomSpline2D, ReferencePoint2D, StitchingMarksPath2D } from "./shapes";
 import { ValueExpression } from "./value-expression";
 
 function createSources(length: number): ReferencePoint2D[] {
@@ -30,6 +30,28 @@ function executeTool(parameters: Record<string, any>) {
 }
 
 describe("ToolStitchingMarkPolyline", () => {
+    it("creates stitching marks along an approximated spline source", () => {
+        const source = new DrawnDesignElement({ id: "spline-source" });
+        source.outputShape = new CatmullRomSpline2D([
+            new Point2D(0, 0),
+            new Point2D(5, 8),
+            new Point2D(10, 0)
+        ], 0.5);
+        const shape = new ToolStitchingMarkPolyline("TSMP").execute(
+            new DrawnDesignElement({ id: "stitching" }),
+            {
+                Sources: [source],
+                Centroid: new ReferencePoint2D(new Point2D(0, 10)),
+                Offset: 0,
+                Closed: false,
+                StitchMarkPitch: 2
+            }
+        ) as StitchingMarksPath2D;
+
+        expect(shape.pathLength).toBeGreaterThan(10);
+        expect(shape.markCenters.length).toBeGreaterThan(1);
+    });
+
     it("places round mark subpaths at the requested pitch and defaults", () => {
         const tool = new ToolStitchingMarkPolyline("TSMP");
         const { element, shape } = executeTool({});

@@ -3,7 +3,7 @@ import { DrawnDesignElement, DrawingToolParameter, DesignBoard, DesignFile, Desi
 import { ToolLineSegment, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtAngleAndDistance, ToolPointAtAngleAndDistanceFromLine, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointBisector, ToolPointDeltaXY, ToolPointIntersectionOfLines, ToolPointIntersectionXY, ToolPointTangentToArcEnd, ToolTranslatedCopy } from './tools';
 import { ValueExpression } from './value-expression';
 import { GeometryUtils, Point2D } from './geometry';
-import { Arc2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
+import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, Text2D } from './shapes';
 import { ToolArcBetweenPointsWithHeight, ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolArcWaveBetweenPoints, ToolCubicBezier, ToolFilletBetweenLines, ToolOffsetPolyLine } from './tools';
 import { restoreOutputShape, serializeOutputShape } from './model-serialization';
 import { ToolTextAtPoint, ToolPrintedMarkerPoint } from './annotation-tools';
@@ -1203,6 +1203,55 @@ describe('ToolArcFrom3Points', () => {
 });
 
 describe('ToolOffsetPolyLine', () => {
+    it('uses a polyline source path and preserves its explicit corners', () => {
+        const source = new DrawnDesignElement({ id: 'source-path' });
+        source.outputShape = new Polyline2D(
+            new Point2D(0, 0),
+            new Point2D(10, 10),
+            [
+                new Line2D(new Point2D(0, 0), new Point2D(10, 0)),
+                new Line2D(new Point2D(10, 0), new Point2D(10, 10))
+            ]
+        );
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'offset-path' }), {
+            Sources: [source],
+            Centroid: new ReferencePoint2D(new Point2D(0, 5)),
+            Offset: 1,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 0,
+            Closed: false
+        }) as Polyline2D;
+
+        expect(output.segments).toHaveLength(2);
+        expect(output.start).toEqual(new Point2D(0, 1));
+        expect(output.end).toEqual(new Point2D(9, 10));
+    });
+
+    it('approximates spline sources with seam-allowance curve sampling', () => {
+        const source = new DrawnDesignElement({ id: 'source-spline' });
+        const spline = new CatmullRomSpline2D([
+            new Point2D(0, 0),
+            new Point2D(5, 8),
+            new Point2D(10, 0)
+        ], 0.5);
+        source.outputShape = spline;
+        const output = new ToolOffsetPolyLine('TOPL').execute(new DrawnDesignElement({ id: 'offset-spline' }), {
+            Sources: [source],
+            Centroid: new ReferencePoint2D(new Point2D(0, 10)),
+            Offset: 0,
+            StartOffset: 0,
+            EndOffset: 0,
+            CornerRadius: 2,
+            Closed: false
+        }) as Polyline2D;
+
+        expect(output.start).toEqual(new Point2D(0, 0));
+        expect(output.end).toEqual(new Point2D(10, 0));
+        expect(output.segments.length).toBeGreaterThan(spline.segments.length);
+        expect(output.segments.every(segment => segment instanceof Line2D)).toBe(true);
+    });
+
     it('offsets line segments toward the centroid and trims by path distance', () => {
         const sourcePoint = (id: string, x: number, y: number) => {
             const element = new DrawnDesignElement({ id });

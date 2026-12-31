@@ -1,13 +1,59 @@
 import { DrawingTool, DrawingToolLocalError, DrawingToolParameter, ToolInputParameterType, DrawnDesignElement } from "./model";
-import { Shape2D, ReferencePoint2D, Arc2D, Line2D, Polyline2D } from "./shapes";
+import { appendPoint, sampleCubicBezier } from "./path-approximation";
+import {
+    Shape2D,
+    ReferencePoint2D,
+    Arc2D,
+    Line2D,
+    Polyline2D,
+    CubicBezier2D,
+    CatmullRomSpline2D,
+    StitchingMarksPath2D,
+    isBezierPathShape
+} from "./shapes";
 import { Point2D } from "./geometry";
 
+type CurvePath2D = CubicBezier2D | CatmullRomSpline2D;
+
+function getSourceShape(source: unknown): unknown {
+    return source instanceof DrawnDesignElement ? source.outputShape : source;
+}
+
+function isCurvePath(shape: unknown): shape is CurvePath2D {
+    return isBezierPathShape(shape);
+}
+
+function isPolylinePath(shape: unknown): shape is Polyline2D {
+    return shape instanceof Polyline2D && !(shape instanceof StitchingMarksPath2D);
+}
+
+function sampleCurvePath(shape: CurvePath2D): Point2D[] {
+    const points: Point2D[] = [];
+    appendPoint(points, shape.start);
+    if (shape instanceof CubicBezier2D) {
+        sampleCubicBezier(shape, points);
+    } else {
+        shape.segments.forEach(segment => sampleCubicBezier(segment, points));
+    }
+    return points;
+}
+
+function isFinitePolylinePath(shape: Polyline2D): boolean {
+    const finitePoint = (point: Point2D) => Number.isFinite(point.x) && Number.isFinite(point.y);
+    return finitePoint(shape.start) && finitePoint(shape.end) && shape.segments.length > 0 &&
+        shape.segments.every(segment => segment instanceof Line2D
+            ? finitePoint(segment.start) && finitePoint(segment.end)
+            : finitePoint(segment.center) && Number.isFinite(segment.radius) &&
+                Number.isFinite(segment.startAngleD) && Number.isFinite(segment.endAngleD));
+}
+
 export function validatePolylineSources(sources: unknown): string | undefined {
-    if (!Array.isArray(sources)) return "Ordered base points or arcs are required.";
+    if (!Array.isArray(sources)) return "Ordered base points, arcs, or paths are required.";
     const points: Point2D[] = [];
     let hasArc = false;
+    let hasPath = false;
     for (const source of sources) {
-        const shape = source instanceof DrawnDesignElement ? source.outputShape : source;
+        const shape = getSourceShape(source);
         if (shape instanceof ReferencePoint2D) {
             if (!Number.isFinite(shape.point.x) || !Number.isFinite(shape.point.y)) {
                 return "Base reference point coordinates must be finite.";
@@ -15,11 +61,22 @@ export function validatePolylineSources(sources: unknown): string | undefined {
             points.push(shape.point);
         } else if (shape instanceof Arc2D && !shape.isFullCircle) {
             hasArc = true;
+        } else if (isPolylinePath(shape)) {
+            if (!isFinitePolylinePath(shape)) return "Base polyline coordinates must be finite and contain at least one segment.";
+            hasPath = true;
+        } else if (isCurvePath(shape)) {
+            const sampledPoints = sampleCurvePath(shape);
+            if (sampledPoints.length < 2 || sampledPoints.some(point =>
+                !Number.isFinite(point.x) || !Number.isFinite(point.y)
+            )) {
+                return "Base curve coordinates must be finite and contain at least one segment.";
+            }
+            hasPath = true;
         } else {
-            return "Base elements must be reference points or non-full-circle arcs.";
+            return "Base elements must be reference points, non-full-circle arcs, polylines, or Bézier paths.";
         }
     }
-    if (hasArc) return undefined;
+    if (hasArc || hasPath) return undefined;
     const hasDistinctPoints = points.some((point, index) =>
         points.slice(index + 1).some(other => Math.hypot(point.x - other.x, point.y - other.y) > 1e-8)
     );
@@ -30,10 +87,10 @@ export class ToolOffsetPolyLine extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
         this.name = "Offset Polyline";
-        this.description = "Creates an offset path from ordered reference points and arcs.";
+        this.description = "Creates an offset path from ordered reference points, arcs, polylines, and Bézier paths.";
         this.icon = "icon-offset-polyline";
         this.category = "Paths";
-        this.addDesignElementsParameter("Sources", "Base Points and Arcs");
+        this.addDesignElementsParameter("Sources", "Base Points, Arcs, and Paths");
         this.addReferencePointParameter("Centroid", "Offset Direction Point");
         this.addDrawingToolParameter(new DrawingToolParameter({
             id: "Offset",
@@ -101,9 +158,11 @@ export class ToolOffsetPolyLine extends DrawingTool {
         }
 
         const baseSegments: (Line2D | Arc2D)[] = [];
-        const baseSegmentKinds: ('point-line' | 'connector' | 'arc')[] = [];
+        const baseSegmentKinds: ('point-line' | 'connector' | 'arc' | 'sampled-curve')[] = [];
+        const baseSegmentGroups: (number | undefined)[] = [];
         let currentPoint: Point2D | undefined;
         let currentPointFromReferencePoint = false;
+        let nextCurveGroup = 0;
         const arcEndpoints = (arc: Arc2D) => {
             const startRadians = arc.startAngleD * Math.PI / 180;
             const endRadians = arc.endAngleD * Math.PI / 180;
@@ -125,32 +184,82 @@ export class ToolOffsetPolyLine extends DrawingTool {
                 } else if (Math.hypot(point.x - currentPoint.x, point.y - currentPoint.y) > 1e-8) {
                     baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), Point2D.fromPoint2D(point)));
                     baseSegmentKinds.push(currentPointFromReferencePoint ? 'point-line' : 'connector');
+                    baseSegmentGroups.push(undefined);
                     currentPoint = Point2D.fromPoint2D(point);
                 }
                 currentPointFromReferencePoint = true;
                 continue;
             }
-            if (!(shape instanceof Arc2D) || shape.isFullCircle) {
-                throw new Error("Base elements must be reference points or non-full-circle arcs.");
+            if (shape instanceof Arc2D && !shape.isFullCircle) {
+                const endpoints = arcEndpoints(shape);
+                const reverse = currentPoint !== undefined &&
+                    Math.hypot(currentPoint.x - endpoints.end.x, currentPoint.y - endpoints.end.y) <
+                    Math.hypot(currentPoint.x - endpoints.start.x, currentPoint.y - endpoints.start.y);
+                const orientedArc = reverse
+                    ? new Arc2D(shape.center, shape.radius, shape.endAngleD, shape.startAngleD, shape.sweepDirection === 1 ? -1 : 1)
+                    : new Arc2D(shape.center, shape.radius, shape.startAngleD, shape.endAngleD, shape.sweepDirection);
+                const orientedEndpoints = reverse
+                    ? { start: endpoints.end, end: endpoints.start }
+                    : endpoints;
+                if (currentPoint && Math.hypot(currentPoint.x - orientedEndpoints.start.x, currentPoint.y - orientedEndpoints.start.y) > 1e-8) {
+                    baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), orientedEndpoints.start));
+                    baseSegmentKinds.push('connector');
+                    baseSegmentGroups.push(undefined);
+                }
+                baseSegments.push(orientedArc);
+                baseSegmentKinds.push('arc');
+                baseSegmentGroups.push(undefined);
+                currentPoint = orientedEndpoints.end;
+                currentPointFromReferencePoint = false;
+                continue;
             }
-            const endpoints = arcEndpoints(shape);
-            const reverse = currentPoint !== undefined &&
-                Math.hypot(currentPoint.x - endpoints.end.x, currentPoint.y - endpoints.end.y) <
-                Math.hypot(currentPoint.x - endpoints.start.x, currentPoint.y - endpoints.start.y);
-            const orientedArc = reverse
-                ? new Arc2D(shape.center, shape.radius, shape.endAngleD, shape.startAngleD, shape.sweepDirection === 1 ? -1 : 1)
-                : new Arc2D(shape.center, shape.radius, shape.startAngleD, shape.endAngleD, shape.sweepDirection);
-            const orientedEndpoints = reverse
-                ? { start: endpoints.end, end: endpoints.start }
-                : endpoints;
-            if (currentPoint && Math.hypot(currentPoint.x - orientedEndpoints.start.x, currentPoint.y - orientedEndpoints.start.y) > 1e-8) {
-                baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), orientedEndpoints.start));
-                baseSegmentKinds.push('connector');
+
+            if (isPolylinePath(shape)) {
+                const reverse = currentPoint !== undefined &&
+                    Math.hypot(currentPoint.x - shape.end.x, currentPoint.y - shape.end.y) <
+                    Math.hypot(currentPoint.x - shape.start.x, currentPoint.y - shape.start.y);
+                const orientedPath = reverse ? shape.reversed() : shape;
+                for (const segment of orientedPath.segments) {
+                    const start = segment instanceof Line2D ? segment.start : arcEndpoints(segment).start;
+                    const end = segment instanceof Line2D ? segment.end : arcEndpoints(segment).end;
+                    if (currentPoint && Math.hypot(currentPoint.x - start.x, currentPoint.y - start.y) > 1e-8) {
+                        baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), Point2D.fromPoint2D(start)));
+                        baseSegmentKinds.push('connector');
+                        baseSegmentGroups.push(undefined);
+                    }
+                    baseSegments.push(segment);
+                    baseSegmentKinds.push(segment instanceof Line2D ? 'point-line' : 'arc');
+                    baseSegmentGroups.push(undefined);
+                    currentPoint = Point2D.fromPoint2D(end);
+                }
+                currentPointFromReferencePoint = false;
+                continue;
             }
-            baseSegments.push(orientedArc);
-            baseSegmentKinds.push('arc');
-            currentPoint = orientedEndpoints.end;
-            currentPointFromReferencePoint = false;
+
+            if (isCurvePath(shape)) {
+                const reverse = currentPoint !== undefined &&
+                    Math.hypot(currentPoint.x - shape.end.x, currentPoint.y - shape.end.y) <
+                    Math.hypot(currentPoint.x - shape.start.x, currentPoint.y - shape.start.y);
+                const orientedPath = reverse ? shape.reversed() : shape;
+                const points = sampleCurvePath(orientedPath);
+                if (currentPoint && Math.hypot(currentPoint.x - points[0].x, currentPoint.y - points[0].y) > 1e-8) {
+                    baseSegments.push(new Line2D(Point2D.fromPoint2D(currentPoint), Point2D.fromPoint2D(points[0])));
+                    baseSegmentKinds.push('connector');
+                    baseSegmentGroups.push(undefined);
+                } else if (!currentPoint) {
+                    currentPoint = Point2D.fromPoint2D(points[0]);
+                }
+                const group = nextCurveGroup++;
+                for (let index = 1; index < points.length; index++) {
+                    baseSegments.push(new Line2D(points[index - 1], points[index]));
+                    baseSegmentKinds.push('sampled-curve');
+                    baseSegmentGroups.push(group);
+                }
+                currentPoint = Point2D.fromPoint2D(points[points.length - 1]);
+                currentPointFromReferencePoint = false;
+                continue;
+            }
+            throw new Error("Base elements must be reference points, non-full-circle arcs, polylines, or Bézier paths.");
         }
 
         if (baseSegments.length === 0) {
@@ -167,6 +276,7 @@ export class ToolOffsetPolyLine extends DrawingTool {
             if (Math.hypot(first.x - last.x, first.y - last.y) > 1e-8) {
                 baseSegments.push(new Line2D(last, first));
                 baseSegmentKinds.push('connector');
+                baseSegmentGroups.push(undefined);
             }
         }
 
@@ -424,11 +534,15 @@ export class ToolOffsetPolyLine extends DrawingTool {
             const second = offsetSegments[nextIndex];
             const firstKind = baseSegmentKinds[index];
             const secondKind = baseSegmentKinds[nextIndex];
+            const sameSampledCurve = firstKind === 'sampled-curve' && secondKind === 'sampled-curve' &&
+                baseSegmentGroups[index] === baseSegmentGroups[nextIndex];
             const pointSideJoin = (firstKind === 'connector' && secondKind === 'point-line') ||
                 (firstKind === 'point-line' && secondKind === 'connector');
             let build: (radius: number) => CornerGeometry | undefined;
             if (first instanceof Line2D && second instanceof Line2D &&
-                ((firstKind === 'point-line' && secondKind === 'point-line') || pointSideJoin || closed)) {
+                !sameSampledCurve &&
+                ((firstKind === 'point-line' && secondKind === 'point-line') || pointSideJoin || closed ||
+                    firstKind === 'sampled-curve' || secondKind === 'sampled-curve')) {
                 build = radius => makeLineLineCorner(first, second, radius);
             } else if (first instanceof Line2D && second instanceof Arc2D) {
                 build = radius => makeLineArcCorner(first, second, true, radius);

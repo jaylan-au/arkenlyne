@@ -1,4 +1,4 @@
-The source elements are ordered reference points and/or arcs. Positive and negative offsets follow the same direction-point convention as Offset Polyline.
+The source elements can be ordered reference points, arcs, polyline paths, cubic Bézier paths, or Catmull-Rom splines. Positive and negative offsets follow the same direction-point convention as Offset Polyline. Bézier and spline curves use the same 0.05 mm approximation tolerance and maximum subdivision depth of 12 as pattern-piece seam allowances.
 
 With **Stitch Pitch as Count** off, `StitchMarkPitch` is the center-to-center spacing in millimeters. `GapFirst` places the first mark one pitch from the path start.
 
