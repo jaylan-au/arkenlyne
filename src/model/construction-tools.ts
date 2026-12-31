@@ -8,7 +8,7 @@ import {
 } from "./model";
 import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, Shape2D } from "./shapes";
 
-const constructionTypes = ["Slot", "Tab", "English Point"] as const;
+const constructionTypes = ["Slot", "Tab", "English Point", "V Notch"] as const;
 type ConstructionType = typeof constructionTypes[number];
 
 type RoundedCorner = {
@@ -149,14 +149,14 @@ export class ToolStandardConstructionShape extends DrawingTool {
     constructor(id: string, init?: Partial<DrawingTool>) {
         super(id, init);
         this.name = "Standard Construction Shape";
-        this.description = "Creates a slot, tab, or English Point as a polyline.";
+        this.description = "Creates a slot, tab, English Point, or V Notch as a polyline.";
         this.icon = "icon-standard-construction-shape";
         this.category = "Paths";
         this.addReferencePointParameter("At", "At");
         for (const [id, name, defaultValue, description] of [
             ["Width", "Width", 10, "Overall width of the shape"],
-            ["Height", "Height", 20, "Overall height for Slot and Tab; ignored for English Point"],
-            ["CornerRadius", "Corner Radius", 0, "Corner rounding for Slot and Tab; ignored for English Point"],
+            ["Height", "Height", 20, "Overall height for Slot and Tab; apex height for V Notch; ignored for English Point"],
+            ["CornerRadius", "Corner Radius", 0, "Corner rounding for Slot, Tab, and V Notch; ignored for English Point"],
             ["Rotation", "Rotation", 0, "Rotation in degrees, following the app's rotation convention"]
         ] as const) {
             this.addDrawingToolParameter(new DrawingToolParameter({
@@ -202,7 +202,7 @@ export class ToolStandardConstructionShape extends DrawingTool {
             (type !== "English Point" &&
                 (!Number.isFinite(height) || !Number.isFinite(cornerRadius) || height <= 0 || cornerRadius < 0))) {
             throw new DrawingToolLocalError(
-                "The reference point and rotation must be finite; width must be positive, and Slot/Tab require a positive height and non-negative corner radius."
+                "The reference point and rotation must be finite; width must be positive, and Slot/Tab/V Notch require a positive height and non-negative corner radius."
             );
         }
 
@@ -237,6 +237,14 @@ export class ToolStandardConstructionShape extends DrawingTool {
                     new Arc2D(right, width, 180, 240),
                     new Arc2D(left, width, -60, 0)
                 ]);
+                break;
+            }
+            case "V Notch": {
+                localShape = createConstructionPolyline([
+                    new Point2D(-halfWidth, 0),
+                    new Point2D(0, -height),
+                    new Point2D(halfWidth, 0)
+                ], false, cornerRadius);
                 break;
             }
         }

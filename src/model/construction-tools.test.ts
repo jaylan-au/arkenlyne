@@ -30,7 +30,7 @@ describe("ToolStandardConstructionShape", () => {
         expect(parameters.find(parameter => parameter.id === "Type")).toMatchObject({
             inputType: ToolInputParameterType.SELECT,
             defaultValue: "Slot",
-            options: ["Slot", "Tab", "English Point"],
+            options: ["Slot", "Tab", "English Point", "V Notch"],
             acceptsExpression: false
         });
         expect(parameters.map(parameter => parameter.defaultValue)).toEqual([
@@ -93,6 +93,38 @@ describe("ToolStandardConstructionShape", () => {
         expect(leftEndpoints.end.y).toBeCloseTo(40 - Math.sqrt(3) * 5);
         expect(rightEndpoints.start).toMatchObject(leftEndpoints.end);
         expect(rightEndpoints.end).toEqual(output.end);
+    });
+
+    it("creates a V Notch from the base midpoint to the height-defined apex", () => {
+        const { element, output } = createToolElement({ Type: "V Notch" });
+
+        expect(output.start).toEqual(new Point2D(25, 40));
+        expect(output.end).toEqual(new Point2D(35, 40));
+        expect(output.segments).toHaveLength(2);
+        expect(output.segments.every(segment => segment instanceof Line2D)).toBe(true);
+        expect(output.segments.map(segment => (segment as Line2D).end)).toEqual([
+            new Point2D(30, 20),
+            new Point2D(35, 40)
+        ]);
+        expect(output.getBoundingBox()).toMatchObject({
+            min: new Point2D(25, 20),
+            max: new Point2D(35, 40)
+        });
+        expect(element.getReferencePoint()).toEqual(new Point2D(30, 40));
+    });
+
+    it("rounds the V Notch apex when corner radius is positive", () => {
+        const { output } = createToolElement({ Type: "V Notch", CornerRadius: 2 });
+
+        expect(output.segments).toHaveLength(3);
+        expect(output.segments[0]).toBeInstanceOf(Line2D);
+        expect(output.segments[1]).toBeInstanceOf(Arc2D);
+        expect(output.segments[2]).toBeInstanceOf(Line2D);
+        expect((output.segments[1] as Arc2D).radius).toBe(2);
+        const bounds = output.getBoundingBox();
+        expect(bounds.min.x).toBe(25);
+        expect(bounds.min.y).toBeGreaterThan(20);
+        expect(bounds.max).toEqual(new Point2D(35, 40));
     });
 
     it("rotates clockwise around the supplied point using the app transform convention", () => {

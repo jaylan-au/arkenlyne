@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added the Standard Construction Shape tool for creating slot, tab, and English Point polylines.
+- Added the Standard Construction Shape tool for creating slot, tab, English Point, and V Notch polylines.
 - Added in-memory undo and redo for Design element creation/deletion, with grouped transforms, dependency-safe replay, configurable history limits, and Ctrl/Cmd keyboard shortcuts.
 - Stitching mark polylines expose their path length and stitch count to expressions, and can distribute a requested stitch count evenly along a path.
 - The Expression Builder can save an expression as a new design parameter and use it in the selected element input.
