@@ -28,6 +28,7 @@ export interface DesignSettingsData {
         layoutAlgorithm: PatternPrintLayoutAlgorithm;
         packingGapMm: number;
         printPieceCopies: boolean;
+        printPieceNames: boolean;
         allowLargePatternPieceGaps: boolean;
     };
     styles: { styleName: string; lineColor: string; lineWidth: number; dashStyle: string }[];
@@ -172,6 +173,9 @@ export function parseDesignSettings(json: string): DesignSettingsData {
             layoutAlgorithm: requiredChoice(printed.layoutAlgorithm, 'printedOutputOptions.layoutAlgorithm', layoutAlgorithms),
             packingGapMm: requiredNumber(printed.packingGapMm, 'printedOutputOptions.packingGapMm', 0),
             printPieceCopies: requiredBoolean(printed.printPieceCopies, 'printedOutputOptions.printPieceCopies'),
+            printPieceNames: printed.printPieceNames === undefined
+                ? true
+                : requiredBoolean(printed.printPieceNames, 'printedOutputOptions.printPieceNames'),
             allowLargePatternPieceGaps: requiredBoolean(printed.allowLargePatternPieceGaps, 'printedOutputOptions.allowLargePatternPieceGaps')
         },
         styles,

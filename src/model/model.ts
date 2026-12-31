@@ -60,10 +60,12 @@ export class PrintedOutputOptions {
     layoutAlgorithm: PatternPrintLayoutAlgorithm = 'maxrects';
     packingGapMm = 5;
     printPieceCopies = true;
+    printPieceNames = true;
     allowLargePatternPieceGaps = true;
 
     constructor(init?: Partial<PrintedOutputOptions>) {
         Object.assign(this, init);
+        this.printPieceNames = init?.printPieceNames ?? true;
         this.margins = {
             top: 10,
             bottom: 10,

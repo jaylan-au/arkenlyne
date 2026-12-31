@@ -1,5 +1,5 @@
 import { DesignStyle, FontFaceProperties, PatternPieceElement, PrintedOutputOptions } from './model';
-import { getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
+import { getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg, renderPatternPieceNameLabelSvg } from './pattern-piece-export';
 import {
     PatternPrintLayout,
     PRINT_PAGE_CALIBRATION_GUTTER_MM
@@ -51,7 +51,8 @@ function renderPlacedPiece(
     placement: PatternPrintLayout['placements'][number],
     transform: string,
     styles: DesignStyle[],
-    textElementFontFormat?: FontFaceProperties
+    textElementFontFormat?: FontFaceProperties,
+    printPieceNames = true
 ): string {
     const paths = getPatternPiecePreviewPaths(piece, styles);
     if (paths.seamAllowanceError) throw new Error(paths.seamAllowanceError);
@@ -59,7 +60,10 @@ function renderPlacedPiece(
     const features = paths.features.map(feature => {
         return renderPatternPieceFeatureSvg(feature, textElementFontFormat);
     }).join('');
-    return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}</g>`;
+    const nameLabel = printPieceNames
+        ? renderPatternPieceNameLabelSvg(piece, textElementFontFormat)
+        : '';
+    return `<g transform="${transform}" data-piece-id="${escapeXml(piece.id)}" data-copy-index="${placement.copyIndex}" data-rotation="${placement.rotation}">${boundary}${features}${nameLabel}</g>`;
 }
 
 function renderCompactSheet(
@@ -78,7 +82,7 @@ function renderCompactSheet(
         const y = options.margins.top + fragment.y + COMPACT_HEADER_MM;
         const clipId = `fragment-${fragmentIndex}`;
         const transform = `translate(${format(x - placement.x - fragment.sourceX)} ${format(y - placement.y - fragment.sourceY)}) ${getFullLayoutPlacementTransform(placement)}`;
-        const content = renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat);
+        const content = renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat, options.printPieceNames !== false);
         const label = `${piece.name || 'Untitled piece'} (copy ${placement.copyIndex}) ${fragment.index + 1}/${fragment.count}` +
             [fragment.previousJoin, fragment.nextJoin].filter(join => join !== undefined).map(join => ` J${join}`).join('');
         const verticalLabel = placement.height > placement.width;
@@ -126,7 +130,8 @@ export function exportPatternPrintLayoutSvg(
     pieces: PatternPieceElement[],
     layout: PatternPrintLayout,
     styles: DesignStyle[] = [],
-    textElementFontFormat?: FontFaceProperties
+    textElementFontFormat?: FontFaceProperties,
+    printPieceNames = true
 ): string {
     if (!layout.placements.length || layout.layoutWidthMm <= 0 || layout.layoutHeightMm <= 0) {
         throw new Error('There are no packed pieces to export.');
@@ -135,7 +140,14 @@ export function exportPatternPrintLayoutSvg(
     const contents = layout.placements.map(placement => {
         const piece = piecesById.get(placement.pieceId);
         if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
-        return renderPlacedPiece(piece, placement, getFullLayoutPlacementTransform(placement), styles, textElementFontFormat);
+        return renderPlacedPiece(
+            piece,
+            placement,
+            getFullLayoutPlacementTransform(placement),
+            styles,
+            textElementFontFormat,
+            printPieceNames
+        );
     }).join('');
     const width = format(layout.layoutWidthMm);
     const height = format(layout.layoutHeightMm);
@@ -164,7 +176,14 @@ export function exportPatternPrintPageSvgs(
                 const piece = piecesById.get(placement.pieceId);
                 if (!piece) throw new Error(`Missing pattern piece "${placement.pieceId}" in print layout.`);
                 const transform = getPlacementTransform(placement, options, tileX, tileY);
-                return renderPlacedPiece(piece, placement, transform, styles, textElementFontFormat);
+                return renderPlacedPiece(
+                    piece,
+                    placement,
+                    transform,
+                    styles,
+                    textElementFontFormat,
+                    options.printPieceNames !== false
+                );
             }).join('');
 
             const pageNumber = sheetIndex + 1;

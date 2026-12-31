@@ -152,7 +152,8 @@ export class PatternPrintPage extends Component<
                 this.getPieces(),
                 layout,
                 this.props.patternEngine.currentDesignFile?.getStyles() ?? [],
-                this.props.patternEngine.currentDesignFile?.textElementFontFormat
+                this.props.patternEngine.currentDesignFile?.textElementFontFormat,
+                this.state.options?.printPieceNames ?? true
             );
             const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
             const anchor = document.createElement('a');

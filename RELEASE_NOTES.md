@@ -4,6 +4,8 @@
 
 ### Added
 
+- Pattern-piece names are automatically centered within piece previews and exported print layouts.
+- Printed Output settings can hide piece-name labels on print sheets, PDF, and packed SVG; the option is on by default.
 - Added the Standard Construction Shape tool for creating slot, tab, English Point, and V Notch polylines.
 - Added in-memory undo and redo for Design element creation/deletion, with grouped transforms, dependency-safe replay, configurable history limits, and Ctrl/Cmd keyboard shortcuts.
 - Stitching mark polylines expose their path length and stitch count to expressions, and can distribute a requested stitch count evenly along a path.

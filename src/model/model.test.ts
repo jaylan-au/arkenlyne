@@ -1926,12 +1926,18 @@ describe('DesignFile JSON persistence', () => {
             layoutAlgorithm: 'skyline',
             packingGapMm: 7,
             printPieceCopies: false,
+            printPieceNames: false,
             allowLargePatternPieceGaps: true
         });
 
         const savedData = JSON.parse(file.toJSONForSave());
         const restoredFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
         expect(restoredFile.printedOutputOptions).toEqual(file.printedOutputOptions);
+
+        const olderPrintSettings = JSON.parse(JSON.stringify(savedData));
+        delete olderPrintSettings.printedOutputOptions.printPieceNames;
+        expect(DesignFile.fromJSONForLoad(olderPrintSettings, new DesignServicesContainer())
+            .printedOutputOptions.printPieceNames).toBe(true);
 
         delete savedData.printedOutputOptions;
         const legacyFile = DesignFile.fromJSONForLoad(savedData, new DesignServicesContainer());
@@ -1943,6 +1949,7 @@ describe('DesignFile JSON persistence', () => {
             layoutAlgorithm: 'maxrects',
             packingGapMm: 5,
             printPieceCopies: true,
+            printPieceNames: true,
             allowLargePatternPieceGaps: true
         });
 

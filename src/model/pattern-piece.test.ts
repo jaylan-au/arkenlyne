@@ -18,7 +18,7 @@ import {
     validatePatternPieceBoundary,
     validatePatternPieceFeaturePath
 } from './pattern-piece-geometry';
-import { exportPatternPieceSvg, getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
+import { exportPatternPieceSvg, getPatternPieceNameLabel, getPatternPiecePreviewPaths, renderPatternPieceBoundarySvg, renderPatternPieceFeatureSvg } from './pattern-piece-export';
 import { Arc2D, CatmullRomSpline2D, CubicBezier2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, StitchingMarksPath2D, Text2D } from './shapes';
 import { ToolArcFromCenterRadiusAngles, ToolArcWaveBetweenPoints, ToolCatmullRomSpline, ToolCubicBezier, ToolLineSegment, ToolPointAbsolute, ToolPrintedMarkerPoint, ToolStitchingMarkPolyline, ToolTextAtPoint, ToolTranslatedCopy } from './tools';
 
@@ -93,6 +93,30 @@ function markerItem(id: string, text: string, position: Point2D): PatternPiecePa
 }
 
 describe('Pattern piece boundary geometry', () => {
+    it('fits an escaped name label at the center of the piece and repeats it for each copy', () => {
+        const piece = new PatternPieceElement({
+            id: 'named-piece',
+            name: ' Front & back ',
+            quantity: 2,
+            boundarySegments: [
+                pointItem('label-a', new Point2D(0, 0)),
+                pointItem('label-b', new Point2D(20, 0)),
+                pointItem('label-c', new Point2D(20, 10)),
+                pointItem('label-d', new Point2D(0, 10))
+            ]
+        });
+
+        expect(getPatternPieceNameLabel(piece)).toEqual({
+            text: 'Front & back',
+            position: new Point2D(10, 5),
+            fontSize: 2.5
+        });
+        const svg = exportPatternPieceSvg(piece);
+        expect(svg.match(/data-role="piece-name-label"/g)).toHaveLength(2);
+        expect(svg).toContain('x="10" y="5.75" text-anchor="middle"');
+        expect(svg).toContain('Front &amp; back');
+    });
+
     it('uses an arc-wave stored as a reversible polyline path for boundaries and internal lines', () => {
         const wave = new DrawnDesignElement({ id: 'arc-wave' });
         const start = new ReferencePoint2D(new Point2D(0, 0), 'wave-start');

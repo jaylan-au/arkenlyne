@@ -22,6 +22,7 @@ const settings: DesignSettingsData = {
         layoutAlgorithm: 'skyline',
         packingGapMm: 4,
         printPieceCopies: false,
+        printPieceNames: false,
         allowLargePatternPieceGaps: false
     },
     styles: [{ styleName: 'Cut line', lineColor: '#123456', lineWidth: 0.7, dashStyle: '4 2' }],
@@ -39,8 +40,10 @@ describe('design settings import/export', () => {
     it('defaults the length-expression setting to enabled for older settings files', () => {
         const legacyFile = JSON.parse(serializeDesignSettings(settings));
         delete legacyFile.settings.lengthExpressionOutputsEnabled;
+        delete legacyFile.settings.printedOutputOptions.printPieceNames;
 
         expect(parseDesignSettings(JSON.stringify(legacyFile)).lengthExpressionOutputsEnabled).toBe(true);
+        expect(parseDesignSettings(JSON.stringify(legacyFile)).printedOutputOptions.printPieceNames).toBe(true);
     });
 
     it('rejects unsupported files and invalid settings', () => {

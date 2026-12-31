@@ -52,6 +52,12 @@ export type PatternPiecePreviewPaths = {
     features: PatternPieceFeaturePreview[];
 };
 
+export type PatternPieceNameLabel = {
+    text: string;
+    position: Point2D;
+    fontSize: number;
+};
+
 function format(value: number): string {
     return Number(value.toFixed(4)).toString();
 }
@@ -246,6 +252,39 @@ export function getPatternPiecePreviewPaths(
     };
 }
 
+export function getPatternPieceNameLabel(
+    piece: PatternPieceElement,
+    requestedFontSize = DEFAULT_TEXT_FORMAT.sizeMm
+): PatternPieceNameLabel | undefined {
+    const text = piece.name?.trim() ?? '';
+    if (!text) return undefined;
+    const fontSize = Number.isFinite(requestedFontSize) && requestedFontSize > 0
+        ? requestedFontSize
+        : DEFAULT_TEXT_FORMAT.sizeMm;
+    const bounds = piece.getBoundingBox(fontSize);
+    if (!bounds) return undefined;
+    const width = bounds.max.x - bounds.min.x;
+    const height = bounds.max.y - bounds.min.y;
+    if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0) return undefined;
+    const fittedFontSize = Math.min(fontSize, width / (text.length * 0.6), height * 0.25);
+    if (!Number.isFinite(fittedFontSize) || fittedFontSize <= 0) return undefined;
+    return {
+        text,
+        position: new Point2D((bounds.min.x + bounds.max.x) / 2, (bounds.min.y + bounds.max.y) / 2),
+        fontSize: fittedFontSize
+    };
+}
+
+export function renderPatternPieceNameLabelSvg(
+    piece: PatternPieceElement,
+    textFormat: Pick<FontFaceProperties, 'type' | 'sizeMm' | 'color'> = DEFAULT_TEXT_FORMAT
+): string {
+    const label = getPatternPieceNameLabel(piece, textFormat.sizeMm);
+    if (!label) return '';
+    const baselineY = label.position.y + label.fontSize * 0.3;
+    return `<text data-role="piece-name-label" x="${format(label.position.x)}" y="${format(baselineY)}" text-anchor="middle" fill="${escapeXml(textFormat.color)}" font-family="${escapeXml(textFormat.type)}" font-size="${format(label.fontSize)}">${escapeXml(label.text)}</text>`;
+}
+
 export function renderPatternPieceBoundarySvg(paths: PatternPiecePreviewPaths): string {
     if (paths.boundaryStyleError) throw new Error(paths.boundaryStyleError);
     const boundaryStyle = paths.boundaryStyle;
@@ -413,6 +452,11 @@ export function exportPatternPieceSvg(
         const offsetY = MARGIN_MM - minY;
         return `<g transform="translate(${format(offsetX)} ${format(offsetY)})" data-copy="${index + 1}">${boundarySvg}</g>`;
     }).join('');
+    const nameLabels = Array.from({ length: piece.quantity }, (_, index) => {
+        const offsetX = MARGIN_MM + index * (pieceWidth + COPY_GAP_MM) - minX;
+        const offsetY = MARGIN_MM - minY;
+        return `<g transform="translate(${format(offsetX)} ${format(offsetY)})">${renderPatternPieceNameLabelSvg(piece, textElementFontFormat)}</g>`;
+    }).join('');
     const previewFeatures = previewPaths.features;
     const featureLines = previewFeatures.map(feature => {
             const copiesForFeature = Array.from({ length: piece.quantity }, (_, index) => {
@@ -425,5 +469,5 @@ export function exportPatternPieceSvg(
     const rulerX = MARGIN_MM;
     const rulerY = drawingHeight;
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${format(outputWidth)}mm" height="${format(outputHeight)}mm" viewBox="0 0 ${format(outputWidth)} ${format(outputHeight)}"><title>${escapeXml(piece.name)}</title><g data-role="cut">${copies}</g><g data-role="internal-lines">${featureLines}</g><g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(rulerX)} ${format(rulerY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(rulerX)} ${format(rulerY - 1)} v 2 M ${format(rulerX + SCALE_CHECK_LENGTH_MM)} ${format(rulerY - 1)} v 2"/><text x="${format(rulerX)}" y="${format(rulerY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${format(outputWidth)}mm" height="${format(outputHeight)}mm" viewBox="0 0 ${format(outputWidth)} ${format(outputHeight)}"><title>${escapeXml(piece.name)}</title><g data-role="cut">${copies}</g><g data-role="internal-lines">${featureLines}</g><g data-role="piece-name-labels">${nameLabels}</g><g data-role="scale-check" fill="none" stroke="#172321" stroke-width="0.25"><path d="M ${format(rulerX)} ${format(rulerY)} h ${SCALE_CHECK_LENGTH_MM} M ${format(rulerX)} ${format(rulerY - 1)} v 2 M ${format(rulerX + SCALE_CHECK_LENGTH_MM)} ${format(rulerY - 1)} v 2"/><text x="${format(rulerX)}" y="${format(rulerY + 4)}" fill="#172321" stroke="none" font-size="3">${SCALE_CHECK_LENGTH_MM} mm</text></g></svg>`;
 }

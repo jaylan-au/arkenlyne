@@ -68,6 +68,24 @@ function sourceJsonPieceFixture(): PatternPieceElement[] {
 }
 
 describe('Pattern piece print layout', () => {
+    it('prints each named piece with its name centered inside the boundary', () => {
+        const piece = rectanglePiece('sleeve', 20, 10);
+        piece.name = 'Sleeve';
+        const options = new PrintedOutputOptions();
+        const layout = buildPatternPiecePrintLayout([piece], options);
+
+        expect(exportPatternPrintLayoutSvg([piece], layout))
+            .toContain('<text data-role="piece-name-label" x="10" y="5.75"');
+        expect(exportPatternPrintPageSvgs([piece], layout, options)[0])
+            .toContain('<text data-role="piece-name-label" x="10" y="5.75"');
+
+        const noNamesOptions = new PrintedOutputOptions({ printPieceNames: false });
+        expect(exportPatternPrintLayoutSvg([piece], layout, [], undefined, false))
+            .not.toContain('data-role="piece-name-label"');
+        expect(exportPatternPrintPageSvgs([piece], layout, noNamesOptions)[0])
+            .not.toContain('data-role="piece-name-label"');
+    });
+
     it.each([0, 10, 25])('compacts long pieces with %i mm overlap and matching joins', overlap => {
         const piece = rectanglePiece('long', 40, 700);
         piece.allowCompactionSlicing = true;

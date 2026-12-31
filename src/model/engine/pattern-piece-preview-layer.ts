@@ -1,6 +1,6 @@
 import { type G, type Svg } from "@svgdotjs/svg.js";
 import { DesignFile, LineStyleDescriptor, PatternPieceElement } from "../model";
-import { getPatternPiecePreviewPaths } from "../pattern-piece-export";
+import { getPatternPieceNameLabel, getPatternPiecePreviewPaths } from "../pattern-piece-export";
 import { buildShapeSvgOutput } from "./shape-svg";
 
 export class PatternPiecePreviewLayer {
@@ -118,6 +118,19 @@ export class PatternPiecePreviewLayer {
                         : feature.lineStyle;
                     if (outputShape) featureGroup.add(buildShapeSvgOutput(outputShape, style, textFormat));
                 }
+            }
+            const nameLabel = getPatternPieceNameLabel(piece, textFormat?.sizeMm);
+            if (nameLabel) {
+                group.text(nameLabel.text)
+                    .font({ family: textFormat?.type ?? 'sans-serif', size: nameLabel.fontSize })
+                    .fill('var(--ui-text-primary)')
+                    .attr({
+                        x: nameLabel.position.x,
+                        y: nameLabel.position.y + nameLabel.fontSize * 0.3,
+                        'text-anchor': 'middle',
+                        'data-role': 'piece-name-label',
+                        'pointer-events': 'none'
+                    });
             }
             this.groups.set(piece.id, group);
             this.elements.set(piece.id, piece);

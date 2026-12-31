@@ -63,6 +63,7 @@ type PrintedOutputDraft = {
     layoutAlgorithm: PatternPrintLayoutAlgorithm;
     packingGapMm: string;
     printPieceCopies: boolean;
+    printPieceNames: boolean;
     allowLargePatternPieceGaps: boolean;
 };
 
@@ -276,6 +277,7 @@ export class DesignSetupPage extends Component<
             layoutAlgorithm: options.layoutAlgorithm,
             packingGapMm: String(options.packingGapMm),
             printPieceCopies: options.printPieceCopies ?? true,
+            printPieceNames: options.printPieceNames ?? true,
             allowLargePatternPieceGaps: options.allowLargePatternPieceGaps ?? true
         };
     }
@@ -330,6 +332,14 @@ export class DesignSetupPage extends Component<
         if (designFile) designFile.printedOutputOptions.printPieceCopies = printPieceCopies;
         this.setState(state => ({
             printedOutputOptions: { ...state.printedOutputOptions, printPieceCopies }
+        }));
+    };
+
+    private updatePrintPieceNames = (printPieceNames: boolean) => {
+        const designFile = this.props.patternEngine.currentDesignFile;
+        if (designFile) designFile.printedOutputOptions.printPieceNames = printPieceNames;
+        this.setState(state => ({
+            printedOutputOptions: { ...state.printedOutputOptions, printPieceNames }
         }));
     };
 
@@ -974,6 +984,16 @@ export class DesignSetupPage extends Component<
                                 <span>Print requested piece copies</span>
                             </label>
                             <p class="printed-output-note">When off, each piece prints once regardless of its quantity.</p>
+                            <label class="printed-output-toggle">
+                                <input
+                                    type="checkbox"
+                                    checked={printedOutputOptions.printPieceNames}
+                                    aria-label="Print piece names"
+                                    onChange={event => this.updatePrintPieceNames((event.currentTarget as HTMLInputElement).checked)}
+                                />
+                                <span>Print piece names</span>
+                            </label>
+                            <p class="printed-output-note">Piece names are centered inside each printed piece.</p>
                             <label class="printed-output-toggle">
                                 <input
                                     type="checkbox"
