@@ -15,6 +15,12 @@ type DesignControlToolbarProps = {
     onDefaultDesignStyleChange: (styleName: string) => void;
     onDefaultDesignLayerChange: (layerName: string) => void;
     onCurrentBoardIdPrefixChange: (idPrefix: string) => void;
+    undoRedoEnabled: boolean;
+    undoAvailable: boolean;
+    redoAvailable: boolean;
+    undoRedoDisabledReason?: string;
+    onUndo: () => void;
+    onRedo: () => void;
 };
 
 type ToolbarPosition = { x: number; y: number };
@@ -297,6 +303,26 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                 </select>
                             </label>
                         </div>
+                        {this.props.undoRedoEnabled && (
+                            <div class="design-control-toolbar-history" role="group" aria-label="Undo and redo">
+                                <button
+                                    type="button"
+                                    class="design-control-toolbar-history-button"
+                                    aria-label="Undo"
+                                    title={this.props.undoRedoDisabledReason ?? 'Undo (Ctrl+Z / Cmd+Z)'}
+                                    disabled={!this.props.undoAvailable}
+                                    onClick={this.props.onUndo}
+                                >Undo</button>
+                                <button
+                                    type="button"
+                                    class="design-control-toolbar-history-button"
+                                    aria-label="Redo"
+                                    title={this.props.undoRedoDisabledReason ?? 'Redo (Ctrl+Shift+Z / Cmd+Shift+Z)'}
+                                    disabled={!this.props.redoAvailable}
+                                    onClick={this.props.onRedo}
+                                >Redo</button>
+                            </div>
+                        )}
                         <button
                             type="button"
                             class="design-control-toolbar-icon"

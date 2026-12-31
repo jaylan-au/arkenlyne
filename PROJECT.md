@@ -75,6 +75,9 @@ git-ignored path to customize them. If the local file is absent, the example fil
   Apache 2.0 license, privacy policy, and terms bundled from `src/legal/license.txt`,
   `src/legal/privacy-policy.txt`, and `src/legal/terms-of-use.txt`.
 - `commandLineEnabled` — defaults to enabled; set to `false` to disable the command-line interface.
+- `undoRedoEnabled` — defaults to enabled; set to `false` to hide undo/redo controls and disable their
+  shortcuts.
+- `undoRedoHistoryLimit` — positive maximum number of undo/redo actions to retain; defaults to `10`.
 - `appHostingUrl` — absolute URL where the app is hosted. The app exposes this in
   `appConfig.appHostingUrl`, and VitePress uses it for the home-page and navigation links back to
   Arkenlyne.

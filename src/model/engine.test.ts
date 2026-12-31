@@ -1,13 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { A4_VIEW_BOX, createShortDesignName, DesignAreaSelectMode, PatternEngine } from './engine';
 import { DrawnDesignElement, DrawingTool, DesignBoard, DesignElement, DesignFile, DesignLayer, DesignParameterElement, DesignServicesContainer, FontFaceProperties, TransformOperationElement } from './model';
 import { PatternPiecePreviewLayer } from './engine/pattern-piece-preview-layer';
 import { DesignStyle, LineStyleDescriptor } from './model';
 import { Point2D, Transform2D } from './geometry';
 import { Arc2D, Line2D, Polyline2D, ReferencePoint2D, ShapeGroup2D, Text2D } from './shapes';
-import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy, ToolStandardConstructionShape } from './tools';
+import { ToolArcFromCenterRadiusAngles, ToolArcFrom3Points, ToolCubicBezier, ToolLineSegment, ToolOffsetPolyLine, ToolArcWaveBetweenPoints, ToolPointAbsolute, ToolPointAtCentroid, ToolPointAtArcIntersection, ToolPointAtLineArcIntersection, ToolPointTangentToArcEnd, ToolPointDeltaXY, ToolPrintedMarkerPoint, ToolTextAtPoint, ToolTranslatedCopy, ToolStandardConstructionShape } from './tools';
 import { ValueExpression } from './value-expression';
 import { PatternPieceElement } from './pattern-piece-model';
+import { appConfig } from '../app-config';
 
 describe('PatternEngine viewport defaults', () => {
     it('centers the coordinate origin in the initial canvas view', () => {
@@ -73,6 +74,352 @@ describe('New design defaults', () => {
         expect(secondDesign.layers[0].visible).toBe(true);
         expect(secondDesign.styles[0].styleDescriptor.lineColor).toBe('#0000ff');
     });
+});
+
+describe('Design undo and redo', () => {
+    function createHistoryEngine() {
+        const engine = Object.create(PatternEngine.prototype) as PatternEngine;
+        engine.designServices = new DesignServicesContainer();
+        engine.loadTools();
+        engine.canvas = { viewbox: () => {} } as any;
+        engine.primaryGroup = { clear: () => {} } as any;
+        (engine as any).selectionOverlayGroup = { clear: () => {} };
+        (engine as any).renderedElementGroups = new Map();
+        (engine as any).renderDesignElement = () => {};
+        const designFile = engine.newDesignFile();
+        return { engine, designFile };
+    }
+
+    function addPoint(engine: PatternEngine, x: number, y: number): DrawnDesignElement {
+        const tool = engine.getToolLibrary().find(item => item.id === 'TPA')!;
+        const element = engine.startNewDesignElement(tool, engine.currentDesignBoard) as DrawnDesignElement;
+        element.setInputParameterValue('X', x, false);
+        element.setInputParameterValue('Y', y, false);
+        engine.applyDataChange(element);
+        return element;
+    }
+
+    it('undoes and redoes a completed creation while preserving its ID and order', () => {
+        const { engine, designFile } = createHistoryEngine();
+        let created: DrawnDesignElement | undefined;
+        engine.performUndoableCreation(() => { created = addPoint(engine, 12, 7); });
+        const originalIndex = designFile.designElements.indexOf(created!);
+
+        expect(engine.undo()).toBe(true);
+        expect(designFile.designElements).not.toContain(created);
+        expect(engine.redo()).toBe(true);
+        expect(designFile.designElements[originalIndex]).toBe(created);
+        expect(created?.getReferencePoint()).toEqual(new Point2D(12, 7));
+    });
+
+    it('groups transformed copies and their operation as one creation and deletion', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const source = addPoint(engine, 2, 3);
+        let copies: DrawnDesignElement[] = [];
+        engine.performUndoableCreation(() => {
+            copies = engine.createTranslatedCopies([source], 8, -2);
+        });
+        const copy = copies[0];
+        const operation = copy.inputParameters.find(input => input.id === 'Operation')?.value;
+        expect(operation).toBeInstanceOf(TransformOperationElement);
+        (operation as TransformOperationElement).setParameterValue('DeltaX', 13);
+        engine.applyDataChange(operation as TransformOperationElement);
+        expect(copy.getReferencePoint()).toEqual(new Point2D(15, 1));
+
+        expect(engine.deleteTransformOperationUndoably(operation as TransformOperationElement)).toBe(true);
+        expect(designFile.designElements).not.toContain(copy);
+        expect(designFile.designElements).not.toContain(operation);
+        expect(engine.undo()).toBe(true);
+        expect(designFile.designElements).toContain(operation);
+        expect(designFile.designElements).toContain(copy);
+        expect(engine.designServices.designElementGraph.getDependencies(copy.id).map(item => item.id))
+            .toContain((operation as TransformOperationElement).id);
+        expect(engine.designServices.designElementGraph.getDependencies(copy.id).map(item => item.id))
+            .toContain(source.id);
+        expect(copy.getReferencePoint()).toEqual(new Point2D(15, 1));
+        source.setInputParameterValue('X', 4, false);
+        engine.applyDataChange(source);
+        expect(copy.getReferencePoint()).toEqual(new Point2D(17, 1));
+        expect(engine.redo()).toBe(true);
+        expect(designFile.designElements).not.toContain(copy);
+        expect(engine.undo()).toBe(true);
+        expect(copy.getReferencePoint()).toEqual(new Point2D(17, 1));
+    });
+
+    it('restores grouped deletion indices around unaffected interleaved elements', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const sources = [addPoint(engine, 1, 2), addPoint(engine, 8, 2)];
+        let copies: DrawnDesignElement[] = [];
+        engine.performUndoableCreation(() => {
+            copies = engine.createTranslatedCopies(sources, 3, 0);
+        });
+        const operation = copies[0].inputParameters.find(input => input.id === 'Operation')?.value as TransformOperationElement;
+        const interleaved = addPoint(engine, 20, 20);
+        designFile.designElements.splice(designFile.designElements.indexOf(interleaved), 1);
+        const secondCopyIndex = designFile.designElements.indexOf(copies[1]);
+        designFile.designElements.splice(secondCopyIndex, 1);
+        designFile.designElements.splice(secondCopyIndex, 0, interleaved, copies[1]);
+        const trailing = addPoint(engine, 30, 30);
+        const originalOrder = [...designFile.designElements];
+
+        expect(engine.deleteTransformOperationUndoably(operation)).toBe(true);
+        const deletion = (engine as any).undoHistory.at(-1);
+        for (const element of [operation, ...copies]) {
+            expect(deletion.elements.find((entry: { element: DesignElement }) => entry.element === element).index)
+                .toBe(originalOrder.indexOf(element));
+        }
+        expect(engine.undo()).toBe(true);
+        expect(designFile.designElements).toEqual(originalOrder);
+        expect(engine.redo()).toBe(true);
+        expect(engine.undo()).toBe(true);
+        expect(designFile.designElements).toEqual(originalOrder);
+        expect(designFile.designElements).toContain(trailing);
+    });
+
+    it('preserves inspector-edited values through creation and deletion undo/redo', () => {
+        const { engine, designFile } = createHistoryEngine();
+        let point: DrawnDesignElement | undefined;
+        engine.performUndoableCreation(() => { point = addPoint(engine, 1, 2); });
+        point!.setInputParameterValue('X', 9, false);
+        engine.applyDataChange(point!);
+
+        expect(engine.undo()).toBe(true);
+        expect(engine.redo()).toBe(true);
+        expect(point!.getReferencePoint()).toEqual(new Point2D(9, 2));
+
+        expect(engine.deleteDesignElementUndoably(point!)).toBe(true);
+        expect(engine.undo()).toBe(true);
+        expect(point!.getReferencePoint()).toEqual(new Point2D(9, 2));
+        expect(engine.redo()).toBe(true);
+        expect(engine.undo()).toBe(true);
+        expect(designFile.designElements).toContain(point);
+        expect(point!.getReferencePoint()).toEqual(new Point2D(9, 2));
+    });
+
+    it('refuses grouped creation undo when an external element now depends on a member', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const created: DrawnDesignElement[] = [];
+        engine.performUndoableCreation(() => {
+            created.push(addPoint(engine, 1, 2), addPoint(engine, 8, 2));
+        });
+        const tool = engine.getToolLibrary().find(item => item instanceof ToolLineSegment)!;
+        const line = engine.startNewDesignElement(tool, engine.currentDesignBoard) as DrawnDesignElement;
+        line.setInputParameterValue('Start', created[0].getReferencePointShape(), false);
+        line.setInputParameterValue('End', created[1].getReferencePointShape(), false);
+        engine.applyDataChange(line);
+        const before = [...designFile.designElements];
+        const actionFailed = vi.fn();
+        engine.designServices.emitter.on('UndoRedo:ActionFailed', actionFailed);
+
+        expect(engine.undo()).toBe(false);
+        expect(designFile.designElements).toEqual(before);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: false });
+        expect(actionFailed).toHaveBeenCalledOnce();
+    });
+
+    it('refuses grouped deletion restoration when a dependency no longer exists', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const source = addPoint(engine, 2, 3);
+        const copy = engine.createTranslatedCopies([source], 5, 0)[0];
+        const operation = copy.inputParameters.find(input => input.id === 'Operation')?.value as TransformOperationElement;
+        expect(engine.deleteTransformOperationUndoably(operation)).toBe(true);
+        expect(designFile.designElements).not.toContain(copy);
+        expect(designFile.designElements).not.toContain(operation);
+
+        expect((engine as any).deleteDesignElementInternal(source)).toBe(true);
+        expect(engine.undo()).toBe(false);
+        expect(designFile.designElements).not.toContain(copy);
+        expect(designFile.designElements).not.toContain(operation);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: false });
+    });
+
+    it('does not serialize the design to preserve history across inspector edits', () => {
+        const { engine, designFile } = createHistoryEngine();
+        let point: DrawnDesignElement | undefined;
+        engine.performUndoableCreation(() => { point = addPoint(engine, 1, 2); });
+        const serialize = vi.spyOn(designFile, 'toJSONForSave');
+        point!.setInputParameterValue('X', new ValueExpression('2 + 3', { designServices: engine.designServices }), false);
+        engine.applyDataChange(point!);
+
+        expect(engine.undo()).toBe(true);
+        expect(engine.redo()).toBe(true);
+        expect(point!.getReferencePoint()).toEqual(new Point2D(5, 2));
+        expect(serialize).not.toHaveBeenCalled();
+    });
+
+    it('clears redo when a new creation follows undo', () => {
+        const { engine } = createHistoryEngine();
+        engine.performUndoableCreation(() => addPoint(engine, 1, 1));
+        expect(engine.undo()).toBe(true);
+        engine.performUndoableCreation(() => addPoint(engine, 2, 2));
+
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: false });
+    });
+
+    it('evicts the oldest history entry when the configured limit is exceeded', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const feature = appConfig.features.undoRedo;
+        const originalLimit = feature.historyLimit;
+        Object.defineProperty(feature, 'historyLimit', { value: 2, writable: true, configurable: true });
+        try {
+            const points: DrawnDesignElement[] = [];
+            for (let index = 1; index <= 3; index++) {
+                engine.performUndoableCreation(() => { points.push(addPoint(engine, index, index)); });
+            }
+
+            expect(engine.undo()).toBe(true);
+            expect(engine.undo()).toBe(true);
+            expect(engine.undo()).toBe(false);
+            expect(designFile.designElements).toContain(points[0]);
+            expect(designFile.designElements).not.toContain(points[1]);
+            expect(designFile.designElements).not.toContain(points[2]);
+        } finally {
+            Object.defineProperty(feature, 'historyLimit', {
+                value: originalLimit,
+                writable: true,
+                configurable: true
+            });
+        }
+    });
+
+    it('refuses direct history replay while a design-area selection is active', () => {
+        const { engine } = createHistoryEngine();
+        engine.performUndoableCreation(() => addPoint(engine, 1, 1));
+        engine.canvas = { node: { style: {} }, viewbox: () => {} } as any;
+        engine.beginDesignAreaSelection(DesignAreaSelectMode.REFERENCE_POINT, () => {});
+
+        expect(engine.undo()).toBe(false);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: false });
+    });
+
+    it('clears both stacks when a design file is replaced', () => {
+        const { engine } = createHistoryEngine();
+        engine.performUndoableCreation(() => addPoint(engine, 1, 1));
+        engine.performUndoableCreation(() => addPoint(engine, 2, 2));
+        expect(engine.undo()).toBe(true);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: true });
+        engine.newDesignFile();
+
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: false, redoAvailable: false });
+    });
+
+    it('clears history when loading a different design file', () => {
+        const { engine } = createHistoryEngine();
+        engine.performUndoableCreation(() => addPoint(engine, 1, 1));
+        engine.performUndoableCreation(() => addPoint(engine, 2, 2));
+        const otherDesign = engine.saveDesignFileToJSON();
+
+        expect(engine.undo()).toBe(true);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: true });
+        engine.loadDesignFileFromJSON(otherDesign);
+
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: false, redoAvailable: false });
+    });
+
+    it('clears both stacks and notifies when an element is deleted outside history', () => {
+        const { engine } = createHistoryEngine();
+        engine.performUndoableCreation(() => addPoint(engine, 1, 1));
+        engine.performUndoableCreation(() => addPoint(engine, 2, 2));
+        expect(engine.undo()).toBe(true);
+        const untrackedElement = addPoint(engine, 3, 3);
+        const invalidated = vi.fn();
+        engine.designServices.emitter.on('UndoRedo:HistoryInvalidated', invalidated);
+
+        expect(engine.deleteDesignElement(untrackedElement)).toBe(true);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: false, redoAvailable: false });
+        expect(invalidated).toHaveBeenCalledOnce();
+    });
+
+    it('does not record creation while undo and redo are disabled', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const feature = appConfig.features.undoRedo;
+        const enabled = feature.enabled;
+        Object.defineProperty(feature, 'enabled', { value: false, writable: true, configurable: true });
+        try {
+            let point: DrawnDesignElement | undefined;
+            engine.performUndoableCreation(() => { point = addPoint(engine, 1, 2); });
+
+            expect(designFile.designElements).toContain(point);
+            expect(engine.getUndoRedoState()).toEqual({ undoAvailable: false, redoAvailable: false });
+            expect(engine.undo()).toBe(false);
+        } finally {
+            Object.defineProperty(feature, 'enabled', { value: enabled, writable: true, configurable: true });
+        }
+    });
+
+    it('rolls back a creation action that throws before it commits', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const initialCount = designFile.designElements.length;
+
+        expect(() => engine.performUndoableCreation(() => {
+            addPoint(engine, 11, 13);
+            throw new Error('failed action');
+        })).toThrow('failed action');
+        expect(designFile.designElements).toHaveLength(initialCount);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: false, redoAvailable: false });
+    });
+
+    it('removes layers created by a failed creation action', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const beforeLayers = [...designFile.layers];
+        const initialCount = designFile.designElements.length;
+
+        expect(() => engine.performUndoableCreation(() => {
+            engine.saveDesignLayer('Reference Images');
+            addPoint(engine, 11, 13);
+            throw new Error('failed image creation');
+        })).toThrow('failed image creation');
+
+        expect(designFile.layers).toEqual(beforeLayers);
+        expect(designFile.designElements).toHaveLength(initialCount);
+    });
+
+    it('refuses creation undo when a layer is still used by an existing element', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const existing = addPoint(engine, 1, 1);
+        const usedLayer = designFile.layers[0];
+        engine.assignDesignLayer(existing, usedLayer.layerName);
+        const generatedLayer = engine.saveDesignLayer('Generated');
+        let created: DrawnDesignElement | undefined;
+        engine.performUndoableCreation(() => {
+            created = addPoint(engine, 2, 2);
+            engine.assignDesignLayer(created, generatedLayer.layerName);
+        });
+        const beforeElements = [...designFile.designElements];
+        const beforeLayers = [...designFile.layers];
+        const command = (engine as any).undoHistory.at(-1);
+        command.layers = [{ layer: usedLayer, index: 0 }];
+        const actionFailed = vi.fn();
+        engine.designServices.emitter.on('UndoRedo:ActionFailed', actionFailed);
+
+        expect(engine.undo()).toBe(false);
+        expect(designFile.designElements).toEqual(beforeElements);
+        expect(designFile.layers).toEqual(beforeLayers);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: true, redoAvailable: false });
+        expect(actionFailed).toHaveBeenCalledWith({
+            reason: expect.stringContaining('Cannot remove layer')
+        });
+    });
+
+    it('clears history and reports when rollback of a failed replay is incomplete', () => {
+        const { engine, designFile } = createHistoryEngine();
+        const point = addPoint(engine, 1, 2);
+        expect(engine.deleteDesignElementUndoably(point)).toBe(true);
+        const invalidated = vi.fn();
+        engine.designServices.emitter.on('UndoRedo:HistoryInvalidated', invalidated);
+        vi.spyOn(engine as any, 'renderDesignElement').mockImplementation(() => {
+            throw new Error('render failed');
+        });
+        vi.spyOn(engine as any, 'deleteDesignElementInternal').mockReturnValue(false);
+
+        expect(engine.undo()).toBe(false);
+        expect(designFile.designElements).toContain(point);
+        expect(engine.getUndoRedoState()).toEqual({ undoAvailable: false, redoAvailable: false });
+        expect(invalidated).toHaveBeenCalledWith({
+            reason: expect.stringContaining('rollback incomplete')
+        });
+    });
+
 });
 
 describe('PatternEngine drawn design element names', () => {

@@ -11,6 +11,7 @@ export interface TransformCopiesHost {
     currentDesignBoard: DesignBoard | undefined;
     addToolToLibrary(tool: DrawingTool): void;
     startNewDesignElement(withDrawingTool: DrawingTool, onBoard: DesignBoard | undefined): DesignElement;
+    recordCreatedHistoryElement?(element: DesignElement, index: number): void;
     applyDataChange(updatedDesignElement: DesignElement): void;
 }
 
@@ -130,6 +131,7 @@ export function createTransformedCopies(
         eligibleReferences,
         referenceParameters.slice(0, eligibleReferences.length).map(parameter => parameter.id)
     );
+    host.recordCreatedHistoryElement?.(operation, host.currentDesignFile.designElements.length - 1);
     const copies: DrawnDesignElement[] = [];
     for (const source of uniqueSources) {
         const copy = host.startNewDesignElement(copyTool, host.currentDesignBoard) as DrawnDesignElement;

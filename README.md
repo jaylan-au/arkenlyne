@@ -76,6 +76,8 @@ by Git. If it is absent, the example file supplies the defaults.
 | `splashGuideUrl` | URL used for the online guide link. |
 | `legalPageEnabled` | Set to `true` to link the standalone legal page from the File menu and splash screen. |
 | `commandLineEnabled` | Set to `false` to disable the command line. |
+| `undoRedoEnabled` | Defaults to `true`; set to `false` to hide undo/redo controls and disable their shortcuts. |
+| `undoRedoHistoryLimit` | Positive maximum number of undo/redo actions to retain; defaults to `10`. |
 | `appHostingUrl` | Hosted-app URL exposed to the application and documentation links. |
 | `selectionHitStrokeWidth` | Positive width in design units for the invisible selection hit area around arcs, polylines, and Bézier paths. |
 

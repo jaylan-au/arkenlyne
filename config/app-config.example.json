@@ -3,6 +3,8 @@
   "splashGuideUrl": "/docs/",
   "legalPageEnabled": false,
   "commandLineEnabled": true,
+  "undoRedoEnabled": true,
+  "undoRedoHistoryLimit": 10,
   "appHostingUrl": "https://app.arkenlyne.com/",
   "selectionHitStrokeWidth": 6
 }

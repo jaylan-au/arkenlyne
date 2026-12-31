@@ -15,6 +15,22 @@ import { renameParameterTextTemplateReference } from "./text-templates";
 import { createDefaultLayers, createDefaultStyles } from "./defaults";
 import { getReservedExpressionNameError } from "./expression-reserved-names";
 
+type IndexedHistoryElement = { element: DesignElement; index: number; dependencies: DesignElement[] };
+type IndexedHistoryLayer = { layer: DesignLayer; index: number };
+type UndoRedoCommand =
+    | {
+        kind: 'created' | 'deleted';
+        elements: IndexedHistoryElement[];
+        layers?: IndexedHistoryLayer[];
+        beforeSelection: string[];
+        afterSelection: string[];
+    };
+type HistoryTransaction = {
+    kind: 'creation' | 'deletion';
+    elements: IndexedHistoryElement[];
+    layers: IndexedHistoryLayer[];
+};
+
 export interface PatternEngineOptions {
     defaultViewBox?: { x: number; y: number; width: number; height: number };
     zoomFactor?: number;
@@ -94,6 +110,10 @@ export class PatternEngine {
         allowMultiple: boolean;
         locationModifierKey: 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey';
     };
+    private undoHistory: UndoRedoCommand[] = [];
+    private redoHistory: UndoRedoCommand[] = [];
+    private replayingHistory = false;
+    private activeHistoryTransaction?: HistoryTransaction;
 
     constructor(displayElementId: string, options: PatternEngineOptions = {}) {
         // Decide if i need this here as the designfile current creates its own...
@@ -333,7 +353,9 @@ export class PatternEngine {
                 releasePointer(event.pointerId);
                 restoreCursor();
                 const piece = this.previewLayer.getPiece(pieceDrag.pieceId);
-                if (piece) this.previewLayer.notifyMove(piece);
+                if (piece) {
+                    this.previewLayer.notifyMove(piece);
+                }
                 return;
             }
             if (panGesture?.pointerId === event.pointerId) {
@@ -587,6 +609,421 @@ export class PatternEngine {
         }
     }
 
+    public getUndoRedoState(): { undoAvailable: boolean; redoAvailable: boolean } {
+        return {
+            undoAvailable: appConfig.features.undoRedo.enabled && (this.undoHistory?.length ?? 0) > 0,
+            redoAvailable: appConfig.features.undoRedo.enabled && (this.redoHistory?.length ?? 0) > 0
+        };
+    }
+
+    public hasActiveDesignAreaSelection(): boolean {
+        return !!this.activeDesignAreaSelection;
+    }
+
+    public invalidateUndoRedoHistory(reason: string): void {
+        if (!appConfig.features.undoRedo.enabled || this.replayingHistory) return;
+        this.undoHistory ??= [];
+        this.redoHistory ??= [];
+        const hadHistory = this.undoHistory.length > 0 || this.redoHistory.length > 0;
+        this.undoHistory = [];
+        this.redoHistory = [];
+        if (hadHistory) {
+            this.designServices.emitter.emit('UndoRedo:HistoryInvalidated', { reason });
+            this.emitUndoRedoState();
+        }
+    }
+
+    public undo(): boolean {
+        if (!appConfig.features.undoRedo.enabled || this.activeDesignAreaSelection || !this.undoHistory.length) return false;
+        const command = this.undoHistory[this.undoHistory.length - 1];
+        if (!this.applyHistoryCommand(command, true)) return false;
+        this.undoHistory.pop();
+        this.redoHistory.push(command);
+        this.emitUndoRedoState();
+        return true;
+    }
+
+    public redo(): boolean {
+        if (!appConfig.features.undoRedo.enabled || this.activeDesignAreaSelection || !this.redoHistory.length) return false;
+        const command = this.redoHistory[this.redoHistory.length - 1];
+        if (!this.applyHistoryCommand(command, false)) return false;
+        this.redoHistory.pop();
+        this.undoHistory.push(command);
+        this.emitUndoRedoState();
+        return true;
+    }
+
+    public performUndoableCreation<T>(action: () => T): T {
+        if (!appConfig.features.undoRedo.enabled || this.replayingHistory || this.activeHistoryTransaction) return action();
+        const designFile = this.currentDesignFile;
+        if (!designFile) throw new Error('No current design file set.');
+        const beforeSelection = (this.selectedDesignElements ?? []).map(element => element.id);
+        const transaction: HistoryTransaction = { kind: 'creation', elements: [], layers: [] };
+        this.activeHistoryTransaction = transaction;
+        try {
+            const result = action();
+            if (this.currentDesignFile !== designFile) {
+                throw new Error('The active design changed during creation.');
+            }
+            for (const entry of transaction.elements) {
+                entry.dependencies = [...this.designServices.designElementGraph.getDependencies(entry.element.id)];
+            }
+            if (transaction.elements.length || transaction.layers.length) {
+                this.pushHistory({
+                    kind: 'created',
+                    elements: transaction.elements,
+                    layers: transaction.layers,
+                    beforeSelection,
+                    afterSelection: (this.selectedDesignElements ?? []).map(element => element.id)
+                });
+            }
+            return result;
+        } catch (error) {
+            const rollbackFailures = this.rollbackCreationTransaction(transaction, beforeSelection);
+            if (rollbackFailures.length) {
+                this.invalidateUndoRedoHistory(`Creation failed; rollback incomplete. ${rollbackFailures.join(' ')}`);
+                const cause = error instanceof Error ? error.message : 'The creation action failed.';
+                throw new Error(`Creation failed: ${cause} Rollback incomplete: ${rollbackFailures.join(' ')}`);
+            }
+            throw error;
+        } finally {
+            this.activeHistoryTransaction = undefined;
+        }
+    }
+
+    public recordCreatedHistoryElement(element: DesignElement, index: number): void {
+        const transaction = this.activeHistoryTransaction;
+        if (transaction?.kind !== 'creation' || transaction.elements.some(entry => entry.element === element)) return;
+        transaction.elements.push({ element, index, dependencies: [] });
+    }
+
+    private recordCreatedHistoryLayer(layer: DesignLayer, index: number): void {
+        const transaction = this.activeHistoryTransaction;
+        if (transaction?.kind !== 'creation' || transaction.layers.some(entry => entry.layer === layer)) return;
+        transaction.layers.push({ layer, index });
+    }
+
+    public deleteDesignElementUndoably(element: DesignElement): boolean {
+        return this.performUndoableDeletion(() => this.deleteDesignElementInternal(element));
+    }
+
+    public deleteTransformOperationUndoably(operation: TransformOperationElement): boolean {
+        return this.performUndoableDeletion(() => this.deleteTransformOperationInternal(operation));
+    }
+
+    private performUndoableDeletion(action: () => boolean): boolean {
+        if (!appConfig.features.undoRedo.enabled || this.replayingHistory || this.activeHistoryTransaction) return action();
+        if (!this.currentDesignFile) return false;
+        const beforeSelection = (this.selectedDesignElements ?? []).map(element => element.id);
+        const transaction: HistoryTransaction = { kind: 'deletion', elements: [], layers: [] };
+        this.activeHistoryTransaction = transaction;
+        let result: boolean;
+        try {
+            result = action();
+        } catch (error) {
+            const rollbackFailures = this.rollbackDeletionTransaction(transaction, beforeSelection);
+            if (rollbackFailures.length) {
+                this.invalidateUndoRedoHistory(`Deletion failed; rollback incomplete. ${rollbackFailures.join(' ')}`);
+            }
+            this.activeHistoryTransaction = undefined;
+            if (rollbackFailures.length) {
+                const cause = error instanceof Error ? error.message : 'The deletion failed.';
+                throw new Error(`Deletion failed: ${cause} Rollback incomplete: ${rollbackFailures.join(' ')}`);
+            }
+            throw error;
+        } finally {
+            this.activeHistoryTransaction = undefined;
+        }
+        if (!result) {
+            if (transaction.elements.length) {
+                const rollbackFailures = this.rollbackDeletionTransaction(transaction, beforeSelection);
+                if (rollbackFailures.length) {
+                    this.invalidateUndoRedoHistory(`Deletion failed; rollback incomplete. ${rollbackFailures.join(' ')}`);
+                    throw new Error(`Deletion failed; rollback incomplete. ${rollbackFailures.join(' ')}`);
+                }
+            }
+            return false;
+        }
+        if (!transaction.elements.length) return false;
+        this.pushHistory({
+            kind: 'deleted',
+            elements: transaction.elements,
+            beforeSelection,
+            afterSelection: (this.selectedDesignElements ?? []).map(element => element.id)
+        });
+        return true;
+    }
+
+    private rollbackCreationTransaction(transaction: HistoryTransaction, selection: string[]): string[] {
+        const failures: string[] = [];
+        for (const { element } of [...transaction.elements].reverse()) {
+            if (this.currentDesignFile?.designElements.includes(element) &&
+                !this.deleteDesignElementInternal(element)) {
+                failures.push(`Could not remove created element "${element.id}".`);
+            }
+        }
+        for (const { layer } of [...transaction.layers].reverse()) {
+            const index = this.currentDesignFile?.layers.indexOf(layer) ?? -1;
+            if (index >= 0) {
+                this.currentDesignFile!.layers.splice(index, 1);
+            }
+        }
+        try {
+            this.restoreSelection(selection);
+        } catch (error) {
+            failures.push(error instanceof Error ? error.message : 'Could not restore selection.');
+        }
+        if (transaction.elements.some(({ element }) => this.currentDesignFile?.designElements.includes(element))) {
+            failures.push('One or more created elements remain in the design.');
+        }
+        if (transaction.layers.some(({ layer }) => this.currentDesignFile?.layers.includes(layer))) {
+            failures.push('One or more created layers remain in the design.');
+        }
+        return failures;
+    }
+
+    private rollbackDeletionTransaction(transaction: HistoryTransaction, selection: string[]): string[] {
+        const failures: string[] = [];
+        try {
+            this.restoreHistoryElements(transaction.elements);
+        } catch (error) {
+            failures.push(error instanceof Error ? error.message : 'Could not restore deleted elements.');
+        }
+        try {
+            this.restoreSelection(selection);
+        } catch (error) {
+            failures.push(error instanceof Error ? error.message : 'Could not restore selection.');
+        }
+        if (transaction.elements.some(({ element }) => !this.currentDesignFile?.designElements.includes(element))) {
+            failures.push('One or more deleted elements could not be restored.');
+        }
+        return failures;
+    }
+
+    private getOriginalHistoryElementIndex(transaction: HistoryTransaction, currentIndex: number): number {
+        // Account for all earlier removals that shifted this element left.
+        let originalIndex = currentIndex;
+        while (true) {
+            const removedBefore = transaction.elements.filter(entry => entry.index <= originalIndex).length;
+            const nextOriginalIndex = currentIndex + removedBefore;
+            if (nextOriginalIndex === originalIndex) return originalIndex;
+            originalIndex = nextOriginalIndex;
+        }
+    }
+
+    private pushHistory(command: UndoRedoCommand): void {
+        if (!appConfig.features.undoRedo.enabled || this.replayingHistory) return;
+        this.undoHistory ??= [];
+        this.redoHistory ??= [];
+        this.undoHistory.push(command);
+        while (this.undoHistory.length > appConfig.features.undoRedo.historyLimit) this.undoHistory.shift();
+        this.redoHistory = [];
+        this.emitUndoRedoState();
+    }
+
+    private emitUndoRedoState(): void {
+        this.designServices.emitter.emit('UndoRedo:StateChanged', this.getUndoRedoState());
+    }
+
+    private applyHistoryCommand(command: UndoRedoCommand, undo: boolean): boolean {
+        const designFile = this.currentDesignFile;
+        if (!designFile) {
+            this.emitHistoryActionFailed('Undo/redo is unavailable because there is no active design.');
+            return false;
+        }
+        const elementsBefore = command.elements.map(entry => ({
+            entry,
+            present: designFile.designElements.includes(entry.element)
+        }));
+        const layersBefore = (command.layers ?? []).map(entry => ({
+            entry,
+            present: designFile.layers.includes(entry.layer)
+        }));
+        const selectionBefore = (this.selectedDesignElements ?? []).map(element => element.id);
+        this.replayingHistory = true;
+        try {
+            if (command.kind === 'created') {
+                if (undo) {
+                    this.refreshHistoryDependencies(command.elements);
+                    this.assertCanRemoveHistoryLayers(command.layers ?? [], command.elements);
+                    this.removeHistoryElements(command.elements);
+                    this.removeHistoryLayers(command.layers ?? []);
+                    this.restoreSelection(command.beforeSelection);
+                } else {
+                    this.restoreHistoryLayers(command.layers ?? []);
+                    this.restoreHistoryElements(command.elements);
+                    this.restoreSelection(command.afterSelection);
+                }
+            } else {
+                if (undo) {
+                    this.restoreHistoryElements(command.elements);
+                    this.restoreSelection(command.beforeSelection);
+                } else {
+                    this.refreshHistoryDependencies(command.elements);
+                    this.removeHistoryElements(command.elements);
+                    this.restoreSelection(command.afterSelection);
+                }
+            }
+            return true;
+        } catch (error) {
+            this.replayingHistory = false;
+            const rollbackFailures: string[] = [];
+            try {
+                this.restoreHistoryLayers(layersBefore
+                    .filter(({ entry, present }) => present && !designFile.layers.includes(entry.layer))
+                    .map(({ entry }) => entry));
+            } catch (rollbackError) {
+                rollbackFailures.push(rollbackError instanceof Error ? rollbackError.message : 'Could not restore layers.');
+            }
+            const elementsToRemove = elementsBefore
+                .filter(({ entry, present }) => !present && designFile.designElements.includes(entry.element))
+                .map(({ entry }) => entry);
+            try {
+                this.removeHistoryElements(elementsToRemove);
+            } catch (rollbackError) {
+                rollbackFailures.push(rollbackError instanceof Error ? rollbackError.message : 'Could not remove partially restored elements.');
+            }
+            const elementsToRestore = elementsBefore
+                .filter(({ entry, present }) => present && !designFile.designElements.includes(entry.element))
+                .map(({ entry }) => entry);
+            try {
+                this.restoreHistoryElements(elementsToRestore);
+            } catch (rollbackError) {
+                rollbackFailures.push(rollbackError instanceof Error ? rollbackError.message : 'Could not restore removed elements.');
+            }
+            try {
+                const layersToRemove = layersBefore
+                    .filter(({ entry, present }) => !present && designFile.layers.includes(entry.layer))
+                    .map(({ entry }) => entry);
+                this.removeHistoryLayers(layersToRemove);
+            } catch (rollbackError) {
+                rollbackFailures.push(rollbackError instanceof Error ? rollbackError.message : 'Could not remove partially restored layers.');
+            }
+            try {
+                this.restoreSelection(selectionBefore);
+            } catch (rollbackError) {
+                rollbackFailures.push(rollbackError instanceof Error ? rollbackError.message : 'Could not restore selection.');
+            }
+            const message = error instanceof Error ? error.message : 'The operation failed.';
+            if (rollbackFailures.length) {
+                this.invalidateUndoRedoHistory(`Undo/redo failed; rollback incomplete. ${rollbackFailures.join(' ')}`);
+            } else {
+                this.emitHistoryActionFailed(`Undo/redo was refused: ${message}`);
+            }
+            return false;
+        } finally {
+            this.replayingHistory = false;
+        }
+    }
+
+    private emitHistoryActionFailed(reason: string): void {
+        this.designServices.emitter.emit('UndoRedo:ActionFailed', { reason });
+    }
+
+    private removeHistoryElements(elements: IndexedHistoryElement[]): void {
+        this.assertCanRemoveHistoryElements(elements);
+        const ordered = [...elements].sort((left, right) => right.index - left.index);
+        for (const { element } of ordered) {
+            const current = this.currentDesignFile?.designElements.includes(element) ? element : undefined;
+            if (current && !this.deleteDesignElementInternal(current)) {
+                throw new Error(`Element "${element.id}" can no longer be removed safely.`);
+            }
+        }
+    }
+
+    private assertCanRemoveHistoryElements(elements: IndexedHistoryElement[]): void {
+        const groupIds = new Set(elements.map(({ element }) => element.id));
+        for (const { element } of elements) {
+            const externalDependant = this.designServices.designElementGraph
+                .getDependants(element.id)
+                .find(dependant => !groupIds.has(dependant.id));
+            if (externalDependant) {
+                throw new Error(`Cannot remove "${element.id}" because "${externalDependant.id}" now depends on it.`);
+            }
+        }
+    }
+
+    private refreshHistoryDependencies(elements: IndexedHistoryElement[]): void {
+        for (const entry of elements) {
+            if (this.currentDesignFile?.designElements.includes(entry.element)) {
+                entry.dependencies = [...this.designServices.designElementGraph.getDependencies(entry.element.id)];
+            }
+        }
+    }
+
+    private restoreHistoryElements(elements: IndexedHistoryElement[]): void {
+        const designFile = this.currentDesignFile;
+        if (!designFile) throw new Error('No current design file set.');
+        const groupIds = new Set(elements.map(({ element }) => element.id));
+        for (const { element, dependencies } of elements) {
+            const duplicate = designFile.designElements.find(candidate =>
+                candidate.id === element.id && candidate !== element
+            );
+            if (duplicate) throw new Error(`Element ID "${element.id}" is already in use.`);
+            for (const dependency of dependencies) {
+                if (!groupIds.has(dependency.id) && !designFile.designElements.includes(dependency)) {
+                    throw new Error(`Cannot restore "${element.id}" because dependency "${dependency.id}" no longer exists.`);
+                }
+            }
+        }
+        const ordered = [...elements].sort((left, right) => left.index - right.index);
+        for (const { element, index } of ordered) {
+            if (designFile.designElements.includes(element)) continue;
+            element.designServices = this.designServices;
+            designFile.designElements.splice(Math.min(index, designFile.designElements.length), 0, element);
+        }
+        this.designServices.designElements = designFile.designElements;
+        this.designServices.scopeResolver.designElements = designFile.designElements;
+        for (const { element } of ordered) {
+            element.executeOrderedUpdate(false);
+            this.renderDesignElement(element);
+        }
+    }
+
+    private assertCanRemoveHistoryLayers(
+        layers: IndexedHistoryLayer[],
+        groupedElements: IndexedHistoryElement[]
+    ): void {
+        const groupIds = new Set(groupedElements.map(({ element }) => element.id));
+        for (const { layer } of layers) {
+            const externalUser = this.currentDesignFile?.designElements.find(element =>
+                element instanceof DrawnDesignElement &&
+                element.designLayers?.includes(layer) &&
+                !groupIds.has(element.id)
+            );
+            if (externalUser) {
+                throw new Error(`Cannot remove layer "${layer.layerName}" because "${externalUser.id}" uses it.`);
+            }
+        }
+    }
+
+    private removeHistoryLayers(layers: IndexedHistoryLayer[]): void {
+        const designFile = this.currentDesignFile;
+        if (!designFile) return;
+        for (const { layer } of [...layers].reverse()) {
+            const index = designFile.layers.indexOf(layer);
+            if (index >= 0) designFile.layers.splice(index, 1);
+        }
+    }
+
+    private restoreHistoryLayers(layers: IndexedHistoryLayer[]): void {
+        const designFile = this.currentDesignFile;
+        if (!designFile) throw new Error('No current design file set.');
+        for (const { layer, index } of [...layers].sort((left, right) => left.index - right.index)) {
+            if (designFile.layers.includes(layer)) continue;
+            designFile.layers.splice(Math.min(index, designFile.layers.length), 0, layer);
+        }
+    }
+
+    private restoreSelection(ids: string[]): void {
+        const selected = ids.map(id => this.currentDesignFile?.designElements.find(element => element.id === id))
+            .filter((element): element is DrawnDesignElement =>
+                element instanceof DrawnDesignElement && !!element.outputShape
+            );
+        this.setSelectedDesignElements(selected);
+        this.designServices.emitter.emit('User:ElementsSelected', { designElements: selected });
+    }
+
     private getElementDescription(element: DesignElement): string {
         const name = element.name?.trim();
         const kind = element instanceof DesignParameterElement ? 'design parameter' : 'design element';
@@ -654,6 +1091,12 @@ export class PatternEngine {
         const duplicate = styles.find(style => style.styleName === normalizedName && style !== existingStyle);
         if (duplicate) throw new Error(`A design style named "${normalizedName}" already exists.`);
 
+        if (existingStyle &&
+            existingStyle.styleName === normalizedName &&
+            existingStyle.styleDescriptor.lineColor === styleDescriptor.lineColor &&
+            existingStyle.styleDescriptor.lineWidth === styleDescriptor.lineWidth &&
+            existingStyle.styleDescriptor.dashStyle === styleDescriptor.dashStyle) return existingStyle;
+
         const savedStyle = existingStyle ?? new DesignStyle();
         savedStyle.styleName = normalizedName;
         savedStyle.styleDescriptor = new LineStyleDescriptor(styleDescriptor);
@@ -705,7 +1148,10 @@ export class PatternEngine {
 
         const savedLayer = existingLayer ?? new DesignLayer({ visible: true });
         savedLayer.layerName = normalizedName;
-        if (!existingLayer) this.currentDesignFile.addLayer(savedLayer);
+        if (!existingLayer) {
+            this.currentDesignFile.addLayer(savedLayer);
+            this.recordCreatedHistoryLayer(savedLayer, this.currentDesignFile.layers.length - 1);
+        }
         return savedLayer;
     }
 
@@ -832,6 +1278,10 @@ export class PatternEngine {
             const reason = candidateExpression.errorMessage || "Enter a valid value expression.";
             throw new Error(`Could not update design parameter "${name}" (${id}): Value expression failed: ${reason}`);
         }
+        if (parameter &&
+            parameter.name === name &&
+            parameter.description === description &&
+            parameter.valueExpression.getExpressionString() === candidateExpression.getExpressionString()) return parameter;
 
         const graph = this.designServices.designElementGraph;
         const renamedDependants = parameter && parameter.name !== name
@@ -977,7 +1427,7 @@ export class PatternEngine {
     }
 
     public deleteDesignParameterElement(parameter: DesignParameterElement): boolean {
-        return this.deleteDesignElement(parameter);
+        return this.deleteDesignElementInternal(parameter);
     }
 
     private getTransformOperationCreatedElements(
@@ -1009,6 +1459,12 @@ export class PatternEngine {
     }
 
     public deleteTransformOperation(operation: TransformOperationElement): boolean {
+        const deleted = this.deleteTransformOperationInternal(operation);
+        if (deleted) this.invalidateUndoRedoHistory('A design element was deleted outside undo/redo.');
+        return deleted;
+    }
+
+    private deleteTransformOperationInternal(operation: TransformOperationElement): boolean {
         const createdElements = this.getTransformOperationCreatedElements(operation);
         if (createdElements === undefined || !createdElements.every(element =>
             this.designServices.designElementGraph.getDependants(element.id).length === 0
@@ -1016,17 +1472,38 @@ export class PatternEngine {
             return false;
         }
 
-        if (createdElements.length === 0) return this.deleteDesignElement(operation);
+        if (createdElements.length === 0) return this.deleteDesignElementInternal(operation);
         for (const element of createdElements) {
-            if (!this.deleteDesignElement(element)) return false;
+            if (!this.deleteDesignElementInternal(element)) return false;
         }
         return !this.designServices.designElements.some(element => element.id === operation.id);
     }
 
     public deleteDesignElement(designElement: DesignElement): boolean {
+        const deleted = this.deleteDesignElementInternal(designElement);
+        if (deleted && (designElement instanceof DrawnDesignElement ||
+            designElement instanceof TransformOperationElement)) {
+            this.invalidateUndoRedoHistory('A design element was deleted outside undo/redo.');
+        }
+        return deleted;
+    }
+
+    private deleteDesignElementInternal(designElement: DesignElement): boolean {
         const registeredElement = this.designServices.designElements.find(element => element.id === designElement.id);
-        if (!registeredElement || !this.designServices.designElementGraph.removeElement(designElement.id)) {
+        if (!registeredElement) return false;
+        const fileElements = this.currentDesignFile?.designElements ?? this.designServices.designElements;
+        const index = fileElements.indexOf(registeredElement);
+        const dependencies = [...this.designServices.designElementGraph.getDependencies(designElement.id)];
+        if (!this.designServices.designElementGraph.removeElement(designElement.id)) {
             return false;
+        }
+        const transaction = this.activeHistoryTransaction;
+        if (index >= 0 && transaction?.kind === 'deletion') {
+            transaction.elements.push({
+                element: registeredElement,
+                index: this.getOriginalHistoryElementIndex(transaction, index),
+                dependencies
+            });
         }
         const transformOperation = registeredElement instanceof DrawnDesignElement
             ? registeredElement.inputParameters.find(input => input.value instanceof TransformOperationElement)?.value
@@ -1034,9 +1511,8 @@ export class PatternEngine {
 
         const removeFromCollection = (elements: DesignElement[] | undefined) => {
             if (!elements) return;
-            for (let index = elements.length - 1; index >= 0; index--) {
-                if (elements[index].id === designElement.id) elements.splice(index, 1);
-            }
+            const elementIndex = elements.indexOf(registeredElement);
+            if (elementIndex >= 0) elements.splice(elementIndex, 1);
         };
         removeFromCollection(this.designServices.designElements);
         if (this.currentDesignFile?.designElements !== this.designServices.designElements) {
@@ -1064,7 +1540,7 @@ export class PatternEngine {
             transformOperation instanceof TransformOperationElement &&
             this.designServices.designElementGraph.getDependants(transformOperation.id).length === 0
         ) {
-            this.deleteDesignElement(transformOperation);
+            this.deleteDesignElementInternal(transformOperation);
         }
         return true;
     }
@@ -1247,7 +1723,8 @@ export class PatternEngine {
     }
 
     public setCurrentDesignFile(designFile: DesignFile): void {
-        this.currentDesignFile = designFile; 
+        if (this.currentDesignFile !== designFile) this.invalidateUndoRedoHistory('The design was replaced.');
+        this.currentDesignFile = designFile;
     }
 
     public setCurrentDesignBoardIdPrefix(idPrefix: string): void {
@@ -1373,6 +1850,7 @@ export class PatternEngine {
     }
 
     public newDesignFile(): DesignFile {
+        this.invalidateUndoRedoHistory('The design was replaced.');
         this.resetDesignServices();
         const designFile = new DesignFile({
             designName: createShortDesignName(),
@@ -1425,6 +1903,7 @@ export class PatternEngine {
             this.selectionOverlayGroup?.clear();
             this.renderedElementGroups.clear();
             for (const element of designFile.designElements) this.renderDesignElement(element);
+            this.invalidateUndoRedoHistory('The design was replaced.');
             return designFile;
         } catch (error) {
             for (const tool of toolLibrary) tool.designServices = previousServices;
@@ -1504,7 +1983,9 @@ export class PatternEngine {
         if (!onBoard) {
             onBoard = this.currentDesignBoard;
         }
-        return this.currentDesignFile.addNewDrawnDesignElement(withDrawingTool, onBoard!);
+        const element = this.currentDesignFile.addNewDrawnDesignElement(withDrawingTool, onBoard!);
+        this.recordCreatedHistoryElement(element, this.currentDesignFile.designElements.length - 1);
+        return element;
     }
 
     public createTranslatedCopies(
