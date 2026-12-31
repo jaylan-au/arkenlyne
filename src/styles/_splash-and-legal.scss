@@ -437,67 +437,32 @@ body.standalone-legal-page #app {
     color: var(--ui-text-secondary);
 }
 
-.splash-specimen svg {
+.splash-specimen-image {
     display: block;
     width: 100%;
-    max-height: 480px;
+    height: auto;
     margin: 6px 0;
-    overflow: visible;
-}
-
-.splash-drawing-shadow {
-    fill: rgba(0, 137, 123, 0.06);
-    stroke: none;
-}
-
-.splash-drawing-outline,
-.splash-drawing-detail,
-.splash-drawing-mark,
-.splash-dimension {
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.splash-drawing-outline {
-    stroke: var(--ui-success);
-    stroke-width: 2;
-}
-
-.splash-drawing-detail {
-    stroke: var(--ui-text-secondary);
-    stroke-dasharray: 4 5;
-    stroke-width: 1;
-}
-
-.splash-drawing-mark {
-    stroke: var(--ui-warning);
-    stroke-width: 1.5;
-}
-
-.splash-drawing-node {
-    fill: var(--ui-surface-base);
-    stroke: var(--ui-warning);
-    stroke-width: 1.5;
-}
-
-.splash-dimension {
-    stroke: var(--ui-warning);
-    stroke-width: 1;
-}
-
-.splash-specimen svg text {
-    fill: var(--ui-text-secondary);
-    font-family: system-ui, sans-serif;
-    font-size: 9px;
 }
 
 .splash-footer {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px;
     padding-top: 14px;
     border-top: 1px solid var(--ui-border);
+}
+
+.splash-github-link {
+    color: inherit;
+    text-decoration-color: var(--ui-success);
+    text-underline-offset: 3px;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--ui-text-primary);
+    }
 }
 
 @keyframes splash-enter {
