@@ -2381,16 +2381,20 @@ describe('PatternEngine reference-point label dragging', () => {
             name: 'Origin point',
             drawingTool: new ToolPointAbsolute('TPA')
         });
+        const board = new DesignBoard({ idPrefix: 'A' });
+        point.designBoard = board;
         const offset = new Point2D(8, -4);
         point.referencePointLabelOffset = offset;
         const output = new ReferencePoint2D(new Point2D(10, 20), point.id);
         let renderedOffset: Point2D | undefined;
         let renderedLabel: string | undefined;
+        let renderedLabelVisibility: boolean | undefined;
         let outputAttached = false;
         let leaderMeasuredAfterAttach = false;
-        output.createSvgOutput = (_style, labelOffset, label) => {
+        output.createSvgOutput = (_style, labelOffset, label, showLabel) => {
             renderedOffset = labelOffset;
             renderedLabel = label;
+            renderedLabelVisibility = showLabel;
             return {} as any;
         };
         let renderedLeaderLineWidth: number | undefined;
@@ -2406,6 +2410,8 @@ describe('PatternEngine reference-point label dragging', () => {
             designServices: engine.designServices,
             referencePointLeaderLineWidth: 0.35
         }, false);
+        engine.currentDesignBoard = board;
+        engine.referencePointLabelsVisible = false;
         const group = {
             attr: () => group,
             opacity: () => group,
@@ -2423,6 +2429,7 @@ describe('PatternEngine reference-point label dragging', () => {
 
         expect(renderedOffset).toBe(offset);
         expect(renderedLabel).toBe('Origin point');
+        expect(renderedLabelVisibility).toBe(false);
         expect(leaderMeasuredAfterAttach).toBe(true);
         expect(renderedLeaderLineWidth).toBe(0.35);
     });

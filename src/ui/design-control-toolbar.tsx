@@ -18,9 +18,11 @@ type DesignControlToolbarProps = {
     undoRedoEnabled: boolean;
     undoAvailable: boolean;
     redoAvailable: boolean;
+    pointLabelsVisible: boolean;
     undoRedoDisabledReason?: string;
     onUndo: () => void;
     onRedo: () => void;
+    onPointLabelsVisibilityChange: (visible: boolean) => void;
 };
 
 type ToolbarPosition = { x: number; y: number };
@@ -31,6 +33,7 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
     position: ToolbarPosition;
     isDragging: boolean;
     isCollapsed: boolean;
+    pointLabelsVisible: boolean;
     corner?: ToolbarCorner;
 }> {
     private toolbarElement?: HTMLDivElement;
@@ -50,6 +53,7 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
             position: { x: 0, y: 0 },
             isDragging: false,
             isCollapsed: true,
+            pointLabelsVisible: props.pointLabelsVisible,
             corner: 'bottom-left'
         };
     }
@@ -159,6 +163,12 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
         });
     };
 
+    private handlePointLabelsToggle = () => {
+        const visible = !this.state.pointLabelsVisible;
+        this.props.onPointLabelsVisibilityChange(visible);
+        this.setState({ pointLabelsVisible: visible });
+    };
+
     private handleKeyDown = (event: KeyboardEvent) => {
         const offsets: Record<string, ToolbarPosition> = {
             ArrowUp: { x: 0, y: -10 },
@@ -180,7 +190,7 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
 
     render() {
         const bounds = this.props.designElement.getBoundingClientRect();
-        const { position, isDragging, isCollapsed } = this.state;
+        const { position, isDragging, isCollapsed, pointLabelsVisible } = this.state;
         return createPortal(
             <div
                 ref={element => { this.toolbarElement = element ?? undefined; }}
@@ -303,6 +313,20 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                 </select>
                             </label>
                         </div>
+                        <button
+                            type="button"
+                            class="design-control-toolbar-history-button"
+                            aria-label={pointLabelsVisible ? 'Hide point labels' : 'Show point labels'}
+                            title={pointLabelsVisible ? 'Hide point labels' : 'Show point labels'}
+                            aria-pressed={pointLabelsVisible}
+                            onClick={this.handlePointLabelsToggle}
+                        >
+                            <svg class="design-control-toolbar-action-icon" viewBox="0 0 20 20" aria-hidden="true">
+                                <path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z" />
+                                <circle cx="10" cy="10" r="2.5" />
+                                {!pointLabelsVisible && <path d="m3 3 14 14" />}
+                            </svg>
+                        </button>
                         {this.props.undoRedoEnabled && (
                             <div class="design-control-toolbar-history" role="group" aria-label="Undo and redo">
                                 <button
@@ -312,7 +336,11 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                     title={this.props.undoRedoDisabledReason ?? 'Undo (Ctrl+Z / Cmd+Z)'}
                                     disabled={!this.props.undoAvailable}
                                     onClick={this.props.onUndo}
-                                >Undo</button>
+                                >
+                                    <svg class="design-control-toolbar-action-icon" viewBox="0 0 20 20" aria-hidden="true">
+                                        <path d="M7 5 3 9l4 4M3 9h8a5 5 0 0 1 0 10h-2" />
+                                    </svg>
+                                </button>
                                 <button
                                     type="button"
                                     class="design-control-toolbar-history-button"
@@ -320,7 +348,11 @@ export class DesignControlToolbar extends Component<DesignControlToolbarProps, {
                                     title={this.props.undoRedoDisabledReason ?? 'Redo (Ctrl+Y / Cmd+Y)'}
                                     disabled={!this.props.redoAvailable}
                                     onClick={this.props.onRedo}
-                                >Redo</button>
+                                >
+                                    <svg class="design-control-toolbar-action-icon" viewBox="0 0 20 20" aria-hidden="true">
+                                        <path d="m13 5 4 4-4 4m4-4H9a5 5 0 0 0 0 10h2" />
+                                    </svg>
+                                </button>
                             </div>
                         )}
                         <button

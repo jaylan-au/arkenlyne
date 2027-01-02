@@ -761,7 +761,8 @@ export class ReferencePoint2D extends Shape2D {
     public createSvgOutput(
         style?: ShapeOutputStyle,
         labelOffset = new Point2D(),
-        labelOverride?: string
+        labelOverride?: string,
+        showLabel = true
     ): G {
         const output = SVG().group();
         const standardStyle = ReferencePoint2D.standardStyle;
@@ -774,15 +775,17 @@ export class ReferencePoint2D extends Shape2D {
             .fill("none")
             .stroke({ color: lineColor, width: this.markerStrokeWidth ?? standardStyle.strokeWidth })
             .attr("data-design-element-selection-target", "true");
-        const label = output.text(labelOverride ?? this.label ?? "")
-            .addClass("reference-point-label")
-            .attr("data-design-element-selection-target", "true")
-            .move(
-                this.point.x + this.pointRadius + 2 + offsetX,
-                this.point.y - this.pointRadius - 2 + offsetY
-            );
-        if (useLabelOffset) {
-            label.attr("data-reference-point-label", "true");
+        if (showLabel) {
+            const label = output.text(labelOverride ?? this.label ?? "")
+                .addClass("reference-point-label")
+                .attr("data-design-element-selection-target", "true")
+                .move(
+                    this.point.x + this.pointRadius + 2 + offsetX,
+                    this.point.y - this.pointRadius - 2 + offsetY
+                );
+            if (useLabelOffset) {
+                label.attr("data-reference-point-label", "true");
+            }
         }
         for (const shape of this.constructionShapes) {
             output.add(shape.createSvgOutput(style).attr("pointer-events", "none"));

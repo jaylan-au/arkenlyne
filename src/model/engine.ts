@@ -83,6 +83,7 @@ export class PatternEngine {
     currentDesignBoard: DesignBoard | undefined;
     selectedDesignElement: DrawnDesignElement | undefined;
     selectedDesignElements: DrawnDesignElement[] = [];
+    referencePointLabelsVisible = true;
     private renderedElementGroups = new Map<string, G>();
     private selectionOverlayGroup!: G;
     private previewLayer = new PatternPiecePreviewLayer();
@@ -1106,6 +1107,12 @@ export class PatternEngine {
         }
     }
 
+    public setReferencePointLabelsVisible(visible: boolean): void {
+        if (this.referencePointLabelsVisible === visible) return;
+        this.referencePointLabelsVisible = visible;
+        this.refreshDesignElementRendering();
+    }
+
     public saveDesignStyle(
         styleName: string,
         styleDescriptor: LineStyleDescriptor,
@@ -1231,6 +1238,13 @@ export class PatternEngine {
 
     private isDesignElementLayerVisible(element: DrawnDesignElement): boolean {
         return !element.designLayers?.some(layer => layer.visible === false);
+    }
+
+    private areReferencePointLabelsVisible(element: DrawnDesignElement): boolean {
+        return this.referencePointLabelsVisible ||
+            (!!this.currentDesignBoard &&
+                !!element.designBoard &&
+                element.designBoard !== this.currentDesignBoard);
     }
 
     private updateRenderedLayerVisibility(element: DrawnDesignElement): void {
@@ -1986,7 +2000,8 @@ export class PatternEngine {
                 const output = element.outputShape.createSvgOutput(
                     element.getEffectiveStyle(),
                     labelOffset,
-                    element.getDisplayName()
+                    element.getDisplayName(),
+                    this.areReferencePointLabelsVisible(element)
                 );
                 elementGroup.add(output);
                 element.outputShape.addLabelLeaderLine(

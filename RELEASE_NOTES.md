@@ -13,6 +13,7 @@
 - Added an experimental Cyberpunk interface theme with a midnight drawing canvas, luminous cyan grid and geometry halos, electric cyan and magenta accents, and translucent glass panels.
 - Added an optional assembly-instructions PDF section listing every design parameter, its formula, and its evaluated value.
 - Added a design description field to assembly instructions; non-empty descriptions print above the bill of pieces.
+- Added a design-toolbar toggle to hide or show reference-point labels and their leader lines on the current board.
 
 ### Changed
 

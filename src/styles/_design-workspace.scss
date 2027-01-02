@@ -105,7 +105,23 @@
     gap: 4px;
 }
 
+.design-control-toolbar-action-icon {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+    vertical-align: middle;
+}
+
 .design-control-toolbar-history-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
     min-height: 30px;
     padding: 3px 8px;
     border: 1px solid var(--ui-border);

@@ -132,9 +132,11 @@ export function DesignWorkspace(props: DesignWorkspaceProps) {
                 undoRedoEnabled={props.undoRedoEnabled}
                 undoAvailable={props.undoAvailable}
                 redoAvailable={props.redoAvailable}
+                pointLabelsVisible={patternEngine.referencePointLabelsVisible}
                 undoRedoDisabledReason={props.undoRedoDisabledReason}
                 onUndo={props.onUndo}
                 onRedo={props.onRedo}
+                onPointLabelsVisibilityChange={visible => patternEngine.setReferencePointLabelsVisible(visible)}
             />
             <div
                 ref={props.toolPaletteRef}
